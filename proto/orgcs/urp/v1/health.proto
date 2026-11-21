@@ -1,0 +1,40 @@
+// URP v1 — diagnostics and heartbeat.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+
+message LinkMetrics {
+  string link_type = 1; // "ethernet", "wifi", "lte", ...
+  double rtt_ms = 2;
+  double packet_loss_percent = 3;
+  double rssi_dbm = 4;
+  double tx_bytes_per_s = 5;
+  double rx_bytes_per_s = 6;
+}
+
+message AdapterStatus {
+  string name = 1;
+  bool healthy = 2;
+  string message = 3;
+}
+
+message SensorHealth {
+  string sensor_id = 1;
+  Availability availability = 2;
+  double rate_hz = 3;
+  int64 last_update_age_ms = 4;
+}
+
+// Published on robot.<id>.health at ~1 Hz. Doubles as the heartbeat.
+message HealthReport {
+  Header header = 1;
+  double cpu_percent = 2;
+  double memory_percent = 3;
+  double temperature_c = 4;
+  LinkMetrics link = 5;
+  repeated AdapterStatus adapters = 6;
+  repeated SensorHealth sensors = 7;
+  int64 uptime_s = 8;
+}

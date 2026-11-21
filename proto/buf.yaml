@@ -1,0 +1,14 @@
+# Buf workspace for ANSL Ground Control contracts.
+# Docs: https://buf.build/docs/configuration/v2/buf-yaml
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  except:
+    # Server-streaming is a deliberate choice for live telemetry (see ADR-003).
+    - RPC_NO_SERVER_STREAMING
+breaking:
+  use:
+    - FILE

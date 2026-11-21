@@ -1,0 +1,189 @@
+// Browser-facing control API: operator leases and commands.
+//
+// The server authorises (role, robot access, lease ownership, capability,
+// bounds). The edge agent re-validates everything locally and has the final
+// say. See docs/SAFETY_BOUNDARY.md.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/command.proto";
+import "orgcs/urp/v1/identity.proto";
+
+service ControlService {
+  // Acquire the exclusive teleop lease for a robot. Fails with
+  // FAILED_PRECONDITION if another operator holds a live lease.
+  rpc AcquireLease(AcquireLeaseRequest) returns (AcquireLeaseResponse);
+  // Must be called before expiry (recommended every ttl/3).
+  rpc RenewLease(RenewLeaseRequest) returns (RenewLeaseResponse);
+  rpc ReleaseLease(ReleaseLeaseRequest) returns (ReleaseLeaseResponse);
+  // Maintainer/admin only: revoke someone else's lease. Audited. Does not
+  // bypass any edge-side safety check.
+  rpc RevokeLease(RevokeLeaseRequest) returns (RevokeLeaseResponse);
+  rpc GetLease(GetLeaseRequest) returns (GetLeaseResponse);
+  // Velocity setpoint, fire-and-forget with a short TTL. Never retried.
+  // Call at a steady rate (e.g. 10-20 Hz) while the dead-man is held; stop
+  // calling to let the edge watchdog bring the vehicle to HOLD.
+  rpc SendSetpoint(SendSetpointRequest) returns (SendSetpointResponse);
+  // Discrete command with an edge ACK (hold, stop, mode, mission start, ...).
+  rpc IssueCommand(IssueCommandRequest) returns (IssueCommandResponse);
+  rpc ListCommands(ListCommandsRequest) returns (ListCommandsResponse);
+  // Lease changes and command results for one robot.
+  rpc WatchControl(WatchControlRequest) returns (stream WatchControlResponse);
+}
+
+message Lease {
+  string lease_id = 1;
+  string robot_id = 2;
+  string operator_id = 3;
+  string operator_name = 4;
+  google.protobuf.Timestamp acquired_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // Recommended renew interval for clients (ms).
+  uint32 renew_interval_ms = 7;
+}
+
+enum CommandStatus {
+  COMMAND_STATUS_UNSPECIFIED = 0;
+  COMMAND_STATUS_DENIED = 1; // Server-side authorisation failed
+  COMMAND_STATUS_SENT = 2; // Published, awaiting ACK
+  COMMAND_STATUS_ACCEPTED = 3; // Edge accepted (not necessarily applied)
+  COMMAND_STATUS_APPLIED = 4; // Edge observed the effect
+  COMMAND_STATUS_REJECTED = 5; // Edge rejected
+  COMMAND_STATUS_FAILED = 6; // Edge accepted but execution failed
+  COMMAND_STATUS_EXPIRED = 7; // No ACK before TTL
+}
+
+message CommandRecord {
+  string command_id = 1;
+  string robot_id = 2;
+  string lease_id = 3;
+  string operator_id = 4;
+  orgcs.urp.v1.CommandKind kind = 5;
+  CommandStatus status = 6;
+  orgcs.urp.v1.RejectReason reject_reason = 7;
+  string message = 8;
+  google.protobuf.Timestamp issued_at = 9;
+  google.protobuf.Timestamp expires_at = 10;
+  google.protobuf.Timestamp completed_at = 11;
+  // JSON rendering of the command payload, for audit display.
+  string payload_json = 12;
+}
+
+message AcquireLeaseRequest {
+  string robot_id = 1;
+  // Requested validity in seconds. 0 = default (10s). Max 60.
+  uint32 ttl_s = 2;
+}
+
+message AcquireLeaseResponse {
+  Lease lease = 1;
+}
+
+message RenewLeaseRequest {
+  string lease_id = 1;
+  uint32 ttl_s = 2;
+}
+
+message RenewLeaseResponse {
+  Lease lease = 1;
+}
+
+message ReleaseLeaseRequest {
+  string lease_id = 1;
+}
+
+message ReleaseLeaseResponse {}
+
+message RevokeLeaseRequest {
+  string robot_id = 1;
+  string reason = 2;
+}
+
+message RevokeLeaseResponse {}
+
+message GetLeaseRequest {
+  string robot_id = 1;
+}
+
+message GetLeaseResponse {
+  // Unset when no live lease exists.
+  Lease lease = 1;
+}
+
+message SendSetpointRequest {
+  string robot_id = 1;
+  string lease_id = 2;
+  orgcs.urp.v1.VelocitySetpoint setpoint = 3;
+}
+
+message SendSetpointResponse {
+  string command_id = 1;
+  uint64 sequence = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message IssueCommandRequest {
+  string robot_id = 1;
+  // Required for every command except stop_motion.
+  string lease_id = 2;
+  // Optional mode guard checked on the edge.
+  string expected_mode = 3;
+  // Must be true for hazardous commands (arm, takeoff, mission start, mode change).
+  bool confirmed = 4;
+  // Optional client-chosen id (<= 64 chars, [A-Za-z0-9-]). Retrying with the
+  // same id returns the original record instead of sending the command again.
+  string request_id = 5;
+
+  oneof command {
+    orgcs.urp.v1.HoldCommand hold = 20;
+    orgcs.urp.v1.StopMotionCommand stop_motion = 21;
+    orgcs.urp.v1.SetModeCommand set_mode = 22;
+    orgcs.urp.v1.ArmCommand arm = 23;
+    orgcs.urp.v1.DisarmCommand disarm = 24;
+    orgcs.urp.v1.MissionStartCommand mission_start = 25;
+    orgcs.urp.v1.MissionPauseCommand mission_pause = 26;
+    orgcs.urp.v1.MissionResumeCommand mission_resume = 27;
+    orgcs.urp.v1.MissionAbortCommand mission_abort = 28;
+    orgcs.urp.v1.ReturnHomeCommand return_home = 29;
+    orgcs.urp.v1.TakeoffCommand takeoff = 30;
+    orgcs.urp.v1.LandCommand land = 31;
+    orgcs.urp.v1.SetOperatingModeCommand set_operating_mode = 32;
+    orgcs.urp.v1.SetParameterCommand set_parameter = 33;
+  }
+}
+
+message IssueCommandResponse {
+  CommandRecord command = 1;
+}
+
+message ListCommandsRequest {
+  string robot_id = 1;
+  uint32 limit = 2;
+}
+
+message ListCommandsResponse {
+  repeated CommandRecord commands = 1;
+}
+
+message WatchControlRequest {
+  string robot_id = 1;
+}
+
+message LeaseChange {
+  string robot_id = 1;
+  // Unset when the robot has no lease any more.
+  Lease lease = 2;
+  // "acquired", "renewed", "released", "revoked", "expired".
+  string reason = 3;
+}
+
+message WatchControlResponse {
+  oneof event {
+    LeaseChange lease = 1;
+    CommandRecord command = 2;
+    // Edge-reported rejection of a fire-and-forget setpoint.
+    orgcs.urp.v1.CommandAck setpoint_rejected = 3;
+  }
+}

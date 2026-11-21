@@ -1,0 +1,19 @@
+// URP v1 — media plane bootstrap (robot side).
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+// Request on robot.<id>.media.publisher_token. The robot identity is implied by
+// the subject, which NATS authorization restricts per robot credential.
+message PublisherTokenRequest {
+  string camera_id = 1;
+}
+
+message PublisherTokenResponse {
+  string livekit_url = 1;
+  string room = 2;
+  string identity = 3;
+  string token = 4;
+  int64 expires_at_unix_ns = 5;
+  string error = 6;
+}

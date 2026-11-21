@@ -1,0 +1,36 @@
+// URP v1 — discrete robot events (persisted via JetStream).
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_INFO = 1;
+  SEVERITY_WARNING = 2;
+  SEVERITY_ERROR = 3;
+  SEVERITY_CRITICAL = 4;
+}
+
+enum EventCategory {
+  EVENT_CATEGORY_UNSPECIFIED = 0;
+  EVENT_CATEGORY_SYSTEM = 1;
+  EVENT_CATEGORY_SAFETY = 2;
+  EVENT_CATEGORY_MISSION = 3;
+  EVENT_CATEGORY_CONTROL = 4;
+  EVENT_CATEGORY_CONNECTION = 5;
+}
+
+// Published on robot.<id>.event. `event_id` is globally unique (UUID) so that
+// at-least-once consumers can deduplicate.
+message RobotEvent {
+  string event_id = 1;
+  Header header = 2;
+  Severity severity = 3;
+  EventCategory category = 4;
+  // Stable machine-readable code, e.g. "mission.completed", "watchdog.tripped".
+  string code = 5;
+  string message = 6;
+  map<string, string> attributes = 7;
+}

@@ -1,0 +1,15 @@
+# Go code generation (backend). Output is committed under backend/gen so that
+# building the backend never requires buf or protoc.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/ansl/ground-control/backend/gen
+plugins:
+  - local: protoc-gen-go
+    out: ../backend/gen
+    opt: paths=source_relative
+  - local: protoc-gen-connect-go
+    out: ../backend/gen
+    opt: paths=source_relative

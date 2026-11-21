@@ -1,0 +1,104 @@
+// Universal Robot Protocol (URP) v1 — shared primitives.
+//
+// Conventions (see docs/protocols/URP_V1.md and ADR-006):
+//   * Positions are WGS84 degrees; altitude always carries an explicit reference.
+//   * Linear velocity in m/s, angular rate in rad/s, angles in the wire
+//     contract are degrees only where the field name says `_deg`.
+//   * Every vector carries (or is documented with) a Frame. Adapters MUST NOT
+//     silently flip axes between ENU/NED or FLU/FRD.
+//   * NaN / Inf are never valid on the wire.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+// Kind of vehicle. Drives capability defaults and safety contracts.
+enum VehicleType {
+  VEHICLE_TYPE_UNSPECIFIED = 0;
+  VEHICLE_TYPE_UGV = 1; // Unmanned ground vehicle
+  VEHICLE_TYPE_USV = 2; // Unmanned surface vessel
+  VEHICLE_TYPE_UAV = 3; // Unmanned aerial vehicle
+}
+
+// Coordinate frame of a vector quantity.
+enum Frame {
+  FRAME_UNSPECIFIED = 0;
+  FRAME_WGS84 = 1; // Geodetic lat/lon/alt
+  FRAME_ENU = 2; // Local tangent plane East-North-Up (ROS REP-103)
+  FRAME_NED = 3; // Local tangent plane North-East-Down (PX4/MAVLink)
+  FRAME_BODY_FLU = 4; // Body Forward-Left-Up (ROS)
+  FRAME_BODY_FRD = 5; // Body Forward-Right-Down (PX4/MAVLink)
+}
+
+enum AltitudeReference {
+  ALTITUDE_REFERENCE_UNSPECIFIED = 0;
+  ALTITUDE_REFERENCE_MSL = 1;
+  ALTITUDE_REFERENCE_ELLIPSOID = 2;
+  ALTITUDE_REFERENCE_REL_HOME = 3;
+  ALTITUDE_REFERENCE_AGL = 4;
+}
+
+// Where a value comes from. The UI must render these differently.
+enum DataQuality {
+  DATA_QUALITY_UNSPECIFIED = 0;
+  DATA_QUALITY_MEASURED = 1;
+  DATA_QUALITY_ESTIMATED = 2;
+  DATA_QUALITY_SIMULATED = 3;
+  DATA_QUALITY_UNAVAILABLE = 4;
+}
+
+// Distinguishes "we don't know" from "this robot cannot" from "it is broken".
+enum Availability {
+  AVAILABILITY_UNSPECIFIED = 0;
+  AVAILABILITY_AVAILABLE = 1;
+  AVAILABILITY_UNKNOWN = 2;
+  AVAILABILITY_NOT_SUPPORTED = 3;
+  AVAILABILITY_SENSOR_FAULT = 4;
+  AVAILABILITY_TEMPORARILY_UNAVAILABLE = 5;
+}
+
+// Header carried by every robot-originated frame.
+message Header {
+  string robot_id = 1;
+  // Component that produced the frame, e.g. "sim", "mavlink", "ros2".
+  string source_id = 2;
+  // Strictly increasing per (robot_id, source_id, message type) within one agent session.
+  uint64 sequence = 3;
+  // Wall-clock time at the source. May be skewed; never the sole freshness check.
+  int64 source_time_unix_ns = 4;
+  // Set by the server on receipt. Robots leave it zero.
+  int64 receive_time_unix_ns = 5;
+  string frame_id = 6;
+  // URP schema version, e.g. "1.0".
+  string schema_version = 7;
+  // Monotonic clock at the source (ns since agent boot). Used for ordering/age.
+  int64 source_monotonic_ns = 8;
+  // Identifies one agent process lifetime; sequence resets when it changes.
+  string session_id = 9;
+}
+
+message GeoPosition {
+  double latitude_deg = 1;
+  double longitude_deg = 2;
+  double altitude_m = 3;
+  AltitudeReference altitude_reference = 4;
+  double horizontal_accuracy_m = 5;
+  double vertical_accuracy_m = 6;
+}
+
+message LatLng {
+  double latitude_deg = 1;
+  double longitude_deg = 2;
+}
+
+message Vector3 {
+  double x = 1;
+  double y = 2;
+  double z = 3;
+}
+
+message Quaternion {
+  double w = 1;
+  double x = 2;
+  double y = 3;
+  double z = 4;
+}

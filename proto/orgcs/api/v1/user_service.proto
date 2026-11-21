@@ -1,0 +1,117 @@
+// Account management for admins (Keycloak Admin API behind the backend).
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service UserService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  // Creates a member or viewer with the password the admin sets (handed over
+  // in person; no forced change). Admin accounts cannot be created here.
+  // A forgotten password goes through an admin (RequestPasswordReset), and
+  // the approval is delivered as an email link, so an email is required.
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // Deletes a member or viewer. A member's robots are quarantined, lose their
+  // owner and their NATS key.
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+
+  // "Forgot password" (spec §7.5, 2026-11-21): the ONLY unauthenticated RPC.
+  // Records a request for an admin; always answers the same way, whether or
+  // not the username exists (no account enumeration).
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
+  // Admin: pending and recent requests.
+  rpc ListPasswordResetRequests(ListPasswordResetRequestsRequest) returns (ListPasswordResetRequestsResponse);
+  // Admin: approve (the user gets an email link to set a new password) or
+  // reject (nothing changes). The GCS never sees the new password.
+  rpc DecidePasswordReset(DecidePasswordResetRequest) returns (DecidePasswordResetResponse);
+}
+
+enum PasswordResetStatus {
+  PASSWORD_RESET_STATUS_UNSPECIFIED = 0;
+  PASSWORD_RESET_STATUS_PENDING = 1;
+  PASSWORD_RESET_STATUS_APPROVED = 2;
+  PASSWORD_RESET_STATUS_REJECTED = 3;
+}
+
+message PasswordResetRequest {
+  string request_id = 1;
+  string username = 2;
+  string email = 3;
+  google.protobuf.Timestamp requested_at = 4;
+  PasswordResetStatus status = 5;
+  string decided_by = 6;
+  google.protobuf.Timestamp decided_at = 7;
+  string reason = 8;
+}
+
+message RequestPasswordResetRequest {
+  string username = 1;
+}
+
+message RequestPasswordResetResponse {}
+
+message ListPasswordResetRequestsRequest {
+  // Include decided requests of the last 7 days.
+  bool include_decided = 1;
+}
+
+message ListPasswordResetRequestsResponse {
+  repeated PasswordResetRequest requests = 1;
+}
+
+message DecidePasswordResetRequest {
+  string request_id = 1;
+  bool approve = 2;
+  string reason = 3;
+}
+
+message DecidePasswordResetResponse {
+  PasswordResetRequest request = 1;
+}
+
+message User {
+  string subject = 1;
+  string username = 2;
+  string email = 6;
+  // admin | member | viewer
+  string role = 3;
+  bool enabled = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated User users = 1;
+}
+
+message CreateUserRequest {
+  string username = 1;
+  // member | viewer
+  string role = 2;
+  // >= 12 characters. Not temporary.
+  string password = 3;
+  string email = 4;
+}
+
+message CreateUserResponse {
+  User user = 1;
+}
+
+message DeleteUserRequest {
+  string username = 1;
+  string reason = 2;
+}
+
+message DeleteUserResponse {}
+
+message ResetPasswordRequest {
+  string username = 1;
+  string password = 2;
+  // true: the user must choose a new password at next sign-in.
+  bool temporary = 3;
+}
+
+message ResetPasswordResponse {}

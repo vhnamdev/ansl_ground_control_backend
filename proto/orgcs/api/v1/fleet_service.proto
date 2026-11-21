@@ -1,0 +1,197 @@
+// Browser-facing fleet registry API. Source of truth for robots and capabilities.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/identity.proto";
+
+service FleetService {
+  rpc ListRobots(ListRobotsRequest) returns (ListRobotsResponse);
+  rpc GetRobot(GetRobotRequest) returns (GetRobotResponse);
+  // Member: create a robot record. The caller becomes its owner. The robot's
+  // NATS key is registered with SetRobotKey.
+  rpc RegisterRobot(RegisterRobotRequest) returns (RegisterRobotResponse);
+  rpc UpdateRobot(UpdateRobotRequest) returns (UpdateRobotResponse);
+  // Admin/maintainer: quarantine (disable) or re-enable a robot.
+  rpc SetRobotEnabled(SetRobotEnabledRequest) returns (SetRobotEnabledResponse);
+  // Streams the full visible fleet once, then every change (connectivity,
+  // registry edits). Reconnect simply re-subscribes.
+  rpc WatchFleet(WatchFleetRequest) returns (stream WatchFleetResponse);
+
+  // Owner: give another user view access, or drive access (members only).
+  rpc ShareRobot(ShareRobotRequest) returns (ShareRobotResponse);
+  rpc UnshareRobot(UnshareRobotRequest) returns (UnshareRobotResponse);
+  // Admin: hand a robot to another member (e.g. after its owner was deleted).
+  rpc TransferRobot(TransferRobotRequest) returns (TransferRobotResponse);
+  // Owner: register the robot's NATS public nkey (from `orgcs-edge keygen`).
+  rpc SetRobotKey(SetRobotKeyRequest) returns (SetRobotKeyResponse);
+  // Owner or admin: revoke the robot's key; it is disconnected.
+  rpc RevokeRobotKey(RevokeRobotKeyRequest) returns (RevokeRobotKeyResponse);
+}
+
+// Per-robot access granted by the owner.
+enum AccessLevel {
+  ACCESS_LEVEL_UNSPECIFIED = 0;
+  ACCESS_LEVEL_VIEW = 1;
+  // Lease, commands, mission upload/start. Members only.
+  ACCESS_LEVEL_DRIVE = 2;
+}
+
+message RobotGrant {
+  string subject = 1;
+  string username = 2;
+  AccessLevel level = 3;
+}
+
+message ShareRobotRequest {
+  string robot_id = 1;
+  string username = 2;
+  AccessLevel level = 3;
+}
+
+message ShareRobotResponse {
+  Robot robot = 1;
+}
+
+message UnshareRobotRequest {
+  string robot_id = 1;
+  string username = 2;
+}
+
+message UnshareRobotResponse {
+  Robot robot = 1;
+}
+
+message TransferRobotRequest {
+  string robot_id = 1;
+  string new_owner_username = 2;
+  string reason = 3;
+}
+
+message TransferRobotResponse {
+  Robot robot = 1;
+}
+
+message SetRobotKeyRequest {
+  string robot_id = 1;
+  // NATS user public nkey ("U" + 55 base32 chars).
+  string public_nkey = 2;
+}
+
+message SetRobotKeyResponse {
+  Robot robot = 1;
+}
+
+message RevokeRobotKeyRequest {
+  string robot_id = 1;
+  string reason = 2;
+}
+
+message RevokeRobotKeyResponse {
+  Robot robot = 1;
+}
+
+enum Connectivity {
+  CONNECTIVITY_UNSPECIFIED = 0;
+  CONNECTIVITY_NEVER_SEEN = 1;
+  CONNECTIVITY_ONLINE = 2;
+  // Heartbeat late (> stale threshold) but not yet offline.
+  CONNECTIVITY_STALE = 3;
+  CONNECTIVITY_OFFLINE = 4;
+}
+
+message Robot {
+  string robot_id = 1;
+  string display_name = 2;
+  orgcs.urp.v1.VehicleType vehicle_type = 3;
+  string model = 4;
+  string site = 5;
+  // Deprecated (amendment 1: ownership replaces groups). Ignored.
+  repeated string access_groups = 6 [deprecated = true];
+  repeated string tags = 7;
+  bool enabled = 8;
+  Connectivity connectivity = 9;
+  google.protobuf.Timestamp last_seen_at = 10;
+  // Last identity/capabilities announced by the edge agent.
+  orgcs.urp.v1.RobotIdentity identity = 11;
+  orgcs.urp.v1.CapabilitySet capabilities = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  google.protobuf.Timestamp last_announce_at = 15;
+  // Owner (a member). Empty: visible to admins only.
+  string owner_subject = 16;
+  string owner_username = 17;
+  // Users the owner shared the robot with.
+  repeated RobotGrant grants = 18;
+  // True when a NATS key is registered (the key itself is not exposed).
+  bool has_key = 19;
+}
+
+message ListRobotsRequest {
+  // Optional filters.
+  orgcs.urp.v1.VehicleType vehicle_type = 1;
+  string site = 2;
+  string tag = 3;
+}
+
+message ListRobotsResponse {
+  repeated Robot robots = 1;
+}
+
+message GetRobotRequest {
+  string robot_id = 1;
+}
+
+message GetRobotResponse {
+  Robot robot = 1;
+}
+
+message RegisterRobotRequest {
+  string robot_id = 1;
+  string display_name = 2;
+  orgcs.urp.v1.VehicleType vehicle_type = 3;
+  string model = 4;
+  string site = 5;
+  repeated string access_groups = 6;
+  repeated string tags = 7;
+}
+
+message RegisterRobotResponse {
+  Robot robot = 1;
+}
+
+message UpdateRobotRequest {
+  string robot_id = 1;
+  string display_name = 2;
+  string model = 3;
+  string site = 4;
+  repeated string access_groups = 5;
+  repeated string tags = 6;
+}
+
+message UpdateRobotResponse {
+  Robot robot = 1;
+}
+
+message SetRobotEnabledRequest {
+  string robot_id = 1;
+  bool enabled = 2;
+  string reason = 3;
+}
+
+message SetRobotEnabledResponse {
+  Robot robot = 1;
+}
+
+message WatchFleetRequest {}
+
+message WatchFleetResponse {
+  oneof event {
+    // Sent once per robot at stream start, and on any registry change.
+    Robot upsert = 1;
+    // Robot no longer visible (deleted or access revoked).
+    string removed_robot_id = 2;
+  }
+}

@@ -1,0 +1,129 @@
+// Browser-facing audit trail, robot event log and alerts.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/event.proto";
+
+service AuditService {
+  rpc ListAuditEntries(ListAuditEntriesRequest) returns (ListAuditEntriesResponse);
+  rpc ListRobotEvents(ListRobotEventsRequest) returns (ListRobotEventsResponse);
+}
+
+service AlertService {
+  rpc ListAlerts(ListAlertsRequest) returns (ListAlertsResponse);
+  rpc AcknowledgeAlert(AcknowledgeAlertRequest) returns (AcknowledgeAlertResponse);
+  // Snapshot of active alerts, then every raise/clear/ack.
+  rpc WatchAlerts(WatchAlertsRequest) returns (stream WatchAlertsResponse);
+}
+
+enum AuditOutcome {
+  AUDIT_OUTCOME_UNSPECIFIED = 0;
+  AUDIT_OUTCOME_SUCCESS = 1;
+  AUDIT_OUTCOME_DENIED = 2;
+  AUDIT_OUTCOME_FAILURE = 3;
+}
+
+// One append-only audit record: who did what to which robot, and the result.
+message AuditEntry {
+  string entry_id = 1;
+  google.protobuf.Timestamp time = 2;
+  // "user:<sub>", "robot:<id>" or "service:<name>".
+  string actor = 3;
+  string actor_name = 4;
+  // Dotted action, e.g. "control.lease.acquire", "mission.publish".
+  string action = 5;
+  string robot_id = 6;
+  // Target resource, e.g. "mission/<id>@3".
+  string resource = 7;
+  AuditOutcome outcome = 8;
+  string reason = 9;
+  // JSON details (never secrets).
+  string details_json = 10;
+  string service = 11;
+  string trace_id = 12;
+}
+
+message ListAuditEntriesRequest {
+  string robot_id = 1;
+  string actor = 2;
+  // Prefix match, e.g. "control." for everything control-related.
+  string action_prefix = 3;
+  google.protobuf.Timestamp since = 4;
+  google.protobuf.Timestamp until = 5;
+  uint32 page_size = 6;
+  string page_token = 7;
+}
+
+message ListAuditEntriesResponse {
+  repeated AuditEntry entries = 1;
+  string next_page_token = 2;
+}
+
+message StoredRobotEvent {
+  orgcs.urp.v1.RobotEvent event = 1;
+  google.protobuf.Timestamp received_at = 2;
+}
+
+message ListRobotEventsRequest {
+  string robot_id = 1;
+  orgcs.urp.v1.Severity min_severity = 2;
+  google.protobuf.Timestamp since = 3;
+  uint32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListRobotEventsResponse {
+  repeated StoredRobotEvent events = 1;
+  string next_page_token = 2;
+}
+
+enum AlertState {
+  ALERT_STATE_UNSPECIFIED = 0;
+  ALERT_STATE_ACTIVE = 1;
+  ALERT_STATE_ACKNOWLEDGED = 2;
+  ALERT_STATE_CLEARED = 3;
+}
+
+message Alert {
+  string alert_id = 1;
+  string robot_id = 2;
+  // Rule code, e.g. "battery.low", "link.stale", "gps.invalid".
+  string code = 3;
+  orgcs.urp.v1.Severity severity = 4;
+  string message = 5;
+  AlertState state = 6;
+  google.protobuf.Timestamp raised_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  google.protobuf.Timestamp cleared_at = 9;
+  string acknowledged_by = 10;
+  // Which data produced the alert, e.g. "telemetry.state", "fleet.heartbeat".
+  string source = 11;
+}
+
+message ListAlertsRequest {
+  string robot_id = 1;
+  bool active_only = 2;
+  uint32 limit = 3;
+}
+
+message ListAlertsResponse {
+  repeated Alert alerts = 1;
+}
+
+message AcknowledgeAlertRequest {
+  string alert_id = 1;
+}
+
+message AcknowledgeAlertResponse {
+  Alert alert = 1;
+}
+
+message WatchAlertsRequest {
+  string robot_id = 1;
+}
+
+message WatchAlertsResponse {
+  Alert alert = 1;
+}

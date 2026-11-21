@@ -1,0 +1,138 @@
+// URP v1 — robot identity and capability announcement.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+
+message RobotIdentity {
+  string robot_id = 1;
+  string display_name = 2;
+  VehicleType vehicle_type = 3;
+  string model = 4;
+  string adapter_name = 5;
+  string adapter_version = 6;
+  string firmware_version = 7;
+  string agent_version = 8;
+  // Protocol versions this agent can speak, e.g. "1.0".
+  string min_protocol = 9;
+  string max_protocol = 10;
+  // True when the robot is a simulator. The UI must never show this as real hardware.
+  bool simulated = 11;
+}
+
+// Command kinds understood by URP. Whether a robot supports one is declared in
+// CapabilitySet.controls; capability never implies permission.
+enum CommandKind {
+  COMMAND_KIND_UNSPECIFIED = 0;
+  COMMAND_KIND_VELOCITY_SETPOINT = 1;
+  COMMAND_KIND_HOLD = 2;
+  COMMAND_KIND_STOP_MOTION = 3;
+  COMMAND_KIND_SET_MODE = 4;
+  COMMAND_KIND_ARM = 5;
+  COMMAND_KIND_DISARM = 6;
+  COMMAND_KIND_MISSION_START = 7;
+  COMMAND_KIND_MISSION_PAUSE = 8;
+  COMMAND_KIND_MISSION_RESUME = 9;
+  COMMAND_KIND_MISSION_ABORT = 10;
+  COMMAND_KIND_RETURN_HOME = 11;
+  COMMAND_KIND_TAKEOFF = 12;
+  COMMAND_KIND_LAND = 13;
+  COMMAND_KIND_SET_OPERATING_MODE = 14;
+  // Change one autopilot tuning parameter the robot lists in
+  // RobotState.parameters (e.g. max speed). Disarmed only.
+  COMMAND_KIND_SET_PARAMETER = 15;
+}
+
+message VelocityLimits {
+  double max_linear_x_mps = 1;
+  double max_linear_y_mps = 2;
+  double max_linear_z_mps = 3;
+  double max_angular_z_radps = 4;
+}
+
+message ControlCapability {
+  CommandKind kind = 1;
+  // Frame expected for vector payloads (velocity setpoints).
+  Frame frame = 2;
+  VelocityLimits limits = 3;
+  // Modes in which the command is accepted; empty = any mode.
+  repeated string allowed_modes = 4;
+  // Edge watchdog: setpoints older than this are treated as lost (ms).
+  uint32 setpoint_timeout_ms = 5;
+}
+
+enum TelemetryKind {
+  TELEMETRY_KIND_UNSPECIFIED = 0;
+  TELEMETRY_KIND_GPS = 1;
+  TELEMETRY_KIND_IMU = 2;
+  TELEMETRY_KIND_BATTERY = 3;
+  TELEMETRY_KIND_ODOMETRY = 4;
+  TELEMETRY_KIND_ALTITUDE = 5;
+  TELEMETRY_KIND_HYDRO = 6; // surge/sway/yaw-rate (USV)
+}
+
+message TelemetryCapability {
+  TelemetryKind kind = 1;
+  double nominal_rate_hz = 2;
+}
+
+enum SensorKind {
+  SENSOR_KIND_UNSPECIFIED = 0;
+  SENSOR_KIND_LIDAR_2D = 1;
+  SENSOR_KIND_LIDAR_3D = 2;
+  SENSOR_KIND_DEPTH_CAMERA = 3;
+  SENSOR_KIND_SONAR = 4;
+  SENSOR_KIND_RADAR = 5;
+}
+
+message SensorCapability {
+  string sensor_id = 1;
+  SensorKind kind = 2;
+  string frame_id = 3;
+  double nominal_rate_hz = 4;
+}
+
+message CameraDescriptor {
+  string camera_id = 1;
+  string name = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  uint32 fps = 5;
+  string codec = 6;
+  string frame_id = 7;
+}
+
+enum MissionItemKind {
+  MISSION_ITEM_KIND_UNSPECIFIED = 0;
+  MISSION_ITEM_KIND_WAYPOINT = 1;
+  MISSION_ITEM_KIND_LOITER = 2;
+  MISSION_ITEM_KIND_TAKEOFF = 3;
+  MISSION_ITEM_KIND_LAND = 4;
+  MISSION_ITEM_KIND_RETURN_HOME = 5;
+}
+
+message MissionCapability {
+  bool supported = 1;
+  repeated MissionItemKind item_kinds = 2;
+  uint32 max_items = 3;
+  bool geofence = 4;
+}
+
+message CapabilitySet {
+  repeated TelemetryCapability telemetry = 1;
+  repeated SensorCapability sensors = 2;
+  repeated CameraDescriptor cameras = 3;
+  repeated ControlCapability controls = 4;
+  MissionCapability missions = 5;
+  // Vehicle modes exposed by the adapter, e.g. ["MANUAL","HOLD","AUTO","RTL"].
+  repeated string modes = 6;
+}
+
+// Published by the agent on connect and periodically on robot.<id>.announce.
+message Announce {
+  Header header = 1;
+  RobotIdentity identity = 2;
+  CapabilitySet capabilities = 3;
+  int64 agent_boot_time_unix_ns = 4;
+}

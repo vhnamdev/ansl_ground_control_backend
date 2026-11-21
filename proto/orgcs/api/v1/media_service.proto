@@ -1,0 +1,46 @@
+// Browser-facing media API: camera inventory and scoped LiveKit tokens.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/identity.proto";
+
+service MediaService {
+  rpc ListCameras(ListCamerasRequest) returns (ListCamerasResponse);
+  // Issues a short-lived subscribe-only token for exactly one camera room.
+  rpc OpenCameraSession(OpenCameraSessionRequest) returns (OpenCameraSessionResponse);
+}
+
+message Camera {
+  string robot_id = 1;
+  orgcs.urp.v1.CameraDescriptor descriptor = 2;
+  // From the robot's health report; UNKNOWN if not reported.
+  orgcs.urp.v1.Availability availability = 3;
+  string room = 4;
+}
+
+message ListCamerasRequest {
+  // Empty = cameras of all visible robots.
+  string robot_id = 1;
+}
+
+message ListCamerasResponse {
+  repeated Camera cameras = 1;
+}
+
+message OpenCameraSessionRequest {
+  string robot_id = 1;
+  string camera_id = 2;
+}
+
+message OpenCameraSessionResponse {
+  // WebSocket URL of the self-hosted LiveKit server, for livekit-client.
+  string livekit_url = 1;
+  string room = 2;
+  string token = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // Participant identity of the robot publisher in that room.
+  string publisher_identity = 5;
+}

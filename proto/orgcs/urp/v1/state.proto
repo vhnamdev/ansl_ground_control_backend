@@ -1,0 +1,145 @@
+// URP v1 — robot state (latest-value telemetry).
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/mission.proto";
+
+message BatteryState {
+  double percent = 1; // 0..100
+  double voltage_v = 2;
+  double current_a = 3;
+  double remaining_s = 4;
+  Availability availability = 5;
+}
+
+message ModeState {
+  string mode = 1;
+  bool armed = 2;
+  // Who drives: reported by the edge, never guessed by the UI.
+  OperatingMode operating_mode = 3;
+  RcState rc = 4;
+}
+
+enum OperatingMode {
+  OPERATING_MODE_UNSPECIFIED = 0;
+  OPERATING_MODE_IDLE = 1;
+  // RC switches select manual driving; it overrides every remote mode.
+  OPERATING_MODE_MANUAL = 2;
+  OPERATING_MODE_MISSION = 3;
+  OPERATING_MODE_AI = 4;
+}
+
+message RcState {
+  bool present = 1;
+  // No RC_CHANNELS for more than 1 s.
+  bool stale = 2;
+  repeated uint32 channels_us = 3;
+}
+
+enum ControlSource {
+  CONTROL_SOURCE_UNSPECIFIED = 0;
+  CONTROL_SOURCE_NONE = 1; // Idle / holding
+  CONTROL_SOURCE_REMOTE = 2; // Remote operator via lease
+  CONTROL_SOURCE_AUTONOMOUS = 3; // Mission / onboard autonomy
+  CONTROL_SOURCE_LOCAL = 4; // On-site manual / RC override
+}
+
+// Edge-side view of control authority. This is the ground truth of what the
+// robot will accept; the server's lease table is only a request for authority.
+message ControlStatus {
+  string active_lease_id = 1;
+  string lease_operator_id = 2;
+  int64 lease_expires_unix_ns = 3;
+  int64 last_setpoint_age_ms = 4;
+  bool watchdog_tripped = 5;
+  bool estop_engaged = 6;
+  ControlSource source = 7;
+}
+
+message MissionProgress {
+  string mission_id = 1;
+  uint32 version = 2;
+  string checksum = 3;
+  MissionRunState state = 4;
+  uint32 current_index = 5;
+  uint32 total_items = 6;
+  double distance_to_next_m = 7;
+}
+
+message UgvState {
+  double left_wheel_mps = 1;
+  double right_wheel_mps = 2;
+  double steering_angle_deg = 3;
+}
+
+message UsvState {
+  double surge_mps = 1;
+  double sway_mps = 2;
+  double yaw_rate_radps = 3;
+  // Distance to the nearest obstacle (m); 0 with availability != AVAILABLE means unknown.
+  double clearance_m = 4;
+  Availability clearance_availability = 5;
+}
+
+enum LandedState {
+  LANDED_STATE_UNSPECIFIED = 0;
+  LANDED_STATE_ON_GROUND = 1;
+  LANDED_STATE_TAKING_OFF = 2;
+  LANDED_STATE_IN_AIR = 3;
+  LANDED_STATE_LANDING = 4;
+}
+
+message UavState {
+  double altitude_rel_home_m = 1;
+  double climb_rate_mps = 2;
+  double airspeed_mps = 3;
+  LandedState landed_state = 4;
+}
+
+// Published on robot.<id>.telemetry.state.
+message ParameterValue {
+  // Autopilot name, e.g. "RO_SPEED_LIM".
+  string name = 1;
+  // Operator-facing label, e.g. "Max speed".
+  string label = 2;
+  string unit = 3;
+  double value = 4;
+  double min = 5;
+  double max = 6;
+}
+
+message RobotState {
+  Header header = 1;
+  GeoPosition position = 2;
+  bool position_valid = 3;
+  // Heading, degrees clockwise from true north, [0, 360).
+  double heading_deg = 4;
+  // Attitude of BODY_FLU relative to ENU.
+  Quaternion attitude = 5;
+  // Roll/pitch/yaw in degrees (aerospace convention, yaw clockwise from north).
+  Vector3 attitude_euler_deg = 6;
+  // Body-frame velocity (BODY_FLU), m/s.
+  Vector3 linear_velocity_body_mps = 7;
+  // Body-frame angular rate (BODY_FLU), rad/s.
+  Vector3 angular_velocity_body_radps = 8;
+  double ground_speed_mps = 9;
+  double course_deg = 10;
+  BatteryState battery = 11;
+  ModeState mode = 12;
+  ControlStatus control = 13;
+  MissionProgress mission = 14;
+  DataQuality quality = 15;
+  // GNSS satellites used/visible; 0 = unknown (no GNSS report).
+  uint32 satellites = 16;
+  // Autopilot tuning parameters the operator may change while disarmed,
+  // with their current values (read back from the autopilot).
+  repeated ParameterValue parameters = 17;
+
+  oneof vehicle {
+    UgvState ugv = 20;
+    UsvState usv = 21;
+    UavState uav = 22;
+  }
+}

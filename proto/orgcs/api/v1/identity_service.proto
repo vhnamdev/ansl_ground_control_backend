@@ -1,0 +1,28 @@
+// Browser-facing identity API. Served by the fleet service.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+service IdentityService {
+  // Returns the authenticated principal with resolved roles and permissions so
+  // the UI can show/hide features. The server re-checks every permission.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+}
+
+message Principal {
+  string subject = 1;
+  string username = 2;
+  string display_name = 3;
+  string email = 4;
+  repeated string roles = 5;
+  // Site/group memberships that scope which robots are visible.
+  repeated string groups = 6;
+  // Flattened permissions, e.g. "robot.view", "control.command".
+  repeated string permissions = 7;
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  Principal principal = 1;
+}

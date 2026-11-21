@@ -1,0 +1,154 @@
+// URP v1 — control authority and commands.
+//
+// Safety rules encoded here (see docs/SAFETY_BOUNDARY.md):
+//   * Every command is bound to a lease, except STOP_MOTION which only ever
+//     reduces hazard and is accepted from any authorised operator.
+//   * Every command has a TTL. The edge rejects envelopes that are expired by
+//     either the absolute deadline or the receipt-relative TTL.
+//   * Velocity setpoints are never retried, queued or replayed.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/state.proto";
+
+enum LeaseAction {
+  LEASE_ACTION_UNSPECIFIED = 0;
+  LEASE_ACTION_GRANT = 1;
+  LEASE_ACTION_RENEW = 2;
+  LEASE_ACTION_REVOKE = 3;
+}
+
+// Published by the control service on robot.<id>.control.lease.
+message ControlLease {
+  string lease_id = 1;
+  string robot_id = 2;
+  string operator_id = 3;
+  int64 issued_at_unix_ns = 4;
+  int64 expires_at_unix_ns = 5;
+  // Duration of validity counted from receipt on the edge (clock-skew guard).
+  uint32 ttl_ms = 6;
+  LeaseAction action = 7;
+}
+
+message VelocitySetpoint {
+  Frame frame = 1;
+  Vector3 linear_mps = 2;
+  Vector3 angular_radps = 3;
+}
+
+message HoldCommand {}
+
+message StopMotionCommand {}
+
+message SetModeCommand {
+  string mode = 1;
+}
+
+message ArmCommand {}
+
+message DisarmCommand {}
+
+message MissionStartCommand {
+  string mission_id = 1;
+  uint32 version = 2;
+  string checksum = 3;
+}
+
+message MissionPauseCommand {}
+
+message MissionResumeCommand {}
+
+message MissionAbortCommand {}
+
+message ReturnHomeCommand {}
+
+message TakeoffCommand {
+  double altitude_rel_home_m = 1;
+}
+
+message LandCommand {}
+
+// Web-selected operating mode. MANUAL is never set remotely: it follows the RC.
+message SetOperatingModeCommand {
+  OperatingMode mode = 1;
+}
+
+// Published on robot.<id>.control.setpoint (fire-and-forget) or sent as a
+// request on robot.<id>.control.command (reply: CommandAck).
+// Sets one tuning parameter listed in RobotState.parameters. The edge
+// refuses it while armed and outside the listed [min, max].
+message SetParameterCommand {
+  string name = 1;
+  double value = 2;
+}
+
+message CommandEnvelope {
+  string command_id = 1;
+  string robot_id = 2;
+  string operator_id = 3;
+  string lease_id = 4;
+  // Strictly increasing per lease.
+  uint64 sequence = 5;
+  int64 issued_at_unix_ns = 6;
+  int64 expires_at_unix_ns = 7;
+  uint32 ttl_ms = 8;
+  // If set, the edge rejects the command unless the vehicle is in this mode.
+  string expected_mode = 9;
+
+  oneof command {
+    VelocitySetpoint velocity = 20;
+    HoldCommand hold = 21;
+    StopMotionCommand stop_motion = 22;
+    SetModeCommand set_mode = 23;
+    ArmCommand arm = 24;
+    DisarmCommand disarm = 25;
+    MissionStartCommand mission_start = 26;
+    MissionPauseCommand mission_pause = 27;
+    MissionResumeCommand mission_resume = 28;
+    MissionAbortCommand mission_abort = 29;
+    ReturnHomeCommand return_home = 30;
+    TakeoffCommand takeoff = 31;
+    LandCommand land = 32;
+    SetOperatingModeCommand set_operating_mode = 33;
+    SetParameterCommand set_parameter = 34;
+  }
+}
+
+enum AckStatus {
+  ACK_STATUS_UNSPECIFIED = 0;
+  // Edge validated the command and handed it to the local controller.
+  ACK_STATUS_ACCEPTED = 1;
+  // Local controller confirmed the effect (only if the adapter can observe it).
+  ACK_STATUS_APPLIED = 2;
+  ACK_STATUS_REJECTED = 3;
+  ACK_STATUS_FAILED = 4;
+}
+
+enum RejectReason {
+  REJECT_REASON_UNSPECIFIED = 0;
+  REJECT_REASON_NO_LEASE = 1;
+  REJECT_REASON_LEASE_MISMATCH = 2;
+  REJECT_REASON_LEASE_EXPIRED = 3;
+  REJECT_REASON_EXPIRED = 4;
+  REJECT_REASON_STALE_SEQUENCE = 5;
+  REJECT_REASON_OUT_OF_BOUNDS = 6;
+  REJECT_REASON_MODE_MISMATCH = 7;
+  REJECT_REASON_NOT_SUPPORTED = 8;
+  REJECT_REASON_PRECONDITION_FAILED = 9;
+  REJECT_REASON_INVALID = 10;
+  REJECT_REASON_ESTOP_ENGAGED = 11;
+  REJECT_REASON_INTERNAL = 12;
+}
+
+// Reply to a command request; also published on robot.<id>.control.ack for
+// setpoint rejections so the UI can surface them.
+message CommandAck {
+  Header header = 1;
+  string command_id = 2;
+  string lease_id = 3;
+  AckStatus status = 4;
+  RejectReason reason = 5;
+  string message = 6;
+}

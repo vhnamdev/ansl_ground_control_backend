@@ -1,0 +1,258 @@
+// Browser-facing mission planning API.
+//
+// Lifecycle (never conflate "saved on server" with "running on robot"):
+//   draft --validate--> validated --publish--> published version (immutable)
+//   published version --upload--> upload: pending -> acknowledged | rejected | timeout
+//   acknowledged upload --(control: MissionStart)--> active -> completed|aborted|failed
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/mission.proto";
+
+service MissionService {
+  rpc CreateMission(CreateMissionRequest) returns (CreateMissionResponse);
+  rpc GetMission(GetMissionRequest) returns (GetMissionResponse);
+  rpc ListMissions(ListMissionsRequest) returns (ListMissionsResponse);
+  // Optimistic concurrency: expected_revision must match the stored revision.
+  rpc UpdateMission(UpdateMissionRequest) returns (UpdateMissionResponse);
+  rpc DeleteMission(DeleteMissionRequest) returns (DeleteMissionResponse);
+  // Validates the current draft (or an inline plan when mission_id is empty).
+  rpc ValidateMission(ValidateMissionRequest) returns (ValidateMissionResponse);
+  // Freezes the current draft revision into a new immutable version. Fails
+  // with FAILED_PRECONDITION if validation has any ERROR issue.
+  rpc PublishMission(PublishMissionRequest) returns (PublishMissionResponse);
+  rpc ListMissionVersions(ListMissionVersionsRequest) returns (ListMissionVersionsResponse);
+  rpc GetMissionVersion(GetMissionVersionRequest) returns (GetMissionVersionResponse);
+  // Sends a published version to a robot and waits for its checksum ACK.
+  rpc UploadMission(UploadMissionRequest) returns (UploadMissionResponse);
+  rpc ListUploads(ListUploadsRequest) returns (ListUploadsResponse);
+  // QGroundControl .plan (JSON) interoperability.
+  rpc ImportQgcPlan(ImportQgcPlanRequest) returns (ImportQgcPlanResponse);
+  rpc ExportQgcPlan(ExportQgcPlanRequest) returns (ExportQgcPlanResponse);
+}
+
+enum MissionStatus {
+  MISSION_STATUS_UNSPECIFIED = 0;
+  MISSION_STATUS_DRAFT = 1;
+  // Current revision passed validation.
+  MISSION_STATUS_VALIDATED = 2;
+  // Current revision is frozen as the latest version.
+  MISSION_STATUS_PUBLISHED = 3;
+}
+
+enum IssueSeverity {
+  ISSUE_SEVERITY_UNSPECIFIED = 0;
+  ISSUE_SEVERITY_WARNING = 1;
+  ISSUE_SEVERITY_ERROR = 2;
+}
+
+message ValidationIssue {
+  IssueSeverity severity = 1;
+  // Stable code, e.g. "item.out_of_geofence", "item.position_invalid".
+  string code = 2;
+  string message = 3;
+  // Index into items, or -1 for mission-level issues.
+  int32 item_index = 4;
+}
+
+message ValidationResult {
+  bool valid = 1;
+  repeated ValidationIssue issues = 2;
+  // Total planned path length, metres.
+  double total_distance_m = 3;
+  // Rough duration estimate from leg speeds, seconds.
+  double estimated_duration_s = 4;
+}
+
+message MissionPlan {
+  string name = 1;
+  string description = 2;
+  orgcs.urp.v1.VehicleType vehicle_type = 3;
+  // Optional intended robot (enables capability checks during validation).
+  string robot_id = 4;
+  repeated orgcs.urp.v1.MissionItem items = 5;
+  orgcs.urp.v1.Geofence geofence = 6;
+  orgcs.urp.v1.MissionDefaults defaults = 7;
+}
+
+message MissionRecord {
+  string mission_id = 1;
+  MissionPlan plan = 2;
+  MissionStatus status = 3;
+  // Incremented on every draft update.
+  uint32 revision = 4;
+  // 0 if never published.
+  uint32 latest_version = 5;
+  ValidationResult last_validation = 6;
+  string created_by = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message MissionVersion {
+  string mission_id = 1;
+  uint32 version = 2;
+  uint32 source_revision = 3;
+  orgcs.urp.v1.Mission mission = 4;
+  string published_by = 5;
+  google.protobuf.Timestamp published_at = 6;
+}
+
+enum UploadStatus {
+  UPLOAD_STATUS_UNSPECIFIED = 0;
+  UPLOAD_STATUS_PENDING = 1;
+  // Robot stored the mission and returned a matching checksum.
+  UPLOAD_STATUS_ACKNOWLEDGED = 2;
+  UPLOAD_STATUS_REJECTED = 3;
+  UPLOAD_STATUS_TIMEOUT = 4;
+  // Robot reports it is executing this upload.
+  UPLOAD_STATUS_ACTIVE = 5;
+  UPLOAD_STATUS_COMPLETED = 6;
+  UPLOAD_STATUS_ABORTED = 7;
+  UPLOAD_STATUS_FAILED = 8;
+  // A newer upload to the same robot replaced this one.
+  UPLOAD_STATUS_SUPERSEDED = 9;
+}
+
+message MissionUpload {
+  string upload_id = 1;
+  string mission_id = 2;
+  uint32 version = 3;
+  string robot_id = 4;
+  string checksum = 5;
+  UploadStatus status = 6;
+  string reason = 7;
+  string requested_by = 8;
+  google.protobuf.Timestamp requested_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message CreateMissionRequest {
+  MissionPlan plan = 1;
+}
+
+message CreateMissionResponse {
+  MissionRecord mission = 1;
+}
+
+message GetMissionRequest {
+  string mission_id = 1;
+}
+
+message GetMissionResponse {
+  MissionRecord mission = 1;
+}
+
+message ListMissionsRequest {
+  orgcs.urp.v1.VehicleType vehicle_type = 1;
+  string robot_id = 2;
+  uint32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListMissionsResponse {
+  repeated MissionRecord missions = 1;
+  string next_page_token = 2;
+}
+
+message UpdateMissionRequest {
+  string mission_id = 1;
+  uint32 expected_revision = 2;
+  MissionPlan plan = 3;
+}
+
+message UpdateMissionResponse {
+  MissionRecord mission = 1;
+}
+
+message DeleteMissionRequest {
+  string mission_id = 1;
+}
+
+message DeleteMissionResponse {}
+
+message ValidateMissionRequest {
+  string mission_id = 1;
+  // Used only when mission_id is empty (live validation while editing).
+  MissionPlan plan = 2;
+}
+
+message ValidateMissionResponse {
+  ValidationResult result = 1;
+}
+
+message PublishMissionRequest {
+  string mission_id = 1;
+  uint32 expected_revision = 2;
+}
+
+message PublishMissionResponse {
+  MissionVersion version = 1;
+}
+
+message ListMissionVersionsRequest {
+  string mission_id = 1;
+}
+
+message ListMissionVersionsResponse {
+  repeated MissionVersion versions = 1;
+}
+
+message GetMissionVersionRequest {
+  string mission_id = 1;
+  uint32 version = 2;
+}
+
+message GetMissionVersionResponse {
+  MissionVersion version = 1;
+}
+
+message UploadMissionRequest {
+  string mission_id = 1;
+  uint32 version = 2;
+  string robot_id = 3;
+  // Optional idempotency key, as IssueCommandRequest.request_id.
+  string request_id = 4;
+}
+
+message UploadMissionResponse {
+  MissionUpload upload = 1;
+}
+
+message ListUploadsRequest {
+  string robot_id = 1;
+  string mission_id = 2;
+  uint32 limit = 3;
+}
+
+message ListUploadsResponse {
+  repeated MissionUpload uploads = 1;
+}
+
+message ImportQgcPlanRequest {
+  // Raw .plan file contents (JSON).
+  string plan_json = 1;
+  string name = 2;
+  // Overrides the vehicle type inferred from the file.
+  orgcs.urp.v1.VehicleType vehicle_type = 3;
+}
+
+message ImportQgcPlanResponse {
+  MissionRecord mission = 1;
+  // Items the importer skipped (unsupported MAV_CMDs, etc.).
+  repeated string warnings = 2;
+}
+
+message ExportQgcPlanRequest {
+  string mission_id = 1;
+  // 0 = current draft.
+  uint32 version = 2;
+}
+
+message ExportQgcPlanResponse {
+  string plan_json = 1;
+  string file_name = 2;
+}

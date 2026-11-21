@@ -1,0 +1,97 @@
+// Browser-facing live and historical telemetry API.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/health.proto";
+import "orgcs/urp/v1/state.proto";
+
+service TelemetryService {
+  rpc GetLatestStates(GetLatestStatesRequest) returns (GetLatestStatesResponse);
+  // Live stream. Sends the latest snapshot per robot first, then updates
+  // throttled to max_rate_hz per robot, plus freshness transitions even when
+  // no new data arrives (so the UI can show STALE without guessing).
+  rpc WatchTelemetry(WatchTelemetryRequest) returns (stream WatchTelemetryResponse);
+  rpc GetStateHistory(GetStateHistoryRequest) returns (GetStateHistoryResponse);
+}
+
+enum Freshness {
+  FRESHNESS_UNSPECIFIED = 0;
+  FRESHNESS_FRESH = 1;
+  FRESHNESS_STALE = 2;
+  // No data within the offline threshold (or never).
+  FRESHNESS_OFFLINE = 3;
+}
+
+message StateSnapshot {
+  string robot_id = 1;
+  orgcs.urp.v1.RobotState state = 2;
+  Freshness freshness = 3;
+  google.protobuf.Timestamp received_at = 4;
+  // Server-computed age of the data at send time (ms).
+  int64 age_ms = 5;
+}
+
+message HealthSnapshot {
+  string robot_id = 1;
+  orgcs.urp.v1.HealthReport health = 2;
+  google.protobuf.Timestamp received_at = 3;
+}
+
+message FreshnessChange {
+  string robot_id = 1;
+  Freshness freshness = 2;
+  google.protobuf.Timestamp last_received_at = 3;
+}
+
+message GetLatestStatesRequest {
+  // Empty = every robot the caller may see.
+  repeated string robot_ids = 1;
+}
+
+message GetLatestStatesResponse {
+  repeated StateSnapshot states = 1;
+}
+
+message WatchTelemetryRequest {
+  repeated string robot_ids = 1;
+  // Per-robot rate cap for state updates. 0 = server default (10 Hz). Max 50.
+  double max_rate_hz = 2;
+  bool include_health = 3;
+}
+
+message WatchTelemetryResponse {
+  oneof update {
+    StateSnapshot state = 1;
+    HealthSnapshot health = 2;
+    FreshnessChange freshness = 3;
+  }
+}
+
+message HistorySample {
+  google.protobuf.Timestamp time = 1;
+  double latitude_deg = 2;
+  double longitude_deg = 3;
+  double altitude_m = 4;
+  double heading_deg = 5;
+  double ground_speed_mps = 6;
+  double battery_percent = 7;
+  string mode = 8;
+  bool armed = 9;
+  bool position_valid = 10;
+}
+
+message GetStateHistoryRequest {
+  string robot_id = 1;
+  google.protobuf.Timestamp start = 2;
+  google.protobuf.Timestamp end = 3;
+  // Server downsamples evenly to at most this many points. 0 = 2000. Max 10000.
+  uint32 max_points = 4;
+}
+
+message GetStateHistoryResponse {
+  repeated HistorySample samples = 1;
+  // True if the server downsampled.
+  bool downsampled = 2;
+}

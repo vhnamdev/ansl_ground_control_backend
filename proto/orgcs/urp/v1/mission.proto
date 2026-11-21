@@ -1,0 +1,80 @@
+// URP v1 — missions as exchanged with the robot.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/identity.proto";
+
+message MissionItem {
+  MissionItemKind kind = 1;
+  // Altitude reference must be explicit for UAV; ignored (0) for UGV/USV.
+  GeoPosition position = 2;
+  // Cruise speed for the leg ending at this item; 0 = mission default.
+  double speed_mps = 3;
+  // Radius within which the item counts as reached; 0 = mission default.
+  double acceptance_radius_m = 4;
+  // Time to hold at the item (LOITER), seconds.
+  double hold_s = 5;
+}
+
+message GeoPolygon {
+  repeated LatLng vertices = 1;
+}
+
+message Geofence {
+  // Robot must stay inside at least one inclusion polygon (if any are given).
+  repeated GeoPolygon inclusion = 1;
+  // Robot must stay outside every exclusion polygon.
+  repeated GeoPolygon exclusion = 2;
+  // Altitude limits (UAV), metres relative to home; 0 = unset.
+  double max_altitude_m = 3;
+}
+
+message MissionDefaults {
+  double speed_mps = 1;
+  double acceptance_radius_m = 2;
+}
+
+enum MissionRunState {
+  MISSION_RUN_STATE_UNSPECIFIED = 0;
+  MISSION_RUN_STATE_IDLE = 1;
+  MISSION_RUN_STATE_UPLOADED = 2;
+  MISSION_RUN_STATE_ACTIVE = 3;
+  MISSION_RUN_STATE_PAUSED = 4;
+  MISSION_RUN_STATE_COMPLETED = 5;
+  MISSION_RUN_STATE_ABORTED = 6;
+  MISSION_RUN_STATE_FAILED = 7;
+}
+
+// Immutable, published mission version as sent to the robot.
+message Mission {
+  string mission_id = 1;
+  uint32 version = 2;
+  string name = 3;
+  VehicleType vehicle_type = 4;
+  repeated MissionItem items = 5;
+  Geofence geofence = 6;
+  MissionDefaults defaults = 7;
+  // SHA-256 (hex) of the canonical encoding of items+geofence+defaults.
+  string checksum = 8;
+}
+
+// Request on robot.<id>.mission.upload; reply MissionUploadAck.
+message MissionUploadRequest {
+  string upload_id = 1;
+  Mission mission = 2;
+  string operator_id = 3;
+  int64 expires_at_unix_ns = 4;
+}
+
+message MissionUploadAck {
+  Header header = 1;
+  string upload_id = 2;
+  string mission_id = 3;
+  uint32 version = 4;
+  // Checksum the robot computed over what it stored; must equal the request's.
+  string checksum = 5;
+  bool accepted = 6;
+  string reason = 7;
+}
