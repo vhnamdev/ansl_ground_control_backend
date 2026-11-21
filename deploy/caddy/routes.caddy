@@ -1,0 +1,72 @@
+# API routes shared by the development (Caddyfile) and production
+# (Caddyfile.prod) sites. Imported inside a site block.
+encode gzip
+
+# Bound request bodies at the edge (missions are the largest, well under
+# this). Per-IP rate limits are enforced by every backend service.
+request_body {
+	max_size 8MB
+}
+
+@fleet path /orgcs.api.v1.FleetService/* /orgcs.api.v1.IdentityService/* /orgcs.api.v1.UserService/*
+@telemetry path /orgcs.api.v1.TelemetryService/*
+@mission path /orgcs.api.v1.MissionService/*
+@control path /orgcs.api.v1.ControlService/*
+@media path /orgcs.api.v1.MediaService/*
+@audit path /orgcs.api.v1.AuditService/* /orgcs.api.v1.AlertService/*
+
+# `handle` blocks are mutually exclusive and evaluated before the
+# catch-all. flush_interval -1: never buffer server-streaming RPCs.
+handle @fleet {
+	reverse_proxy fleet:8080 {
+		flush_interval -1
+	}
+}
+handle @telemetry {
+	reverse_proxy telemetry:8080 {
+		flush_interval -1
+	}
+}
+handle @mission {
+	reverse_proxy mission:8080
+}
+handle @control {
+	reverse_proxy control:8080 {
+		flush_interval -1
+	}
+}
+handle @media {
+	reverse_proxy media:8080
+}
+handle @audit {
+	reverse_proxy audit:8080 {
+		flush_interval -1
+	}
+}
+
+# Self-hosted basemap (ADR-010). Vector tiles + TileJSON from Martin;
+# styles, glyphs and sprites are static files from `make tiles`.
+handle /tiles/* {
+	reverse_proxy tiles:3000
+}
+handle_path /map/* {
+	root * /srv/map
+	header Access-Control-Allow-Origin "*"
+	# Styles are templates: absolute URLs follow the origin the
+	# browser used (localhost, LAN IP or domain).
+	@style path /style/*.json
+	templates @style {
+		mime application/json
+	}
+	header @style Cache-Control "no-cache"
+	header /fonts/* Cache-Control "public, max-age=604800"
+	header /sprites/* Cache-Control "public, max-age=604800"
+	file_server
+}
+
+handle /healthz {
+	respond "ok" 200
+}
+handle {
+	respond "not found" 404
+}

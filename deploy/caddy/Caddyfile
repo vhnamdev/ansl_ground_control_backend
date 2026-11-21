@@ -1,0 +1,20 @@
+# Single browser-facing origin for the backend API (development / LAN).
+# Each Connect service is routed to the container that owns it, so services
+# scale and fail independently (ADR-003). Routes live in routes.caddy.
+# Production with a domain and automatic HTTPS: Caddyfile.prod
+# (deploy/compose/docker-compose.prod.yml).
+{
+	admin off
+	servers {
+		metrics # per-request HTTP metrics, served on :9180 below
+	}
+}
+
+# Prometheus scrape target; not published outside the compose network.
+:9180 {
+	metrics
+}
+
+:8080 {
+	import routes.caddy
+}

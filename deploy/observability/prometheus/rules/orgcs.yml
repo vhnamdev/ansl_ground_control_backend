@@ -1,0 +1,87 @@
+# Alert rules. They show in Grafana (Alerting > Alert rules, data source
+# "Prometheus") and at http://localhost:9090/alerts. No notifier is wired
+# yet: add Alertmanager or a Grafana contact point (Telegram, email...) when
+# someone is on call.
+groups:
+  - name: orgcs-availability
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }}/{{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for 1 minute."
+
+      - alert: ServiceNotReady
+        expr: absent(up{job="orgcs"} == 1)
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "No backend service is being scraped"
+
+  - name: orgcs-api
+    rules:
+      - alert: APIHighErrorRate
+        expr: |
+          sum by (service) (rate(orgcs_rpc_duration_seconds_count{code=~"internal|unknown|unavailable|data_loss"}[5m]))
+            / clamp_min(sum by (service) (rate(orgcs_rpc_duration_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }}: more than 5% of RPCs fail with server errors"
+
+      - alert: APISlow
+        expr: |
+          histogram_quantile(0.95, sum by (service, le) (rate(orgcs_rpc_duration_seconds_bucket[5m]))) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }}: p95 RPC latency above 500 ms"
+
+      - alert: RateLimiterRejecting
+        expr: sum by (service) (rate(orgcs_http_rate_limited_total[5m])) > 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }}: rate limiter rejects more than 1 request/s"
+          description: "A client is hammering the API, or the limits (ORGCS_RATE_LIMIT_*) are too low for real use."
+
+  - name: orgcs-robots
+    rules:
+      - alert: RobotMessagesRejected
+        expr: sum by (service, kind) (rate(orgcs_nats_messages_total{result="rejected"}[5m])) > 0.1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.service }} rejects {{ $labels.kind }} frames from robots"
+          description: "Malformed, unknown-robot or out-of-version frames. Check the service logs."
+
+      - alert: ControlCommandsFailing
+        expr: sum(increase(orgcs_control_commands_total{status=~"denied|edge_.*|COMMAND_STATUS_(REJECTED|FAILED|EXPIRED)"}[10m])) > 0
+        for: 1m
+        labels: { severity: info }
+        annotations:
+          summary: "Control commands denied, rejected by the edge, failed or expired in the last 10 minutes"
+
+  - name: orgcs-infra
+    rules:
+      - alert: NATSSlowConsumers
+        expr: increase(gnatsd_varz_slow_consumers[5m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "NATS cut slow consumers (write_deadline exceeded)"
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "postgres-exporter cannot reach PostgreSQL"
+
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "PostgreSQL connections above 80% of max_connections"

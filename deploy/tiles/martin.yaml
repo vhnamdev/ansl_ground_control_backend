@@ -1,0 +1,10 @@
+# Martin tile server (ADR-010). Serves every *.pmtiles in /data as a
+# source named after the file (orgcs.pmtiles -> /tiles/orgcs). Behind the
+# gateway at /tiles, so TileJSON URLs point back through the gateway.
+listen_addresses: 0.0.0.0:3000
+route_prefix: /tiles
+cors: true
+pmtiles:
+  allow_http: false   # local files only; never fetch tiles from the Internet
+  paths:
+    - /data

@@ -1,0 +1,45 @@
+# Production gateway: automatic HTTPS (Let's Encrypt) for the API domain and
+# the Keycloak domain. Both names must resolve to this host and ports 80/443
+# must be reachable for the ACME challenge.
+#   ORGCS_DOMAIN       gcs.example.org    (API, map tiles)
+#   ORGCS_AUTH_DOMAIN  auth.example.org   (Keycloak login)
+# On an isolated network without public DNS, add "tls internal" to both sites
+# and install Caddy's root certificate on the operators' machines.
+{
+	admin off
+	servers {
+		metrics
+	}
+}
+
+:9180 {
+	metrics
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+{$ORGCS_DOMAIN} {
+	import security_headers
+	# LiveKit signalling (WebSocket) over the same HTTPS origin; media flows
+	# directly on 7881/tcp and 7882/udp. ORGCS_LIVEKIT_URL=wss://<domain>
+	handle /rtc* {
+		reverse_proxy livekit:7880
+	}
+	import routes.caddy
+}
+
+{$ORGCS_AUTH_DOMAIN} {
+	import security_headers
+	# Keycloak's admin console stays reachable only from the host itself
+	# (ssh -L 8180:keycloak:8080); the public site serves realm endpoints.
+	@admin path /admin /admin/*
+	respond @admin "not found" 404
+	reverse_proxy keycloak:8080
+}

@@ -1,0 +1,197 @@
+{
+  "realm": "orgcs",
+  "enabled": true,
+  "displayName": "ANSL Ground Control",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(12)",
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Manage accounts and the fleet; sees every robot; never drives"
+      },
+      {
+        "name": "member",
+        "description": "Creates and owns robots; plans, uploads, drives own or granted robots"
+      },
+      {
+        "name": "viewer",
+        "description": "Read-only access to robots shared with them"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "lab-a",
+      "path": "/lab-a"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "orgcs-web",
+      "name": "ANSL Ground Control web app",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "claim.name": "groups"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "orgcs-admin-api",
+      "name": "ANSL Ground Control backend (user management)",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${ORGCS_KEYCLOAK_ADMIN_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect"
+    }
+  ],
+  "users": [
+    {
+      "id": "0a1e0000-0000-4000-8000-000000000001",
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "email": "admin@orgcs.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin"
+      ],
+      "groups": []
+    },
+    {
+      "id": "0a1e0000-0000-4000-8000-000000000011",
+      "username": "member1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Minh",
+      "lastName": "Member",
+      "email": "member1@orgcs.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "member"
+      ],
+      "groups": [
+        "/lab-a"
+      ]
+    },
+    {
+      "id": "0a1e0000-0000-4000-8000-000000000012",
+      "username": "member2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mai",
+      "lastName": "Member",
+      "email": "member2@orgcs.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "member"
+      ],
+      "groups": [
+        "/lab-a"
+      ]
+    },
+    {
+      "id": "0a1e0000-0000-4000-8000-000000000021",
+      "username": "viewer1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Vy",
+      "lastName": "Viewer",
+      "email": "viewer1@orgcs.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer"
+      ],
+      "groups": [
+        "/lab-a"
+      ]
+    },
+    {
+      "username": "service-account-orgcs-admin-api",
+      "enabled": true,
+      "serviceAccountClientId": "orgcs-admin-api",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
+    }
+  ],
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "smtpServer": {
+    "host": "${ORGCS_SMTP_HOST:mailpit}",
+    "port": "${ORGCS_SMTP_PORT:1025}",
+    "from": "${ORGCS_SMTP_FROM:gcs@orgcs.local}",
+    "fromDisplayName": "ANSL Ground Control",
+    "auth": "${ORGCS_SMTP_AUTH:false}",
+    "user": "${ORGCS_SMTP_USER:}",
+    "password": "${ORGCS_SMTP_PASSWORD:}",
+    "starttls": "${ORGCS_SMTP_STARTTLS:false}",
+    "ssl": "false"
+  }
+}

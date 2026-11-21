@@ -1,0 +1,14 @@
+{
+  "robots": [
+    { "robot_id": "ugv-001", "display_name": "UGV 001 (sim)", "vehicle_type": "UGV", "model": "sim-diffdrive-ugv", "site": "lab-a", "tags": ["sim", "pilot"],
+      "owner": "member1", "shares": [{ "username": "member2", "level": "drive" }, { "username": "viewer1", "level": "view" }] },
+    { "robot_id": "ugv-002", "display_name": "UGV 002 (sim)", "vehicle_type": "UGV", "model": "sim-diffdrive-ugv", "site": "lab-a", "tags": ["sim"],
+      "owner": "member1", "shares": [{ "username": "viewer1", "level": "view" }] },
+    { "robot_id": "usv-001", "display_name": "USV 001 (sim)", "vehicle_type": "USV", "model": "sim-twin-hull-usv", "site": "lab-a", "tags": ["sim"],
+      "owner": "member1", "shares": [{ "username": "viewer1", "level": "view" }] },
+    { "robot_id": "uav-001", "display_name": "UAV 001 (sim)", "vehicle_type": "UAV", "model": "sim-quadrotor-uav", "site": "lab-a", "tags": ["sim"],
+      "owner": "member1", "shares": [{ "username": "viewer1", "level": "view" }] },
+    { "robot_id": "ugv-101", "display_name": "UGV 101 (sim, member2)", "vehicle_type": "UGV", "model": "sim-diffdrive-ugv", "site": "lab-b", "tags": ["sim"],
+      "owner": "member2" }
+  ]
+}
