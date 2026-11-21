@@ -1,0 +1,30 @@
+# Secrets & local config
+.env
+*.creds
+*.nk
+
+# Build output
+backend/bin/
+backend/cmd/*/orgcs-*
+!backend/cmd/*/*.go
+backend/coverage.*
+*.test
+
+# Frontend (managed by the frontend team)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Real robot credentials (scripts/enroll-robot.sh) and the private CA (scripts/gen-certs.sh)
+deploy/nats/robots.local
+deploy/robots/
+deploy/certs/
+deploy/keycloak/realm-orgcs.prod.json
+
+# Frontend is its own repository (ansl_ground_control_frontend)
+/frontend/
