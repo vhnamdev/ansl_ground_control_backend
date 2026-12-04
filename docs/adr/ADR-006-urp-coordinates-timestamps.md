@@ -1,20 +1,20 @@
-# ADR-006: Universal Robot Protocol, toạ độ và thời gian
+# ADR-006: Universal Robot Protocol, coordinates and timestamps
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Cần một hợp đồng chung cho nhiều autopilot và loại xe mà không đổi dấu ngầm (plan §8).
+We need one contract for many autopilots and vehicle types, without silent sign flips.
 
-## Quyết định
+## Decision
 
-URP v1 (`proto/orgcs/urp/v1`): WGS84 với altitude reference tường minh. Body velocity theo FLU, attitude theo ENU. Heading tính bằng độ, chiều kim đồng hồ từ Bắc thật. Mọi frame có header (`sequence`, `session_id`, source time, monotonic). Server **không tin đồng hồ robot**: freshness và liveness dùng thời điểm server nhận. Phép biến đổi ENU↔NED, FLU↔FRD nằm trong `urp/frames.go` và có golden test. Checksum mission = SHA-256 của protobuf deterministic gồm items, fence, defaults, vehicle type.
+URP v1 (`proto/orgcs/urp/v1`): WGS84 with an explicit altitude reference. Body velocity in FLU, attitude in ENU. Heading in degrees, clockwise from true north. Every frame has a header (`sequence`, `session_id`, source time, monotonic time). The server **does not trust the robot clock**: freshness and liveness use the time the server received the frame. ENU↔NED and FLU↔FRD conversions live in `urp/frames.go` with golden tests. The mission checksum is the SHA-256 of the deterministic protobuf encoding of items, fence, defaults and vehicle type.
 
-## Hệ quả
+## Consequences
 
-Adapter MAVLink phải chuyển đổi tường minh. NaN/Inf luôn bị từ chối.
+The MAVLink adapter converts explicitly. NaN/Inf values are always rejected.
 
-## Ghi chú
+## Notes
 
-Thay đổi cách mã hoá checksum là breaking change của protocol.
+Changing how the checksum is encoded is a breaking protocol change.

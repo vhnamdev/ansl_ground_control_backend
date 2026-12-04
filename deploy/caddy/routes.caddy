@@ -8,10 +8,10 @@ request_body {
 	max_size 8MB
 }
 
-@fleet path /orgcs.api.v1.FleetService/* /orgcs.api.v1.IdentityService/* /orgcs.api.v1.UserService/*
+@fleet path /orgcs.api.v1.FleetService/* /orgcs.api.v1.EnrollmentService/* /orgcs.api.v1.IdentityService/* /orgcs.api.v1.UserService/*
 @telemetry path /orgcs.api.v1.TelemetryService/*
 @mission path /orgcs.api.v1.MissionService/*
-@control path /orgcs.api.v1.ControlService/*
+@control path /orgcs.api.v1.ControlService/* /orgcs.api.v1.TeamService/*
 @media path /orgcs.api.v1.MediaService/*
 @audit path /orgcs.api.v1.AuditService/* /orgcs.api.v1.AlertService/*
 

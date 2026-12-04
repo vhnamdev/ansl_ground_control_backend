@@ -1,0 +1,35 @@
+Sources are NOT vendored: obtain the tested Livox-SDK2, livox_ros_driver2,
+FAST_LIO and their matching dependencies/patches from the lab owner.
+Record revisions, dirty patches, compiler and artifact SHA-256 in reference/.
+No source URLs or commit pins are present in the captured reference files.
+
+Run builds as ROBOT_USER, never root. Required layouts are ~/ws_livox and
+~/slam_ws; the snapshots do not include the exact SDK/colcon build commands.
+Use each recovered revision's build instructions. Typical workspace sequence
+(confirm with that revision; these are instructions, not captured build evidence):
+
+  source /opt/ros/humble/setup.bash
+  cd ~/ws_livox/src/livox_ros_driver2
+  ./build.sh humble
+  source ~/ws_livox/install/setup.bash
+  cd ~/slam_ws
+  colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+  source ~/slam_ws/install/setup.bash
+
+Livox-SDK2 must be built/installed first using its recovered README. Do not
+guess SDK flags or install packages from this kit. Missing build tools, PCL,
+Eigen, ROS interfaces, Python numpy/rclpy/nav_msgs/sensor_msgs/sensor_msgs_py
+and pcl_ros must be provisioned separately by the lab's base-image process.
+
+The installer supplies ~/slam_ws/orgcs/run_fastlio.sh unchanged from the
+repository, run.sh rendered from the captured live script (only ROS_DOMAIN_ID
+is substituted), and the captured mid360_pc2.yaml verbatim. This is the active
+lidar_type=4 PointCloud2 config, shared with CA. It loads /livox/lidar and
+/livox/imu and publishes /cloud_registered and /Odometry. The unused stock
+mid360.reference.yaml has lidar_type=1; do not substitute it for the active YAML.
+Use one ROS domain across Livox, FAST-LIO, mapper, LiDAR bridge AND CA on this
+robot, and a distinct domain for each robot sharing Wi-Fi.
+
+Fill MID360_config.json.template on the NUC and install it as
+/etc/orgcs/MID360_config.json. Fill /etc/orgcs/ros.env. Validate topics and
+configuration before starting the whole stack. Keep a single Livox driver.

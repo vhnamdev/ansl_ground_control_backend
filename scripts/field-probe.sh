@@ -27,7 +27,7 @@ restore() {
   { uname -a; date -Is; timedatectl 2>/dev/null | grep -E "synchronized|Time zone"; "$BIN" version; echo "endpoint=$ENDPOINT"; } >"$DIR/info.txt"
   tar -czf "$DIR.tar.gz" -C "$(dirname "$DIR")" "$(basename "$DIR")"
   echo
-  echo "==> gửi file này: $DIR.tar.gz ($(du -h "$DIR.tar.gz" | cut -f1))"
+  echo "==> send this file: $DIR.tar.gz ($(du -h "$DIR.tar.gz" | cut -f1))"
 }
 
 "${SUDO[@]}" systemctl stop orgcs-edge
@@ -39,23 +39,23 @@ tail -n 3 "$DIR/probe.out"
 
 cat <<'EOF'
 
-Ghi mốc: gõ nhãn rồi Enter (giờ được lưu tự động). Gợi ý:
-  t7 bac      mũi xe hướng Bắc theo la bàn điện thoại (xe đứng yên ≥ 10 s)
-  t8 dong     mũi xe hướng Đông
-  t8 nam / t8 tay
-  t9 bat dau  bắt đầu đẩy xe đi thẳng về phía mũi xe ~5 m
-  t9 ket thuc
-  s           xem trạng thái hiện tại
-  q           kết thúc và đóng gói log
+Markers: type a label and press Enter (the time is recorded). Suggestions:
+  t7 north    nose pointing north by the phone compass (vehicle still for ≥ 10 s)
+  t8 east     nose pointing east
+  t8 south / t8 west
+  t9 start    start pushing the vehicle straight ahead ~5 m
+  t9 end
+  s           show the current state
+  q           finish and pack the logs
 EOF
 while true; do
-  read -r -p "mốc> " mark || break
+  read -r -p "mark> " mark || break
   case "$mark" in
     q | quit) break ;;
     s | "") tail -n 1 "$DIR/probe.out" ;;
     *)
       printf '%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" "$mark" >>"$DIR/marks.tsv"
-      echo "  đã ghi: $mark  |  $(tail -n 1 "$DIR/probe.out")"
+      echo "  recorded: $mark  |  $(tail -n 1 "$DIR/probe.out")"
       ;;
   esac
 done

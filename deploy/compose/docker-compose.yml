@@ -1,4 +1,4 @@
-# ANSL Ground Control — Docker Compose.
+# ANSL Ground Control: Docker Compose.
 #
 # Profiles:
 #   (none)  infrastructure only: nats, postgres, keycloak, livekit, seaweedfs
@@ -197,8 +197,11 @@ services:
       ORGCS_NATS_PASSWORD: ${ORGCS_NATS_FLEET_PASSWORD}
       ORGCS_NATS_CALLOUT_SEED: ${ORGCS_NATS_CALLOUT_SEED}
       ORGCS_NATS_SYS_PASSWORD: ${ORGCS_NATS_SYS_PASSWORD}
+      ORGCS_ROBOT_NATS_URLS: ${ORGCS_ROBOT_NATS_URLS:-}
+      ORGCS_ROBOT_NATS_CA_FILE: ${ORGCS_ROBOT_NATS_CA_FILE:-/etc/orgcs/certs/ca.pem}
       ORGCS_DATABASE_URL: postgres://fleet_svc:${ORGCS_DB_FLEET_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
-      ORGCS_FLEET_SEED_FILE: /etc/orgcs/robots.json
+      # Demo/simulated robots from deploy/seed; set ORGCS_FLEET_SEED_FILE= (empty) in .env to seed nothing.
+      ORGCS_FLEET_SEED_FILE: ${ORGCS_FLEET_SEED_FILE-/etc/orgcs/robots.json}
     volumes:
       - ../certs/ca.pem:/etc/orgcs/certs/ca.pem:ro
       - ../seed/robots.json:/etc/orgcs/robots.json:ro
@@ -206,8 +209,11 @@ services:
   telemetry:
     <<: *service
     command: ["telemetry"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       <<: *service-env
+      ORGCS_COORDINATOR_URL: ${ORGCS_COORDINATOR_URL:-http://host.docker.internal:8095}
       OTEL_SERVICE_NAME: orgcs-telemetry
       ORGCS_NATS_USER: svc-telemetry
       ORGCS_NATS_PASSWORD: ${ORGCS_NATS_TELEMETRY_PASSWORD}
@@ -225,9 +231,13 @@ services:
 
   control:
     <<: *service
-    command: ["control"]
+    # control + team: the team service proxies the host-side coordinator (coordinator/), which only proposes.
+    command: ["control", "team"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       <<: *service-env
+      ORGCS_COORDINATOR_URL: ${ORGCS_COORDINATOR_URL:-http://host.docker.internal:8095}
       OTEL_SERVICE_NAME: orgcs-control
       ORGCS_NATS_USER: svc-control
       ORGCS_NATS_PASSWORD: ${ORGCS_NATS_CONTROL_PASSWORD}
@@ -373,6 +383,11 @@ services:
       LIVEKIT_API_SECRET: ${ORGCS_LIVEKIT_API_SECRET}
       ORGCS_EDGE_CAMERA_CMD: >-
         exec lk --url http://livekit:7880 room join --identity "$$LIVEKIT_IDENTITY" --publish-demo "$$LIVEKIT_ROOM"
+      # Gazebo 3D for the "gazebo": true robots: host.docker.internal:47900 (sim/gazebo/run.sh on the host).
+      # Empty = plain 2D sim.
+      ORGCS_SIM_GAZEBO_ADDR: ${ORGCS_SIM_GAZEBO_ADDR:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ../seed/sim-fleet.json:/etc/orgcs/sim-fleet.json:ro
       - ../certs/ca.pem:/etc/orgcs/certs/ca.pem:ro

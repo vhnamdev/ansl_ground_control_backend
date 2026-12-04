@@ -1,20 +1,20 @@
-# ADR-004: NATS Core cho live, JetStream chỉ cho event và audit
+# ADR-004: NATS Core for live data, JetStream only for events and audit
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Plan P07, P08: không được replay setpoint cũ. Event và audit lại cần bền vững.
+Old setpoints must never be replayed. Events and audit records, on the other hand, must be durable.
 
-## Quyết định
+## Decision
 
-Telemetry, health, announce, lease, setpoint, command dùng **Core NATS** (at-most-once). Stream `ROBOT_EVENTS` (`robot.*.event`) và `AUDIT` (`audit.>`) giữ 30 ngày, dedup 2 phút theo `Nats-Msg-Id`. Consumer durable, ack explicit, xử lý idempotent. Registry dùng KV `fleet_registry`. Edge tắt reconnect buffer và dùng outbox riêng cho event.
+Telemetry, health, announce, lease, setpoint and command messages use **Core NATS** (at most once). The `ROBOT_EVENTS` (`robot.*.event`) and `AUDIT` (`audit.>`) streams keep 30 days, with a 2-minute dedup window on `Nats-Msg-Id`. Consumers are durable with explicit acks and idempotent handling. The registry lives in the `fleet_registry` KV bucket. The edge disables the reconnect buffer and keeps its own outbox for events.
 
-## Hệ quả
+## Consequences
 
-Mất mạng thì mất telemetry của khoảng thời gian đó (đúng ý đồ). Event không mất.
+A network outage loses the telemetry of that period, on purpose. Events are not lost.
 
-## Ghi chú
+## Notes
 
-Không bao giờ thêm subject `control.*` vào một stream JetStream.
+Never add a `control.*` subject to a JetStream stream.

@@ -1,0 +1,30 @@
+# Based on both reference units. Corrected the obsolete telemetry-only comment.
+[Unit]
+Description=Open Robot GCS edge agent (custom PX4 manual-v2)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=@ROBOT_USER@
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/orgcs/edge.env
+ExecStart=/usr/local/bin/orgcs-edge run
+Restart=always
+RestartSec=3
+Nice=10
+CPUWeight=20
+IOWeight=20
+MemoryMax=256M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

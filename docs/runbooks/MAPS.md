@@ -1,54 +1,54 @@
-# Runbook: bản đồ tự host
+# Runbook: self-hosted maps
 
-Xem quyết định thiết kế ở [ADR-010](../adr/ADR-010-self-hosted-maps.md).
+Design decision: [ADR-010](../adr/ADR-010-self-hosted-maps.md).
 
-## Chuẩn bị (mỗi site chạy một lần)
+## Setup (once per site)
 
 ```bash
-make tiles                                   # trung tâm Hà Nội, z0–15
-ORGCS_TILES_BBOX=105.70,20.90,106.00,21.15 make tiles   # vùng khác
+make tiles                                   # central Hanoi, z0–15
+ORGCS_TILES_BBOX=105.70,20.90,106.00,21.15 make tiles   # another area
 ```
 
-Script cần các công cụ `curl`, `tar`, `node`, `npm`, `python3`. Script tự tải `pmtiles` CLI và `@protomaps/basemaps` vào `~/.cache/orgcs`. Kết quả nằm ở `deploy/tiles/data/` (đã gitignore):
+The script needs `curl`, `tar`, `node`, `npm` and `python3`. It downloads the `pmtiles` CLI and `@protomaps/basemaps` into `~/.cache/orgcs`. Output goes to `deploy/tiles/data/` (gitignored):
 
 ```
 orgcs.pmtiles            vector tiles
-style/light.json         style MapLibre (template theo origin)
+style/light.json         MapLibre style (origin template)
 style/dark.json
-fonts/Noto Sans */       glyph PBF
-sprites/v4/{light,dark}* sprite
-BUILD.txt                build Protomaps, bbox và zoom đã dùng
+fonts/Noto Sans */       glyph PBFs
+sprites/v4/{light,dark}* sprites
+BUILD.txt                Protomaps build, bbox and zoom used
 ```
 
-Sau đó khởi động lại tile server để nó nhận file mới:
+Then restart the tile server so it picks up the new files:
 
 ```bash
 docker compose -f deploy/compose/docker-compose.yml --env-file .env restart tiles
 ```
 
-## Endpoint (qua gateway, mặc định `http://localhost:8080`)
+## Endpoints (through the gateway, `http://localhost:8080` by default)
 
-| URL | Nội dung |
+| URL | Contents |
 |---|---|
-| `/map/style/light.json`, `/map/style/dark.json` | Style MapLibre. Truyền thẳng vào `new maplibregl.Map({ style })` |
+| `/map/style/light.json`, `/map/style/dark.json` | MapLibre style, pass it straight to `new maplibregl.Map({ style })` |
 | `/tiles/orgcs` | TileJSON |
 | `/tiles/orgcs/{z}/{x}/{y}` | Vector tile (MVT) |
-| `/tiles/catalog` | Danh sách source |
+| `/tiles/catalog` | Source list |
 
-Mọi URL bên trong style đều theo origin mà trình duyệt đã gọi. Truy cập qua `http://192.168.1.10:8080` thì style trỏ về `http://192.168.1.10:8080/...`.
+Every URL inside the style follows the origin the browser used. Opening `http://192.168.1.10:8080` makes the style point at `http://192.168.1.10:8080/...`.
 
-## Kiểm tra
+## Checks
 
 ```bash
-make smoke            # có bước "map tiles"
+make smoke            # includes a "map tiles" step
 curl -s localhost:8080/tiles/catalog
 ```
 
-## Sự cố
+## Troubleshooting
 
-| Triệu chứng | Nguyên nhân / cách xử lý |
+| Symptom | Cause / fix |
 |---|---|
-| `/map/style/light.json` trả 404 | Chưa chạy `make tiles` |
-| Catalog `{"tiles":{}}` | Martin khởi động trước khi có file. Chạy `restart tiles` |
-| Bản đồ trống ở một vùng | Vùng đó nằm ngoài bbox. Mở rộng `ORGCS_TILES_BBOX` |
-| Chữ không hiện | Style dùng một font chưa tải. Thêm font vào `FONTS` trong `scripts/fetch-tiles.sh` |
+| `/map/style/light.json` returns 404 | `make tiles` has not been run |
+| Catalog is `{"tiles":{}}` | Martin started before the files existed. Run `restart tiles` |
+| Part of the map is empty | That area is outside the bbox. Widen `ORGCS_TILES_BBOX` |
+| No labels | The style uses a font that was not downloaded. Add it to `FONTS` in `scripts/fetch-tiles.sh` |

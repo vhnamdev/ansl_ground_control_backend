@@ -1,0 +1,5 @@
+#!/bin/bash
+# FAST-LIO on the shared MID360 PointCloud2 (xfer_format 0, same topic CA uses). Started by hand, not a service.
+source /opt/ros/humble/setup.bash; source ~/ws_livox/install/setup.bash; source ~/slam_ws/install/setup.bash
+export ROS_DOMAIN_ID=@ROS_DOMAIN_ID@
+exec ros2 launch fast_lio mapping.launch.py config_path:=$HOME/slam_ws/orgcs config_file:=mid360_pc2.yaml rviz:=false 2>&1 | grep --line-buffered -v reflectivity

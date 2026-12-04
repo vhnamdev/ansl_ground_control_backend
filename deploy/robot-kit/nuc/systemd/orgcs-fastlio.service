@@ -1,0 +1,15 @@
+[Unit]
+Description=FAST-LIO SLAM on shared MID360 PointCloud2
+BindsTo=livox-driver.service
+After=livox-driver.service
+
+[Service]
+User=@ROBOT_USER@
+Environment=HOME=@ROBOT_HOME@
+EnvironmentFile=/etc/orgcs/ros.env
+ExecStart=@ROBOT_HOME@/slam_ws/orgcs/run_fastlio.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=livox-driver.service

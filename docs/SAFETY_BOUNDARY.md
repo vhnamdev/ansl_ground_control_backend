@@ -1,59 +1,80 @@
-# Ranh giới an toàn điều khiển (Safety Boundary)
+# Control safety boundary
 
-> Phạm vi hiện tại: simulator có điều khiển, và UGV PX4 thật ở chế độ **chỉ đọc** (adapter `mavlink` không gửi frame nào xuống autopilot, kể cả STOP). Không điều khiển actuator thật cho tới khi qua các cổng trong [`safety/HAZARD_ANALYSIS.md`](safety/HAZARD_ANALYSIS.md) §5 và có phê duyệt vận hành cho từng robot (plan §11.5, §13 Stage 8).
+> Current scope: the simulator, and the real PX4 UGV `ugv-201`, which runs PX4 missions only behind `ORGCS_EDGE_MAVLINK_CONTROL=mission`, with the RC transmitter always able to take over. Real actuators are only commanded after the gates in [`safety/HAZARD_ANALYSIS.md`](safety/HAZARD_ANALYSIS.md) §5 and an operating approval for each robot.
 >
-> STOP trên web là **lệnh phần mềm qua mạng**. Nó **không thay thế** E-stop vật lý và không thay thế operator có mặt tại hiện trường.
+> STOP on the web is a **software command over the network**. It **does not replace** a physical E-stop or an operator on site.
 
-## 1. Bất biến (plan §14.2) và nơi thực thi
+## 1. Invariants and where they are enforced
 
-| # | Bất biến | Server (control) | Edge (agent) | Bằng chứng |
+| # | Invariant | Server (control) | Edge (agent) | Evidence |
 |---|---|---|---|---|
-| I1 | Mỗi robot có tối đa 1 lease còn hiệu lực | PK `active_leases(robot_id)` + upsert có điều kiện | Guard chỉ giữ 1 lease, lease mới thay lease cũ thì báo "lost" và HOLD | `TestEndToEnd/lease_is_exclusive`, `TestGuardLeaseRevokeAndSupersede` |
-| I2 | Lệnh không có lease bị từ chối (trừ STOP) | `nextSequence` kiểm tra lease, operator, hạn | `NO_LEASE`, `LEASE_MISMATCH` | `TestGuardRejections`, e2e `forged commands` |
-| I3 | Lệnh quá hạn không bao giờ được thực thi | TTL setpoint 300 ms, lệnh 3 s | `expires_at`, skew ≤ 2 s, lease tính theo đồng hồ monotonic | `TestGuardRejections/expired*`, e2e `stale` |
-| I4 | Không replay hoặc đảo thứ tự | sequence tăng atomic theo lease | `seq > last`, lệnh bị từ chối không làm tăng seq | `TestGuardRejectsReplayAndReorder`, e2e `replay` |
-| I5 | Mất setpoint thì robot dừng | — | watchdog 50 Hz, hạn = min(ttl, `setpoint_timeout_ms`) → `Hold()` | e2e `teleop and watchdog`, unit sim |
-| I6 | Lease kết thúc thì robot dừng | phát REVOKE khi release/revoke/expire | `failSafe` khi lease mất hoặc hết hạn | e2e `lease release` |
-| I7 | Giá trị vượt giới hạn bị từ chối, không clamp | `checkSetpoint` | `checkVelocity` | `TestCheckSetpoint`, `TestGuardRejections/out_of_bounds` |
-| I8 | Admin không bỏ qua được safety | admin không có `control.lease/command` | edge không phân biệt role | `TestRoleMatrix` |
-| I9 | "Đã gửi" khác "đã thực thi" | `SENT → ACCEPTED → APPLIED` | adapter trả `Accepted` hoặc `Applied` | `TestStatusFromAck` |
-| I10 | Mất server không làm robot chạy lệnh cũ mãi | — | watchdog chỉ dựa trên đồng hồ local. Không có reconnect buffer | thiết kế + I5 |
-| I11 | Setpoint không bao giờ đi qua JetStream | chỉ dùng `nc.Publish` (Core) | — | ADR-004, review code |
+| I1 | At most one live lease per robot | PK `active_leases(robot_id)` + conditional upsert | The Guard keeps one lease; a superseding lease reports "lost" and HOLDs | `TestEndToEnd/lease_is_exclusive`, `TestGuardLeaseRevokeAndSupersede` |
+| I2 | Commands without a lease are refused (except STOP) | `nextSequence` checks lease, operator, expiry | `NO_LEASE`, `LEASE_MISMATCH` | `TestGuardRejections`, e2e `forged commands` |
+| I3 | Expired commands are never executed | Setpoint TTL 300 ms, commands 3 s | `expires_at`, skew ≤ 2 s, lease timed on a monotonic clock | `TestGuardRejections/expired*`, e2e `stale` |
+| I4 | No replay or reordering | Sequence incremented atomically per lease | `seq > last`; refused commands do not consume a sequence | `TestGuardRejectsReplayAndReorder`, e2e `replay` |
+| I5 | Losing setpoints stops the robot | — | 50 Hz watchdog, deadline = min(ttl, `setpoint_timeout_ms`) → `Hold()` | e2e `teleop and watchdog`, simulator unit tests |
+| I6 | Ending the lease stops the robot | REVOKE broadcast on release/revoke/expiry | `failSafe` when the lease is lost or expires | e2e `lease release` |
+| I7 | Out-of-range values are refused, never clamped | `checkSetpoint` | `checkVelocity` | `TestCheckSetpoint`, `TestGuardRejections/out_of_bounds` |
+| I8 | The admin cannot bypass safety | The admin has no `control.lease/command` | The edge ignores roles | `TestRoleMatrix` |
+| I9 | "Sent" is not "executed" | `SENT → ACCEPTED → APPLIED` | The adapter returns `Accepted` or `Applied` | `TestStatusFromAck` |
+| I10 | Losing the server never leaves a robot running an old command | — | The watchdog uses only the local clock. No reconnect buffer | design + I5 |
+| I11 | Setpoints never go through JetStream | Only `nc.Publish` (Core) | — | ADR-004, code review |
+| I12 | The RC pilot always wins | — | RC MANUAL refuses Mission/AI/start and hands PX4 back to MANUAL | `TestRCManualTakesPX4OutOfAuto`, `TestAgentRefusesMissionWhileManual` |
+| I13 | Tuning only while disarmed, only listed parameters, only within range | `SET_PARAMETER` needs confirmation | Guard and adapter refuse while armed or out of range | `TestGuardSetParameterOnlyWhileDisarmed`, `TestTuningParameters` |
 
-## 2. STOP_MOTION — ngoại lệ có chủ đích
+## 2. STOP_MOTION: a deliberate exception
 
-STOP **không cần lease**, không cần xác nhận, được chấp nhận ở mọi mode và kể cả khi E-stop đang bật. Lý do: lệnh này chỉ làm **giảm** rủi ro. Một operator khác, hoặc maintainer, phải dừng được robot ngay cả khi người giữ lease mất liên lạc.
+STOP **needs no lease** and no confirmation, and is accepted in every mode, even with the E-stop engaged, because it only **reduces** risk. Another operator or a maintainer must be able to stop the robot even if the lease holder has lost contact.
 
-STOP vẫn bị từ chối nếu đã hết hạn (`expires_at`). Lệnh STOP cũ phát lại muộn không có giá trị an toàn và là dấu hiệu bị replay.
+STOP is still refused once expired (`expires_at`). An old STOP replayed late has no safety value and is a sign of a replay.
 
-Quyền `control.stop` thuộc về operator, maintainer và admin. Viewer và researcher không có quyền này.
+## 3. Hazardous commands
 
-## 3. Lệnh nguy hiểm
+`ARM`, `TAKEOFF`, `MISSION_START`, `SET_MODE`, `RETURN_HOME`, `SET_OPERATING_MODE` and `SET_PARAMETER` need `confirmed=true` (the UI shows a confirmation dialog). That is only a UX barrier. Every precondition is still checked on the server and the edge (for example: a flying UAV cannot disarm, mission start must match the stored checksum, ARM needs ≥ 10 % battery).
 
-`ARM`, `TAKEOFF`, `MISSION_START`, `SET_MODE`, `RETURN_HOME` cần `confirmed=true` (UI hiện dialog xác nhận). Đây chỉ là rào cản UX. Mọi kiểm tra precondition vẫn chạy ở server và edge (ví dụ: UAV không được disarm khi đang bay, mission start phải khớp checksum đã lưu, ARM cần pin ≥ 10 %).
+## 4. Loss of contact
 
-## 4. Hành vi khi mất liên lạc
-
-| Tình huống | Hành vi edge (simulator) | Ghi chú cho robot thật |
+| Situation | Edge behavior (simulator) | Notes for real robots |
 |---|---|---|
-| Ngừng nhận setpoint (> TTL) | `Hold()`: lệnh về 0, mode HOLD, mission đang chạy thì PAUSED | Adapter MAVLink phải chủ động chuyển mode hold/loiter, không chỉ ngừng gửi |
-| Mất mạng tới server | Như trên. Telemetry lúc offline bị bỏ | Hành vi on-link-loss là **hợp đồng riêng theo loại xe** (plan §11.3) |
-| Lease bị revoke hoặc hết hạn khi đang teleop | HOLD + event `lease.lost` / `lease.expired` | |
-| Mission tự hành đang chạy, operator nhả lease | **Mission vẫn chạy tiếp** (autonomy không cần lease). Dừng bằng STOP hoặc `MissionAbort` | Quyết định cần review cho từng robot thật (plan §17.1) |
-| Pin cạn | Sim: HOLD (UAV: LAND) + event `battery.depleted` CRITICAL | Failsafe của autopilot được ưu tiên |
-| Agent tắt | `Hold("agent shutting down")` | |
+| Setpoints stop (> TTL) | `Hold()`: zero command, HOLD mode, a running mission becomes PAUSED | The MAVLink adapter switches PX4 to hold/loiter actively, it does not just stop sending |
+| Network to the server lost | Same as above. Offline telemetry is dropped | On-link-loss behavior is a **per-vehicle contract** (PX4 failsafe parameters) |
+| Lease revoked or expired during teleop | HOLD + `lease.lost` / `lease.expired` event | |
+| Autonomous mission running, operator releases the lease | **The mission keeps running** (autonomy needs no lease). Stop it with STOP or `MissionAbort` | Needs a review for each real robot |
+| Battery empty | Sim: HOLD (UAV: LAND) + CRITICAL `battery.depleted` event | The autopilot failsafe takes priority |
+| Agent shutting down | `Hold("agent shutting down")` | |
 
-## 5. Ghi nhận và audit
+## 5. Records and audit
 
-- Mọi lệnh rời rạc được lưu trong `control.commands`, kèm trạng thái cuối và lý do từ chối. Mỗi lệnh có audit entry, gồm cả lệnh bị DENIED.
-- Setpoint không lưu từng bản (10–20 Hz). Thay vào đó có metric `orgcs_control_commands_total{kind="COMMAND_KIND_VELOCITY_SETPOINT"}`, và rejection từ edge được stream qua `WatchControl`. Lease acquire/release/revoke/expire đều được audit.
-- Robot phát event `command.*`, `watchdog.tripped`, `lease.*`, lưu vào `audit.robot_events`.
+- Every discrete command is stored in `control.commands` with its final state and refusal reason. Each command has an audit entry, including DENIED ones.
+- Setpoints are not stored one by one (10–20 Hz). Instead there is the `orgcs_control_commands_total{kind="COMMAND_KIND_VELOCITY_SETPOINT"}` metric, and edge refusals are streamed through `WatchControl`. Lease acquire/release/revoke/expire are audited.
+- Robots emit `command.*`, `watchdog.tripped`, `lease.*`, `parameter.changed` events, stored in `audit.robot_events`.
 
-## 6. Checklist trước khi điều khiển robot thật (chưa làm)
+## 6. Checklist before driving a real robot
 
-- [~] Hazard analysis cho từng robot: vận tốc tối đa, vùng hoạt động, failsafe local, E-stop vật lý, người chịu trách nhiệm tại hiện trường. Bản đầu cho `ugv-201`: [`safety/HAZARD_ANALYSIS.md`](safety/HAZARD_ANALYSIS.md), còn các mục `[điền]`.
-- [ ] Adapter thật triển khai `Hold()` bằng cơ chế của autopilot. Test trên SITL và HIL.
-- [ ] Kiểm tra frame (FLU/FRD, ENU/NED) bằng log thật, đối chiếu với golden test.
-- [ ] Đồng bộ thời gian (NTP/chrony) trên robot. Skew > 2 s sẽ làm mọi lệnh bị từ chối (fail-safe).
-- [ ] NATS credential của robot dùng nkeys/JWT, không dùng mật khẩu dev.
-- [ ] Phê duyệt vận hành bằng văn bản (plan §11.5).
+- [~] Per-robot hazard analysis: max speed, operating area, local failsafes, physical E-stop, person responsible on site. First version for `ugv-201`: [`safety/HAZARD_ANALYSIS.md`](safety/HAZARD_ANALYSIS.md).
+- [x] The real adapter implements `Hold()` with the autopilot's own mechanism, tested against a fake PX4.
+- [ ] Frame checks (FLU/FRD, ENU/NED) with real logs against the golden tests.
+- [x] Time sync (NTP/chrony) on the robot. Skew > 2 s makes every command fail (fail-safe).
+- [x] Robot NATS credentials use nkeys + auth callout, not dev passwords.
+- [ ] Written operating approval.
+
+## 7. Source-only Mission V2 nominal velocity profile (2026-11-25)
+
+`mission-v2-velocity` is an explicitly selected custom-UGV profile; `off` and `mission` do not gain velocity; pending native mission cancellation is hardened in both control profiles. It is not stock PX4 Offboard. The user selected the existing NUC/CA/Mission V2 path and a forward-only first trial, with firmware unchanged. Nominal inputs enter upstream of the existing firmware CA arbitration and RC/Dock gates; no CA UART/configuration, PX4 firmware or Simulink model is written.
+
+Typed `VelocityLimits.forward_only` and `min_turn_radius_m` are additive and enforced in the browser, server policy, independent Edge Guard and adapter. This profile accepts BODY_FLU X/yaw only, max nominal .25 m/s and .3 rad/s, radius ≥.86 m; reverse, lateral/vertical motion and pivot turns are rejected. These are nominal input limits, not measurements or a certified bound on the downstream CA/controller output.
+
+The profile requires fresh healthy armed HOLD and fresh RC Mission selection. A confirmed explicit SetMode(HOLD) can prepare it from healthy MANUAL/HOLD with RC Mission consent; velocity never automatically arms or selects a mode. Existing RC takeover still changes PX4 to MANUAL. Guard rejection, operator RC and firmware local arbitration remain independent of browser permission gates.
+
+A 20 Hz sender carries the remaining Guard command/lease lifetime into the existing 0.30 s Mission V2 receiver age field, with a 4 ms margin. Old samples expire by 250 ms or earlier Guard expiry. Input loss/STOP emits terminal zero frames retaining ownership; it never auto-releases into an older PF plan. Write/link faults require an observed disarmed state before recovery. The first-trial profile requires an observed disarm after any nominal input before native mission start/resume; there is no live 500 ms release handoff competing with the 250 ms watchdog. Re-arm and prepare the native mission only after that boundary. Pending start/resume remains cancellable by STOP, lease loss and command/lease deadlines. Cancellation is synchronized with actual AUTO/MISSION_START writes, cancels ACK/heartbeat waits and queues HOLD even if the cached mode still reads HOLD. The command subscriber remains available for STOP while start/resume waits. Completed autonomous missions retain the existing lease-loss policy; pending commands do not inherit that exception. A transport enqueue already in progress cannot be retracted; physical RC/failsafes remain essential.
+
+Verification uses isolated unit/localhost-wire tests and the existing receiver core as a reference, not the complete Simulink plant, a full simulator E2E or physical hardware. Firmware compatibility, real CA stop/avoid behavior, actual yaw direction, RC/kill behavior and physical stopping remain on-site acceptance gates. Independent review and written operating approval from the existing checklist remain required before physical activation. No real-control approval is inferred from a green build.
+
+
+## 8. Corrected manual authority contract — source only (2026-11-26)
+
+The owner explicitly requires web MANUAL/MISSION/AI selection without RC power. In MANUAL, RC ON exclusively owns manual input and blocks remote input; RC OFF permits leased keyboard/gamepad/pointer. Mission is autonomous waypoints, not a keyboard permission gate. AI remains separate. `WEB_RC_EXCLUSIVE` and explicit fresh RC-link evidence distinguish this contract from legacy RC-selector behavior.
+
+Control's telemetry cache, Edge Guard/adapter and firmware source enforce manual mode/authority independently. RC proof is not inferred from channel positions or missing network data. Stale receiver/watchdog evidence becomes UNKNOWN, never a repeatedly refreshed OFF. Mode transitions invalidate old manual watchdog/input generations; delayed old HOLD cannot stop a newer native mission. Normal key release sends bounded zero; input/network loss keeps the watchdog path. Source firmware gives local RC evidence priority before CA; existing local failsafe/arming checks are not bypassed.
+
+Owner approval covers source changes/tests, including firmware source, **not flash/deployment of this correction**. Full current generated-controller target build and physical RC/CA/arming validation remain unverified. The prior Mission-gated deployment/read-only checks are not acceptance of this corrected requirement. [Contract and limits](MANUAL_AUTHORITY.md), [source-test report](reports/2026-11-26-manual-authority-correction.md).

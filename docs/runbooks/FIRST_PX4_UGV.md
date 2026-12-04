@@ -1,48 +1,49 @@
-# Runbook: lần đầu nối UGV PX4 (chỉ đọc telemetry)
+# Runbook: first connection of a PX4 UGV
 
-Mục tiêu: xe hiện lên GCS với vị trí, hướng, mode, trạng thái arm, pin. **Không điều khiển xe từ GCS.** Adapter `mavlink` hiện chỉ đọc và từ chối mọi lệnh, kể cả STOP. Xem [HAZARD_ANALYSIS](../safety/HAZARD_ANALYSIS.md).
+Goal: the vehicle shows up on the GCS with position, heading, mode, arm state and battery. Start **telemetry-only**: the `mavlink` adapter refuses every command until mission control is enabled on purpose (§11). See the [HAZARD_ANALYSIS](../safety/HAZARD_ANALYSIS.md).
 
-Cấu hình mặc định: Pixhawk cắm USB vào chính máy đang chạy stack GCS. Robot ID là `ugv-201`, đã được enroll sẵn.
+Default setup: the Pixhawk is plugged by USB into the machine running the edge agent. The robot ID is `ugv-201` and it is already enrolled.
 
-## 0. An toàn (bắt buộc, trước khi cấp nguồn)
+## 0. Safety (mandatory, before powering up)
 
-- [ ] Safety pilot cầm RC, đã thử kill switch.
-- [ ] Buổi đầu: **kê bánh lên** hoặc tháo động cơ. Xe disarm.
-- [ ] Mọi người biết: **STOP trên web không dừng xe** ở giai đoạn này.
-- [ ] Cáp USB đi gọn, không vướng bánh.
+- [ ] A safety pilot holds the RC and has tried the kill switch.
+- [ ] First session: **wheels off the ground** or motors disconnected. Vehicle disarmed.
+- [ ] Everybody knows that **STOP on the web is not an E-stop**.
+- [ ] The USB cable is routed away from the wheels.
 
-## 1. Chuẩn bị máy GCS (một lần)
+## 1. Prepare the machine (once)
 
 ```bash
-sudo usermod -aG dialout $USER     # quyền mở /dev/ttyACM0; sau đó ĐĂNG XUẤT rồi đăng nhập lại
-groups | grep dialout              # kiểm tra
-make up                            # stack đang chạy (nếu chưa)
-make build                         # tạo backend/bin/orgcs-edge
+sudo usermod -aG dialout $USER     # permission to open /dev/ttyACM0; then LOG OUT and back in
+groups | grep dialout              # check
+make up                            # stack running (if not already)
+make build                         # builds backend/bin/orgcs-edge
 ```
 
-Muốn đổi ID hoặc tên xe thì enroll lại. Lệnh này cũng xoay vòng mật khẩu:
+To change the vehicle's ID or name, enroll again as its owner (this also rotates the key):
 
 ```bash
+ORGCS_USER=member1 ORGCS_PASSWORD=... \
 scripts/enroll-robot.sh ugv-201 --vehicle ugv --name "UGV 201 (PX4)" --model px4-rover --mavlink serial:///dev/ttyACM0
 ```
 
-## 2. Cắm Pixhawk
+## 2. Plug in the Pixhawk
 
 ```bash
-ls -l /dev/serial/by-id/          # thấy ...PX4... hoặc ...Pixhawk... -> ../../ttyACM0
+ls -l /dev/serial/by-id/          # look for ...PX4... or ...Pixhawk... -> ../../ttyACM0
 ```
 
-- **Đóng QGroundControl** nếu nó đang giữ cổng. Một cổng serial chỉ một chương trình mở được (xem §7 nếu cần chạy cả hai).
-- Qua telemetry radio (SiK): cổng là `/dev/ttyUSB0` với baud 57600. Sửa `ORGCS_EDGE_MAVLINK_ENDPOINT='serial:///dev/ttyUSB0:57600'` trong file env.
+- **Close QGroundControl** if it holds the port. Only one program can open a serial port (see §7 to run both).
+- Over a telemetry radio (SiK): the port is `/dev/ttyUSB0` at 57600 baud. Set `ORGCS_EDGE_MAVLINK_ENDPOINT='serial:///dev/ttyUSB0:57600'` in the env file.
 
-## 3. Chạy edge agent
+## 3. Run the edge agent
 
 ```bash
 set -a; source deploy/robots/ugv-201.env; set +a
 backend/bin/orgcs-edge run
 ```
 
-Log mong đợi trong vòng vài giây:
+Expected log within a few seconds:
 
 ```
 listening to autopilot (telemetry only)  endpoint=serial:///dev/ttyACM0
@@ -50,80 +51,78 @@ mavlink channel open
 autopilot found  system_id=1 type=MAV_TYPE_GROUND_ROVER autopilot=MAV_AUTOPILOT_PX4
 ```
 
-## 4. Kiểm tra trên GCS
+## 4. Check on the GCS
 
-Trên frontend: robot `UGV 201 (PX4)` online, **không** có nhãn SIM. Hoặc kiểm tra bằng API:
+In the web UI: `UGV 201 (PX4)` online, **without** the SIM tag. Or through the API:
 
 ```bash
 T=$(curl -fsS localhost:8180/realms/orgcs/protocol/openid-connect/token -d grant_type=password \
-  -d client_id=orgcs-web -d username=viewer -d password=dev-password | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')
+  -d client_id=orgcs-web -d username=member1 -d password=dev-password | python3 -c 'import json,sys;print(json.load(sys.stdin)["access_token"])')
 curl -s -X POST localhost:8080/orgcs.api.v1.TelemetryService/GetLatestStates -H "Authorization: Bearer $T" \
   -H 'Content-Type: application/json' -d '{"robotIds":["ugv-201"]}' | python3 -m json.tool | head -60
 ```
 
-| Trường | Mong đợi |
+| Field | Expected |
 |---|---|
 | `freshness` | `FRESHNESS_FRESH` |
-| `mode.mode` | Đúng mode trên RC/QGC: `MANUAL`, `HOLD` (=AUTO.LOITER), `AUTO` (=AUTO.MISSION), `RTL`, `POSCTL`… |
-| `positionValid` | `true` khi ở ngoài trời và có fix 3D. Trong nhà thì `false`, như vậy là **đúng** |
-| `battery.percent` | Khớp QGC. Không có trường này nghĩa là PX4 chưa cấu hình battery monitor |
+| `mode.mode` | The mode set on the RC/QGC: `MANUAL`, `HOLD` (=AUTO.LOITER), `AUTO` (=AUTO.MISSION), `RTL`, `POSCTL`… |
+| `positionValid` | `true` outdoors with a 3D fix. Indoors it is `false`, which is **correct** |
+| `battery.percent` | Matches QGC. Missing means PX4 has no battery monitor configured |
 
-## 5. Các phép thử (ghi kết quả vào HAZARD_ANALYSIS §6)
+## 5. Tests (record the results in HAZARD_ANALYSIS §6)
 
-| # | Thao tác | Mong đợi |
+| # | Action | Expected |
 |---|---|---|
-| T1 | Đổi mode bằng RC | `mode` đổi trong ≤ 1 s, có event `mode.changed` |
-| T2 | Arm bằng RC (bánh đã kê), rồi disarm | `armed` true/false. Event `armed`, `disarmed`. `control.source` = `LOCAL` khi arm ở MANUAL |
-| T3 | Rút USB | Trong ≤ 3 s: event `autopilot.link_lost`, robot chuyển `STALE`, health của adapter `healthy=false` |
-| T4 | Cắm lại USB | Agent tự mở lại cổng, có `autopilot.link_restored`, quay về `FRESH` |
-| T5 | Bấm STOP trên web | `REJECTED`, lý do "telemetry-only". Xe **không** nhận gì |
-| T6 | Thử lấy lease | Bị từ chối: `robot declares no control capabilities` |
+| T1 | Change mode on the RC | `mode` changes within 1 s, `mode.changed` event |
+| T2 | Arm on the RC (wheels up), then disarm | `armed` true/false, `armed` and `disarmed` events. `control.source` = `LOCAL` when armed in MANUAL |
+| T3 | Unplug the USB | Within 3 s: `autopilot.link_lost`, robot goes `STALE`, adapter health `healthy=false` |
+| T4 | Plug it back | The agent reopens the port by itself, `autopilot.link_restored`, back to `FRESH` |
+| T5 | Press STOP on the web (telemetry-only mode) | `REJECTED`, reason "telemetry-only". The vehicle receives nothing |
+| T6 | Try to take a lease (telemetry-only mode) | Refused: `robot declares no control capabilities` |
 
-Nếu T3/T4 không tự kết nối lại sau khi cắm lại USB (cổng đổi tên thành `ttyACM1`), dùng đường dẫn cố định `serial:///dev/serial/by-id/<tên>` trong file env.
+If T3/T4 do not reconnect after replugging (the port becomes `ttyACM1`), use the stable path `serial:///dev/serial/by-id/<name>` in the env file.
 
-## 6. Đối chiếu hướng và vị trí (ngoài trời, có GPS)
+## 6. Heading and position check (outdoors, with GPS)
 
-| # | Thao tác | Mong đợi |
+| # | Action | Expected |
 |---|---|---|
-| T7 | Quay mũi xe về hướng Bắc (la bàn điện thoại) | `headingDeg` ≈ 0 (± vài độ). Mũi tên trên bản đồ GCS chỉ lên |
-| T8 | Quay về hướng Đông | ≈ 90 |
-| T9 | Đẩy xe đi tới vài mét (disarm) | Vị trí trên GCS di chuyển đúng hướng; `linearVelocityBodyMps.x` > 0, `y` ≈ 0 |
-| T10 | So sánh với QGroundControl (§7) | Lat/lon trùng tới khoảng 1e-6, heading trùng |
+| T7 | Point the nose north (phone compass) | `headingDeg` ≈ 0 (± a few degrees); the map marker's heading wedge points up |
+| T8 | Point it east | ≈ 90 |
+| T9 | Push the vehicle forward a few meters (disarmed) | The position moves the right way; `linearVelocityBodyMps.x` > 0, `y` ≈ 0 |
+| T10 | Compare with QGroundControl (§7) | Lat/lon equal to about 1e-6, same heading |
 
-Sai hướng 90° hoặc 180° nghĩa là có lỗi frame (hazard H5). Dừng lại, lưu log và báo lại.
+A 90° or 180° error means a frame bug (hazard H5). Stop, keep the logs and report it.
 
-**Khi robot không tới được GCS** (ngoài trời, khác mạng): chạy trên máy tính của xe
+**When the robot cannot reach the GCS** (outdoors, other network): run on the vehicle's computer
 
 ```bash
-~/orgcs/field-probe.sh        # copy từ scripts/field-probe.sh
+~/orgcs/field-probe.sh        # copied from scripts/field-probe.sh
 ```
 
-Script tạm dừng service `orgcs-edge` (hỏi mật khẩu sudo), chạy chính adapter `mavlink` ở chế độ chỉ đọc qua `orgcs-edge probe`, in trạng thái mỗi giây và cho ghi mốc (`t7 bac`, `t8 dong`, `t9 bat dau`…). Gõ `q` để kết thúc: service chạy lại và mọi thứ được đóng gói thành `~/orgcs/field-<giờ>.tar.gz` (`raw.jsonl` là MAVLink gốc của PX4, `state.jsonl` là RobotState sau chuyển đổi, `events.jsonl`, `marks.tsv`). Gửi file đó để đối chiếu.
+The script pauses the `orgcs-edge` service (asks for the sudo password), runs the same `mavlink` adapter read-only through `orgcs-edge probe`, prints the state every second and lets you type markers (`t7 north`, `t8 east`, `t9 start`…). Type `q` to finish: the service starts again and everything is packed into `~/orgcs/field-<time>.tar.gz` (`raw.jsonl` is PX4's raw MAVLink, `state.jsonl` the converted RobotState, `events.jsonl`, `marks.tsv`). Send that file for analysis.
 
-## 7. Dùng song song với QGroundControl
+## 7. Running next to QGroundControl
 
-Cài [mavlink-router](https://github.com/mavlink-router/mavlink-router), cho nó giữ cổng serial và chia ra UDP:
+Install [mavlink-router](https://github.com/mavlink-router/mavlink-router) and let it own the serial port and fan it out over UDP:
 
 ```bash
 mavlink-routerd -e 127.0.0.1:14550 -e 127.0.0.1:14551 /dev/ttyACM0:57600
 # edge:  ORGCS_EDGE_MAVLINK_ENDPOINT='udp://:14550'
-# QGC:   thêm UDP link cổng 14551
+# QGC:   add a UDP link on port 14551
 ```
 
-## 8. Edge chạy trên máy tính trên xe (Jetson, RPi…)
+## 8. Edge agent on the vehicle's computer (NUC, Jetson, RPi…)
 
 ```bash
-cd backend && GOOS=linux GOARCH=arm64 go build -o bin/orgcs-edge-arm64 ./cmd/orgcs-edge
-scripts/enroll-robot.sh ugv-201 --vehicle ugv --nats-url nats://<IP-LAN-của-GCS>:4222 --mavlink serial:///dev/ttyACM0
-scp backend/bin/orgcs-edge-arm64 deploy/robots/ugv-201.env <robot>:   # rồi chmod 600 file env trên robot
+cd backend && GOOS=linux GOARCH=arm64 go build -o bin/orgcs-edge-arm64 ./cmd/orgcs-edge   # ARM boards
 ```
 
-Máy GCS phải mở cổng 4222/tcp cho mạng LAN. Robot chủ động kết nối ra, không cần mở cổng trên robot.
+The GCS opens 4222/tcp to the robots' network; the robot dials out, so no port is opened on the robot.
 
-Cài thành service để tự chạy khi robot khởi động ([`deploy/edge/orgcs-edge.service`](../../deploy/edge/orgcs-edge.service), sửa `User=` nếu login khác `ansl`). Máy x86_64 (NUC) dùng thẳng `backend/bin/orgcs-edge`:
+Install it as a service so it starts with the robot ([`deploy/edge/orgcs-edge.service`](../../deploy/edge/orgcs-edge.service), change `User=` if the login is not `ansl`). An x86_64 NUC uses `backend/bin/orgcs-edge` directly:
 
 ```bash
-# gói cấu hình từ enroll-robot.sh: <id>.env, <id>.nk, nats-ca.pem (script in sẵn lệnh install)
+# configuration bundle from enroll-robot.sh: <id>.env, <id>.nk, nats-ca.pem (the script prints the install commands)
 scp backend/bin/orgcs-edge deploy/robots/ugv-201.env deploy/edge/orgcs-edge.service <robot>:
 ssh <robot>
 sudo install -m 755 orgcs-edge /usr/local/bin/orgcs-edge
@@ -134,51 +133,66 @@ sudo systemctl daemon-reload && sudo systemctl enable --now orgcs-edge
 journalctl -u orgcs-edge -f
 ```
 
-Service chạy với `Nice=10` và CPU/IO weight thấp, hệ thống chỉ đọc, không ghi đĩa, để không tranh tài nguyên với stack điều khiển của robot. Đổi cổng hoặc cấu hình: sửa `/etc/orgcs/edge.env` rồi `sudo systemctl restart orgcs-edge`. Cập nhật binary: `install` lại rồi restart.
+The service runs with `Nice=10`, low CPU/IO weight and a read-only system, so it does not compete with the robot's own control stack. To change the port or settings edit `/etc/orgcs/edge.env` and `sudo systemctl restart orgcs-edge`. To update the binary, `install` it again and restart.
 
-UGV 201 (NUC, 2026-11-15): radio SiK trên TELEM1 của Pixhawk 6X, cắm vào NUC: `serial:///dev/serial/by-id/usb-FTDI_FT231X_USB_UART_D30EZFQW-if00-port0:57600`. Từ 2026-11-20 xe dùng nkey + TLS: `/etc/orgcs/{edge.env, ugv-201.nk, nats-ca.pem}`, `ORGCS_NATS_URL='tls://192.168.0.15:4222,tls://100.106.142.100:4222'`. Không dùng cổng FTDI FT232R (`/dev/ttyUSB0`): đó là đường UART riêng của stack CA/docking.
+ugv-201 notes:
+- **Pixhawk over USB** (since 2026-11-20): `ORGCS_EDGE_MAVLINK_ENDPOINT='serial:///dev/serial/by-id/usb-Auterion_PX4_FMU_v6X.x_0-if00'`. PX4 only starts MAVLink on USB after it receives MAVLink, so on this port the adapter sends a 1 Hz HEARTBEAT announcing itself as an onboard computer. It is the only frame sent in telemetry-only mode, not a GCS heartbeat (HAZARD_ANALYSIS H3). `ORGCS_EDGE_MAVLINK_HEARTBEAT=auto|on|off`: `auto` (default) turns it on only for the autopilot's USB port. If another program needs the same USB port, move to `mavlink-router` (§7).
+- **Do not use the FTDI FT232R port** (`/dev/ttyUSB0`): it is the CA/docking stack's own UART.
+- **NATS**: nkey through auth callout + TLS, files in `/etc/orgcs/{edge.env, ugv-201.nk, nats-ca.pem}`. Outdoors on 4G the NUC reaches the GCS through Tailscale (`ORGCS_NATS_URL='tls://<GCS-Tailscale-IP>:4222'`); in the lab several URLs can be listed, comma-separated.
+- **Wi-Fi**: the lab network has a higher autoconnect priority than the phone hotspot, so the NUC switches by itself when it comes back inside.
 
-**Từ 2026-11-20, xe nối Pixhawk với NUC bằng USB** (không dùng radio): `ORGCS_EDGE_MAVLINK_ENDPOINT='serial:///dev/serial/by-id/usb-Auterion_PX4_FMU_v6X.x_0-if00'`. PX4 chỉ bật MAVLink trên USB sau khi nhận được MAVLink. Vì vậy với cổng này, adapter gửi HEARTBEAT 1 Hz khai là máy tính trên xe. Đó là frame duy nhất nó gửi, không phải heartbeat GCS (xem HAZARD_ANALYSIS H3). `ORGCS_EDGE_MAVLINK_HEARTBEAT=auto|on|off`: `auto` (mặc định) chỉ bật trên cổng USB của autopilot. Khi Mission V2 bridge cần dùng chung cổng USB, chuyển sang `mavlink-router` (§7).
+## 9. Troubleshooting
 
-## 9. Xử lý sự cố
-
-| Triệu chứng | Nguyên nhân / xử lý |
+| Symptom | Cause / fix |
 |---|---|
-| `permission denied /dev/ttyACM0` | Chưa vào nhóm `dialout` hoặc chưa đăng nhập lại (§1) |
-| `fatal: --adapter ... is required` | Chưa `source` file env trong shell hiện tại |
-| Không thấy `autopilot found` | Sai cổng, QGC đang giữ cổng, hoặc sai baud với radio. Với USB, PX4 phải bật MAVLink trên USB (mặc định là bật) |
-| `nats: authorization violation` | Mật khẩu trong file env cũ (đã enroll lại hoặc đã revoke). Chạy lại `enroll-robot.sh` |
-| Event `autopilot.vehicle_mismatch` | Airframe trên PX4 không phải rover. Kiểm tra `SYS_AUTOSTART` |
-| Event `autopilot.unexpected` | Không phải PX4 (ví dụ ArduPilot): tên mode sẽ sai, cần adapter riêng |
-| Robot hiện lên nhưng không có vị trí | Ở trong nhà, hoặc GPS chưa có fix 3D. Đây là hành vi đúng |
+| `permission denied /dev/ttyACM0` | Not in the `dialout` group, or not logged in again (§1) |
+| `fatal: --adapter ... is required` | The env file was not `source`d in this shell |
+| No `autopilot found` | Wrong port, QGC holds it, or wrong baud on a radio. On USB, PX4 must have MAVLink on USB enabled (it is by default) |
+| `serial channel open but no MAVLink frames; reopening` | The Pixhawk stopped talking. Unplug and replug the USB cable (a battery power cycle may not reset a Pixhawk powered over USB) |
+| `nats: authorization violation` | Key revoked or replaced. Enroll again |
+| `autopilot.vehicle_mismatch` event | The PX4 airframe is not a rover. Check `SYS_AUTOSTART` |
+| `autopilot.unexpected` event | Not PX4 (e.g. ArduPilot): mode names will be wrong, a dedicated adapter is needed |
+| Robot online but no position | Indoors or no 3D fix yet. Correct behavior. Few satellites outdoors: keep the phone hotspot and the NUC away from the GPS antenna |
 
-## 10. Kết thúc
+## 10. Shutting down
 
-`Ctrl-C` agent: robot chuyển STALE rồi OFFLINE. Ghi kết quả T1–T10 vào [HAZARD_ANALYSIS §6](../safety/HAZARD_ANALYSIS.md#6-nhật-ký-thử-nghiệm). Thu hồi khi cần:
+`Ctrl-C` the agent: the robot goes STALE, then OFFLINE. Record T1–T10 in [HAZARD_ANALYSIS §6](../safety/HAZARD_ANALYSIS.md#6-test-log). Revoke when needed:
 
 ```bash
-scripts/revoke-robot.sh ugv-201 "lý do"
+scripts/revoke-robot.sh ugv-201 "reason"
 ```
 
-## 11. Mission mode (8b)
+## 11. Mission control (8b)
 
-**Mặc định là `off`** (chỉ đọc telemetry). Chỉ bật khi đã đọc HAZARD_ANALYSIS §4.1 và người vận hành đang ở cạnh xe, cầm RC, theo checklist §5.1.
+**Off by default** (telemetry only). Turn it on only after reading HAZARD_ANALYSIS §4.1, with the operator next to the vehicle holding the RC, following checklist §5.1.
 
-Bật trên NUC (file `/etc/orgcs/edge.env`):
+On the NUC (`/etc/orgcs/edge.env`):
 
 ```bash
 ORGCS_EDGE_MAVLINK_CONTROL='mission'
-# Luật công tắc RC = MANUAL. Đo trên xe trước (HAZARD_ANALYSIS §5.1)
-ORGCS_EDGE_RC_MANUAL='ch5<1300&&ch8>1700'
+# RC switch position that means MANUAL (measure it on the vehicle first, HAZARD_ANALYSIS §5.1).
+# ugv-201: three-position selector on CH7/CH8, manual = CH7 high + CH8 low.
+ORGCS_EDGE_RC_MANUAL='ch7>1700&&ch8<1300'
+# Optional: let the RC select every mode instead of the web
+# ORGCS_EDGE_RC_MISSION='ch7<1300&&ch8>1700'
+# ORGCS_EDGE_RC_AI='ch7<1300&&ch8<1300'
 ```
 
 ```bash
 sudo systemctl restart orgcs-edge
-journalctl -u orgcs-edge -n 20   # phải thấy: "PX4 CONTROL ENABLED ... mavlink_control=mission"
+journalctl -u orgcs-edge -n 20   # must show: "PX4 CONTROL ENABLED ... mavlink_control=mission"
 ```
 
-Trên GCS: robot có thêm nút Mission / Idle trên mode bar. Luồng: lấy lease → chọn **Mission** → lập kế hoạch → Upload → Start.
+With only the MANUAL rule set, **Mission and AI are chosen on the web** (mode bar) and the RC manual position takes the vehicle back at any time. Flow on the Missions page: place waypoints → **Upload** → (optional) adjust Speed / Turn gain while disarmed → arm with the RC → **Start mission**. The page takes control and switches to Mission mode by itself.
 
-**Tắt (rollback)**: đặt `ORGCS_EDGE_MAVLINK_CONTROL='off'` (hoặc xoá dòng) rồi `sudo systemctl restart orgcs-edge`. Mission đã nạp vẫn nằm trên PX4 nhưng GCS không gửi lệnh nào nữa. Muốn xoá hẳn thì dùng QGroundControl.
+If the RC selector rules for Mission/AI are set instead, the web cannot change the mode and the RC switch position decides.
 
-Khi đang chạy, cách dừng chắc chắn nhất luôn là **RC** (gạt về manual hoặc kill switch). Nút STOP/Pause trên web chỉ chuyển PX4 sang LOITER khi PX4 đang ở AUTO và RC không ở manual.
+Note: PX4 maps the RC switch to its own flight modes too. In web-selected mode, do not move the switch to the old Mission position (or remap that position to Hold in QGroundControl → Flight Modes), since PX4 would enter AUTO by itself.
+
+**Turning it off (rollback)**: set `ORGCS_EDGE_MAVLINK_CONTROL='off'` (or delete the line) and `sudo systemctl restart orgcs-edge`. A mission already on PX4 stays there, but the GCS sends nothing more. Use QGroundControl to clear it.
+
+While driving, the most reliable stop is always the **RC** (switch to manual or the kill switch). STOP/Pause on the web only moves PX4 to LOITER while PX4 is in AUTO and the RC is not in manual.
+
+## 12. Camera
+
+See [CAMERAS.md](CAMERAS.md#real-robots-without-the-plugin-orgcs-camera-ugv-201): the NUC publishes its USB camera with `orgcs-camera`, and the web shows it in the robot panel and in a corner of the full-screen map.

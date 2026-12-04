@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generates deploy/nats/auth.conf: one NATS user per backend service and one
-# per robot, each limited to the subjects it needs (plan §8.5).
+# per robot, each limited to the subjects it needs.
 #
 # usage: scripts/gen-nats-robots.sh <robot_id>[:<password>] ...
 #   Arguments are the simulated fleet; passwords default to "dev-<robot_id>"
@@ -32,10 +32,10 @@ robot_perms() { # robot_perms <id>
     permissions: {
       publish: {
         allow: ["robot.${id}.>"]
-        deny:  ["robot.${id}.control.lease", "robot.${id}.control.setpoint", "robot.${id}.control.command", "robot.${id}.mission.upload"]
+        deny:  ["robot.${id}.control.lease", "robot.${id}.control.setpoint", "robot.${id}.control.command", "robot.${id}.mission.upload", "robot.${id}.config.apply", "robot.${id}.logs.>"]
       }
       subscribe: {
-        allow: ["robot.${id}.control.lease", "robot.${id}.control.setpoint", "robot.${id}.control.command", "robot.${id}.mission.upload", "_INBOX.${id}.>"]
+        allow: ["robot.${id}.control.lease", "robot.${id}.control.setpoint", "robot.${id}.control.command", "robot.${id}.mission.upload", "robot.${id}.config.apply", "robot.${id}.logs.*", "_INBOX.${id}.>"]
       }
       allow_responses: true
     }
@@ -84,14 +84,14 @@ trap 'rm -f "$tmp"' EXIT
   echo "  # --- backend services (passwords from the NATS container environment) ---"
   echo '  { user: "orgcs-svc", password: $ORGCS_NATS_SERVICE_PASSWORD,'
   echo '    permissions: { publish: { allow: [">"] }, subscribe: { allow: [">"] } } }'
-  service_user svc-fleet ORGCS_NATS_FLEET_PASSWORD ', "$KV.fleet_registry.>", "audit.fleet.>", "audit.users.>", "fleet.user.>"' \
-    ', "robot.*.announce", "robot.*.health", "fleet.user.>", "$SYS.REQ.USER.AUTH"'
-  service_user svc-telemetry ORGCS_NATS_TELEMETRY_PASSWORD '' \
-    ', "robot.*.telemetry.state", "robot.*.health"'
+  service_user svc-fleet ORGCS_NATS_FLEET_PASSWORD ', "$KV.fleet_registry.>", "audit.fleet.>", "audit.users.>", "fleet.user.>", "robot.*.config.apply"' \
+    ', "robot.*.announce", "robot.*.health", "robot.*.config.ack", "fleet.user.>", "$SYS.REQ.USER.AUTH"'
+  service_user svc-telemetry ORGCS_NATS_TELEMETRY_PASSWORD ', "robot.*.logs.*", "audit.telemetry.>"' \
+    ', "robot.*.telemetry.state", "robot.*.health", "robot.*.sensor.lidar2d", "robot.*.sensor.localmap", "robot.*.vlog.>"'
   service_user svc-mission ORGCS_NATS_MISSION_PASSWORD ', "robot.*.mission.upload", "audit.mission.>"' ''
   service_user svc-control ORGCS_NATS_CONTROL_PASSWORD \
-    ', "robot.*.control.lease", "robot.*.control.setpoint", "robot.*.control.command", "audit.control.>"' \
-    ', "robot.*.control.ack"'
+    ', "robot.*.control.lease", "robot.*.control.setpoint", "robot.*.control.command", "audit.control.>", "audit.team.>"' \
+    ', "robot.*.control.ack", "robot.*.telemetry.state"'
   service_user svc-media ORGCS_NATS_MEDIA_PASSWORD ', "audit.media.>"' \
     ', "robot.*.health", "robot.*.media.publisher_token"'
   service_user svc-audit ORGCS_NATS_AUDIT_PASSWORD '' \

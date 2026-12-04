@@ -1,133 +1,133 @@
-# ANSL Ground Control — Open Robot GCS
+# ANSL Ground Control: Open Robot GCS
 
-Nền tảng **Ground Control Station chạy trên web** cho nhiều robot (UGV / USV / UAV): giám sát telemetry realtime, bản đồ, camera WebRTC, lập và chạy mission, điều khiển từ xa có **lease độc quyền + watchdog an toàn ở edge**. Toàn bộ là mã nguồn mở, tự host, không phụ thuộc dịch vụ SaaS trả phí.
+A **web-based Ground Control Station** for fleets of robots (UGV / USV / UAV): live telemetry, maps, WebRTC cameras, mission planning and execution, and remote control guarded by an **exclusive lease plus a safety watchdog on the edge**. Everything is open source and self-hosted, with no paid SaaS dependency.
 
-> Thiết kế gốc: [`docs/MASTER_PLAN_V1.md`](docs/MASTER_PLAN_V1.md). Tiến độ theo stage: [`docs/stages/STATUS.md`](docs/stages/STATUS.md).
+> Original design: [`docs/MASTER_PLAN_V1.md`](docs/MASTER_PLAN_V1.md). Progress by stage: [`docs/stages/STATUS.md`](docs/stages/STATUS.md).
 
-| Phần | Trạng thái |
+| Part | Status |
 |---|---|
-| **Backend** (Go microservices, contracts, edge agent, simulator, hạ tầng) | ✅ Chạy end-to-end, có test (milestone M0–M2, chạy trên simulator) |
-| **Frontend** (Next.js) | ⏳ Do team frontend phát triển. Xem [`frontend/README.md`](frontend/README.md) |
-| **Robot thật PX4** (adapter MAVLink) | 🟡 Chỉ đọc telemetry, chưa điều khiển ([hazard analysis](docs/safety/HAZARD_ANALYSIS.md), [runbook](docs/runbooks/FIRST_PX4_UGV.md)). ROS 2 mới là skeleton |
-| **Vận hành** | Rate limit theo IP, NATS TLS + nkey, user NATS theo service, Grafana/Prometheus/Loki/Tempo, object storage S3, overlay production HTTPS. **Lệnh chạy và mô tả backend: [`backend/README.md`](backend/README.md)** |
+| **Backend** (Go microservices, contracts, edge agent, simulator, infrastructure) | ✅ Runs end to end, tested (milestones M0–M2 on the simulator) |
+| **Frontend** (Next.js) | Separate repository: `ansl_ground_control_frontend` (checked out in `frontend/`) |
+| **Real PX4 robot** (MAVLink adapter) | 🟡 Telemetry, PX4 missions and Mission/AI modes on ugv-201, gated by the [hazard analysis](docs/safety/HAZARD_ANALYSIS.md); see the [runbook](docs/runbooks/FIRST_PX4_UGV.md). ROS 2 is still a skeleton |
+| **Operations** | Per-IP rate limits, NATS TLS + nkeys, per-service NATS users, Grafana/Prometheus/Loki/Tempo, S3 object storage, HTTPS production overlay. **Commands and backend overview: [`backend/README.md`](backend/README.md)** |
 
 ---
 
-## Kiến trúc tóm tắt
+## Architecture at a glance
 
 ```text
-            Browser (Next.js — frontend/)
+            Browser (Next.js, frontend/)
      ConnectRPC/HTTP (JSON|proto)    WebRTC (video)
                 │                         │
          Caddy gateway :8080        LiveKit SFU :7880
-                │  (định tuyến theo service)    ▲
-   ┌────────┬───┴──────┬─────────┬────────┬────────┐  │ publish (token theo camera)
+                │  (routes by service)          ▲
+   ┌────────┬───┴──────┬─────────┬────────┬────────┐  │ publish (one token per camera)
  fleet  telemetry  mission   control   media   audit │
    │        │         │         │        │        │  │
    └────────┴── NATS Core (live) + JetStream (events/audit) ──┐
-   │        │         │         │                 │           │ mỗi robot 1 credential,
-   └─ PostgreSQL + PostGIS (mỗi service 1 schema + 1 role) ─┘   │ ACL theo robot_id
+   │        │         │         │                 │           │ one credential per robot,
+   └─ PostgreSQL + PostGIS (one schema + one role per service) ┘│ ACL by robot_id
                                                                ▼
                                        orgcs-edge (Edge Agent: Guard + Watchdog)
                                             └─ adapter: simulator | mavlink | ros2
 ```
 
-Ba data plane tách biệt (plan §5.2): **telemetry** (NATS Core → stream throttle tới browser), **media** (camera → LiveKit → WebRTC, không đi qua backend), **control** (lease + TTL + sequence; edge kiểm tra lại mọi lệnh). Chi tiết: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Three separate data planes: **telemetry** (NATS Core, throttled stream to the browser), **media** (camera → LiveKit → WebRTC, never through the backend) and **control** (lease + TTL + sequence; the edge re-checks every command). Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Chạy nhanh
+## Quick start
 
-Yêu cầu: Docker + Docker Compose. Để phát triển backend: Go ≥ 1.26 và `buf` (chỉ khi sửa `.proto`).
+Requirements: Docker and Docker Compose. For backend development: Go ≥ 1.26, and `buf` if you change `.proto` files.
 
 ```bash
-make up                       # tự tạo .env (mật khẩu dev) + chứng chỉ TLS; hạ tầng + 6 service + gateway
-                              # + 5 robot giả lập + camera giả lập + giám sát
-scripts/gen-secrets.sh --force   # trước khi dùng chung: thay mọi mật khẩu dev (xem backend/README.md §4)
-make tiles                    # (một lần) tải bản đồ tự host cho vùng lab
-make smoke                    # kiểm tra qua gateway bằng token Keycloak thật
+make up                       # creates .env (dev passwords) + TLS certs; infra + 6 services + gateway
+                              # + 5 simulated robots + simulated cameras + monitoring
+scripts/gen-secrets.sh --force   # before sharing the setup: replace every dev password (backend/README.md §4)
+make tiles                    # (once) download the self-hosted map for the lab area
+make smoke                    # check through the gateway with a real Keycloak token
 ```
 
-| Địa chỉ | Dịch vụ |
+| Address | Service |
 |---|---|
-| `http://localhost:8080` | API gateway (ConnectRPC) — frontend gọi vào đây |
+| `http://localhost:8080` | API gateway (ConnectRPC), the frontend talks to this |
 | `http://localhost:8180` | Keycloak (realm `orgcs`, client `orgcs-web`) |
-| `http://localhost:8080/map/style/light.json` | Style bản đồ tự host (`dark.json` cho nền tối), xem [runbook](docs/runbooks/MAPS.md) |
+| `http://localhost:8080/map/style/light.json` | Self-hosted map style (`dark.json` for dark mode), see the [runbook](docs/runbooks/MAPS.md) |
 | `ws://localhost:7880` | LiveKit (video) |
-| `http://localhost:3001` | Grafana: dashboard, log, trace (`admin` / `GRAFANA_ADMIN_PASSWORD`) |
-| `http://localhost:9090` | Prometheus (metric, alert) |
-| `localhost:4222` | NATS (robot kết nối, TLS) · `http://localhost:8222` monitoring |
-| `localhost:8333` | Object storage S3 (SeaweedFS) |
+| `http://localhost:3001` | Grafana: dashboards, logs, traces (`admin` / `GRAFANA_ADMIN_PASSWORD`) |
+| `http://localhost:9090` | Prometheus (metrics, alerts) |
+| `localhost:4222` | NATS (robots connect here, TLS) · `http://localhost:8222` monitoring |
+| `localhost:8333` | S3 object storage (SeaweedFS) |
 
-Tài khoản dev (mật khẩu `dev-password`): `viewer`, `researcher`, `operator`, `operator2`, `maintainer`, `admin` (nhóm `lab-a`) và `outsider` (nhóm `lab-b`, dùng để kiểm tra cách ly robot).
+Dev accounts (password `dev-password`): `admin`, `member1`, `member2`, `viewer1`.
 
-**Chạy backend trên máy (không cần Keycloak)** — tiện cho frontend dev:
+**Run the backend locally without Keycloak** (handy for frontend work):
 
 ```bash
 make infra                   # NATS, PostGIS, Keycloak, LiveKit, SeaweedFS
-make run-backend-devauth     # mọi service trong 1 process, nhận token "dev:<user>"
-make run-sim                 # 5 robot giả lập (terminal khác)
+make run-backend-devauth     # every service in one process, accepts "dev:<user>" tokens
+make run-sim                 # 5 simulated robots (in another terminal)
 curl -X POST localhost:8080/orgcs.api.v1.FleetService/ListRobots \
-  -H 'Authorization: Bearer dev:operator' -H 'Content-Type: application/json' -d '{}'
+  -H 'Authorization: Bearer dev:member1' -H 'Content-Type: application/json' -d '{}'
 ```
 
-## Cấu trúc thư mục
+## Layout
 
 ```text
 .
-├── proto/                    # Hợp đồng dữ liệu (nguồn sự thật duy nhất)
+├── proto/                    # Data contracts (single source of truth)
 │   ├── orgcs/urp/v1/         #   Universal Robot Protocol: robot <-> server
-│   └── orgcs/api/v1/         #   API cho browser (7 Connect service)
+│   └── orgcs/api/v1/         #   Browser API (Connect services)
 ├── backend/                  # Go module
-│   ├── cmd/orgcs/            #   binary server: `orgcs all | fleet | telemetry | ...`
-│   ├── cmd/orgcs-edge/       #   binary edge agent: `orgcs-edge sim | run`
-│   ├── gen/                  #   code sinh từ proto (commit sẵn)
+│   ├── cmd/orgcs/            #   server binary: `orgcs all | fleet | telemetry | ...`
+│   ├── cmd/orgcs-edge/       #   edge agent binary: `orgcs-edge sim | run`
+│   ├── cmd/orgcs-camera/     #   H.264 camera publisher for robots (LiveKit)
+│   ├── gen/                  #   code generated from proto (committed)
 │   ├── internal/
-│   │   ├── app/              #   wiring dùng chung (deps, module registry)
+│   │   ├── app/              #   shared wiring (deps, module registry)
 │   │   ├── platform/         #   config, auth/RBAC, server, database, natsx, auditlog, metrics...
-│   │   ├── services/         #   fleet · telemetry · mission · control · media · audit
+│   │   ├── services/         #   fleet · telemetry · mission · control · media · audit · users
 │   │   ├── edge/             #   agent (Guard, watchdog) + adapters (simulator, mavlink, ros2)
-│   │   ├── urp/              #   validation, frame ENU/NED, checksum, subject NATS
-│   │   ├── geo/              #   hình học cầu, polygon/geofence
-│   │   └── fleetview/        #   read-model registry (NATS KV) cho các service khác
-│   ├── test/integration/     #   test end-to-end (service + NATS + PostGIS + robot giả lập)
-│   └── Dockerfile            #   target `server` và `edge`
-├── frontend/                 # Next.js app (team frontend) + src/gen (TS client đã sinh)
-├── deploy/                   # compose (+ overlay production), nats (TLS, ACL theo robot và service),
+│   │   ├── urp/              #   validation, ENU/NED frames, checksums, NATS subjects
+│   │   ├── geo/              #   spherical geometry, polygons/geofences
+│   │   └── fleetview/        #   registry read model (NATS KV) for the other services
+│   ├── test/integration/     #   end-to-end tests (services + NATS + PostGIS + simulated robots)
+│   └── Dockerfile            #   `server` and `edge` targets
+├── frontend/                 # Next.js app (separate repository) + src/gen (generated TS client)
+├── deploy/                   # compose (+ production overlay), nats (TLS, per-robot and per-service ACLs),
 │                             # postgres init, keycloak realm, livekit, caddy, seaweedfs,
-│                             # observability (prometheus, grafana, loki, tempo, alloy), seed robot
-├── docs/                     # kiến trúc, an toàn, bảo mật, API, ADR, runbook, test
-├── scripts/                  # smoke test, enroll/revoke robot, sinh secret, chứng chỉ, field probe
+│                             # observability (prometheus, grafana, loki, tempo, alloy), robot seed
+├── docs/                     # architecture, safety, security, API, ADRs, runbooks, testing
+├── scripts/                  # smoke test, robot enroll/revoke, secrets, certificates, field probe
 └── Makefile                  # `make help`
 ```
 
-## Lệnh thường dùng
+## Everyday commands
 
 ```bash
-make help               # liệt kê mọi lệnh
-make test               # unit test
-make test-race          # unit test + race detector
-make test-integration   # end-to-end với NATS + PostGIS thật
+make help               # list every target
+make test               # unit tests
+make test-race          # unit tests with the race detector
+make test-integration   # end to end against real NATS + PostGIS
 make lint               # go vet + gofmt
-make proto              # lint + sinh lại Go code từ proto
-make proto-ts           # sinh lại TypeScript client cho frontend
+make proto              # lint + regenerate the Go code from proto
+make proto-ts           # regenerate the TypeScript client for the frontend
 make logs / make down
 ```
 
-## Tài liệu
+## Documentation
 
-| Tài liệu | Nội dung |
+| Document | Contents |
 |---|---|
-| [`frontend/README.md`](frontend/README.md) | **Hướng dẫn cho frontend**: auth, gọi API, stream, quy tắc UI |
-| [`docs/API.md`](docs/API.md) | Tham chiếu API: mọi RPC, quyền cần có, mã lỗi |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Kiến trúc, ownership dữ liệu, luồng dữ liệu |
-| [`docs/SAFETY_BOUNDARY.md`](docs/SAFETY_BOUNDARY.md) | Hợp đồng an toàn điều khiển (lease, TTL, watchdog, STOP) |
-| [`docs/SECURITY.md`](docs/SECURITY.md) | Threat model, phân quyền, giới hạn đã biết |
+| [`docs/API.md`](docs/API.md) | API reference: every RPC, required permissions, error codes |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Architecture, data ownership, data flows |
+| [`docs/SAFETY_BOUNDARY.md`](docs/SAFETY_BOUNDARY.md) | Control safety contract (lease, TTL, watchdog, STOP) |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Threat model, authorization, known limits |
 | [`docs/protocols/URP_V1.md`](docs/protocols/URP_V1.md) | Universal Robot Protocol v1 |
-| [`docs/TESTING.md`](docs/TESTING.md) | Chiến lược test và bằng chứng exit gate |
+| [`docs/TESTING.md`](docs/TESTING.md) | Test strategy and exit-gate evidence |
 | [`docs/adr/`](docs/adr) | Architecture Decision Records 001–012 |
-| [`backend/README.md`](backend/README.md) | **Backend**: mô tả sản phẩm, mọi lệnh chạy, cấu hình và API key |
-| [`docs/runbooks/`](docs/runbooks) | Phát triển local, enroll robot, lần đầu nối UGV PX4, camera, bản đồ, vận hành, giám sát, object storage, production |
-| [`docs/safety/`](docs/safety) | Hazard analysis theo robot và cổng chuyển giai đoạn (Stage 8) |
+| [`backend/README.md`](backend/README.md) | **Backend**: product overview, every command, configuration and API keys |
+| [`docs/runbooks/`](docs/runbooks) | Local development, robot enrollment, first PX4 UGV, cameras, maps, operations, monitoring, object storage, production |
+| [`docs/safety/`](docs/safety) | Per-robot hazard analysis and stage gates (Stage 8) |
 
-## Giấy phép phụ thuộc
+## Dependency licenses
 
-Các thành phần lõi đều là phần mềm mã nguồn mở có thể tự host: NATS (Apache-2.0), PostgreSQL (PostgreSQL License), PostGIS (GPL-2.0, chạy như service riêng), Keycloak (Apache-2.0), LiveKit server (Apache-2.0), Caddy (Apache-2.0), Martin (Apache-2.0/MIT), ConnectRPC/protobuf-go (Apache-2.0/BSD-3), pgx (MIT). Bạn vẫn cần kiểm tra license mỗi khi phát hành (plan §16.3), Dữ liệu bản đồ là OpenStreetMap (ODbL) qua Protomaps, nên phải hiển thị attribution "© OpenStreetMap".
+The core components are all self-hostable open source: NATS (Apache-2.0), PostgreSQL (PostgreSQL License), PostGIS (GPL-2.0, run as a separate service), Keycloak (Apache-2.0), LiveKit server (Apache-2.0), Caddy (Apache-2.0), Martin (Apache-2.0/MIT), ConnectRPC/protobuf-go (Apache-2.0/BSD-3), pgx (MIT). Check the licenses again for every release. Map data is OpenStreetMap (ODbL) through Protomaps, so the "© OpenStreetMap" attribution must be shown.

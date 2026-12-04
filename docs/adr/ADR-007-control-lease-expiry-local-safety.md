@@ -1,16 +1,16 @@
-# ADR-007: Lease, hạn lệnh và an toàn local
+# ADR-007: Leases, command expiry and local safety
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Teleop qua mạng không đảm bảo realtime (plan §9.3, §11.3).
+Teleoperation over a network has no real-time guarantee.
 
-## Quyết định
+## Decision
 
-Lease độc quyền (PK theo robot, upsert atomic), TTL ≤ 60 s, renew mỗi ttl/3, phát lại cho edge mỗi 2 s. Lệnh có `expires_at`, `ttl_ms`, sequence tăng atomic trong DB. Edge Guard kiểm tra lại mọi thứ, dùng đồng hồ monotonic, tolerance skew 2 s. Watchdog 50 Hz gọi `Hold()`. STOP được miễn lease. Chi tiết: SAFETY_BOUNDARY.md.
+Exclusive leases (primary key per robot, atomic upsert), TTL ≤ 60 s, renewed every ttl/3 and re-broadcast to the edge every 2 s. Commands carry `expires_at`, `ttl_ms` and a sequence number incremented atomically in the database. The edge Guard re-checks everything on a monotonic clock with a 2 s skew tolerance. A 50 Hz watchdog calls `Hold()`. STOP does not need a lease. Details: SAFETY_BOUNDARY.md.
 
-## Hệ quả
+## Consequences
 
-Edge vẫn an toàn kể cả khi backend bị chiếm. Đổi lại, robot lệch đồng hồ > 2 s sẽ từ chối mọi lệnh (fail-safe), nên cần NTP.
+The edge stays safe even if the backend is compromised. On the other hand, a robot whose clock is more than 2 s off rejects every command (fail-safe), so NTP is required.

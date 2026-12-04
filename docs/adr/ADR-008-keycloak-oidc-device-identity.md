@@ -1,16 +1,16 @@
-# ADR-008: Keycloak OIDC cho người dùng, credential riêng cho robot
+# ADR-008: Keycloak OIDC for people, separate credentials for robots
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Cần IdP tự host, có RBAC theo nhóm, tách danh tính người và thiết bị (plan §11.2).
+We need a self-hosted identity provider with roles, and people and devices must have separate identities.
 
-## Quyết định
+## Decision
 
-Keycloak realm `orgcs`, public client `orgcs-web` (PKCE). Realm role là role ứng dụng, group (`groups` claim) là phạm vi robot. Backend kiểm tra JWT qua JWKS và kiểm tra `azp`. Robot không đăng nhập Keycloak mà dùng NATS user hoặc nkey riêng. Chế độ dev auth bị khoá ở production.
+Keycloak realm `orgcs` with the public client `orgcs-web` (PKCE). Realm roles are the application roles. The backend verifies JWTs against the JWKS and checks `azp`. Robots never log in to Keycloak; they use their own NATS user or nkey. Dev auth mode is locked out in production.
 
-## Hệ quả
+## Consequences
 
-Realm export trong `deploy/keycloak` có user demo. Production phải xoá các user này và tắt direct access grants.
+The realm export in `deploy/keycloak` contains demo users. Production must remove them and disable direct access grants.

@@ -1,6 +1,6 @@
 {
  "uid": "orgcs-overview",
- "title": "ORGCS — Tổng quan",
+ "title": "ORGCS Overview",
  "tags": [
   "orgcs"
  ],
@@ -16,7 +16,7 @@
   {
    "id": 1,
    "type": "row",
-   "title": "Tổng quan",
+   "title": "Overview",
    "collapsed": false,
    "gridPos": {
     "x": 0,
@@ -29,8 +29,8 @@
   {
    "id": 2,
    "type": "stat",
-   "title": "Thành phần đang chạy",
-   "description": "1 = Prometheus đọc được metrics của thành phần đó.",
+   "title": "Components up",
+   "description": "1 = Prometheus can scrape that component.",
    "gridPos": {
     "x": 0,
     "y": 1,
@@ -210,7 +210,7 @@
   {
    "id": 5,
    "type": "stat",
-   "title": "Lease điều khiển đang mở",
+   "title": "Open control leases",
    "description": "",
    "gridPos": {
     "x": 8,
@@ -263,7 +263,7 @@
   {
    "id": 6,
    "type": "stat",
-   "title": "Stream đang mở (browser)",
+   "title": "Open streams (browsers)",
    "description": "",
    "gridPos": {
     "x": 12,
@@ -369,7 +369,7 @@
   {
    "id": 8,
    "type": "stat",
-   "title": "Bị rate limit (5m)",
+   "title": "Rate limited (5m)",
    "description": "",
    "gridPos": {
     "x": 20,
@@ -490,7 +490,7 @@
   {
    "id": 12,
    "type": "timeseries",
-   "title": "Độ trễ p95 theo service",
+   "title": "p95 latency by service",
    "description": "",
    "gridPos": {
     "x": 12,
@@ -537,8 +537,8 @@
   {
    "id": 13,
    "type": "timeseries",
-   "title": "RPC lỗi theo mã",
-   "description": "unauthenticated/permission_denied/invalid_argument là lỗi phía client; internal/unknown/unavailable là lỗi server.",
+   "title": "RPC errors by code",
+   "description": "unauthenticated/permission_denied/invalid_argument are client errors; internal/unknown/unavailable are server errors.",
    "gridPos": {
     "x": 0,
     "y": 18,
@@ -584,7 +584,7 @@
   {
    "id": 14,
    "type": "timeseries",
-   "title": "Rate limiter từ chối",
+   "title": "Rate limiter rejections",
    "description": "",
    "gridPos": {
     "x": 12,
@@ -631,7 +631,7 @@
   {
    "id": 15,
    "type": "timeseries",
-   "title": "Top 10 RPC chậm nhất (p95)",
+   "title": "Top 10 slowest RPCs (p95)",
    "description": "",
    "gridPos": {
     "x": 0,
@@ -678,7 +678,7 @@
   {
    "id": 20,
    "type": "row",
-   "title": "Robot và điều khiển",
+   "title": "Robots and control",
    "collapsed": false,
    "gridPos": {
     "x": 0,
@@ -691,7 +691,7 @@
   {
    "id": 21,
    "type": "timeseries",
-   "title": "Frame từ robot",
+   "title": "Frames from robots",
    "description": "",
    "gridPos": {
     "x": 0,
@@ -738,7 +738,7 @@
   {
    "id": 22,
    "type": "timeseries",
-   "title": "Robot theo trạng thái kết nối",
+   "title": "Robots by connectivity",
    "description": "",
    "gridPos": {
     "x": 12,
@@ -785,7 +785,7 @@
   {
    "id": 23,
    "type": "timeseries",
-   "title": "Lệnh điều khiển theo kết quả",
+   "title": "Control commands by result",
    "description": "",
    "gridPos": {
     "x": 0,
@@ -832,7 +832,7 @@
   {
    "id": 24,
    "type": "timeseries",
-   "title": "Stream đang mở theo RPC",
+   "title": "Open streams by RPC",
    "description": "",
    "gridPos": {
     "x": 12,
@@ -879,7 +879,7 @@
   {
    "id": 30,
    "type": "row",
-   "title": "Hạ tầng",
+   "title": "Infrastructure",
    "collapsed": false,
    "gridPos": {
     "x": 0,
@@ -892,7 +892,7 @@
   {
    "id": 31,
    "type": "timeseries",
-   "title": "NATS: kết nối và tin nhắn",
+   "title": "NATS: connections and messages",
    "description": "",
    "gridPos": {
     "x": 0,
@@ -954,7 +954,7 @@
   {
    "id": 32,
    "type": "timeseries",
-   "title": "PostgreSQL: kết nối",
+   "title": "PostgreSQL: connections",
    "description": "",
    "gridPos": {
     "x": 12,
@@ -1100,7 +1100,7 @@
   {
    "id": 35,
    "type": "timeseries",
-   "title": "Gateway (Caddy): request/s theo mã HTTP",
+   "title": "Gateway (Caddy): requests/s by HTTP code",
    "description": "",
    "gridPos": {
     "x": 0,
@@ -1207,7 +1207,7 @@
   {
    "id": 41,
    "type": "logs",
-   "title": "Log warn/error của backend",
+   "title": "Backend warn/error logs",
    "gridPos": {
     "x": 0,
     "y": 77,

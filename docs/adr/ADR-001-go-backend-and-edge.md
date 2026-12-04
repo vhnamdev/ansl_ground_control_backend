@@ -1,20 +1,20 @@
-# ADR-001: Go cho core services và edge agent
+# ADR-001: Go for the core services and the edge agent
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Plan P01 yêu cầu backend Go-first. Edge cần một binary tĩnh chạy được trên NUC, Jetson hoặc Raspberry Pi.
+The master plan asks for a Go-first backend. The edge needs a static binary that runs on a NUC, a Jetson or a Raspberry Pi.
 
-## Quyết định
+## Decision
 
-Viết toàn bộ service và `orgcs-edge` bằng Go 1.26. Build tĩnh `CGO_ENABLED=0`. Các service là module trong cùng một Go module, cùng hai binary (`orgcs`, `orgcs-edge`).
+All services and `orgcs-edge` are written in Go 1.26 and built statically with `CGO_ENABLED=0`. The services are modules inside one Go module and ship as two binaries (`orgcs`, `orgcs-edge`).
 
-## Hệ quả
+## Consequences
 
-Một ngôn ngữ cho server và edge, dùng chung package `urp` (validation, checksum) nên server và robot luôn tính checksum giống nhau. ROS 2 không được nhúng vào Go (xem ADR-006).
+One language for server and edge. Both share the `urp` package (validation, checksums), so the server and the robot always compute the same checksum. ROS 2 is not embedded in Go (see ADR-006).
 
-## Ghi chú
+## Notes
 
-Có thể tách thành nhiều Go module khi có team riêng cho từng service.
+The module can be split per service once each service has its own team.

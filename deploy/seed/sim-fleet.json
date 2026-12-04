@@ -3,16 +3,28 @@
   "home_lat": 21.0288,
   "home_lng": 105.8525,
   "home_alt_msl": 12.0,
+  "gazebo_addr": "",
+  "targets": [
+    { "id": "victim-1", "lat": 21.0277220, "lon": 105.8558670, "label": "person" },
+    { "id": "victim-2", "lat": 21.0250270, "lon": 105.8520190, "label": "person" }
+  ],
+  "obstacles": [
+    { "id": "building-a", "polygon": [[21.0267339, 105.8548098], [21.0267339, 105.8553872], [21.0272729, 105.8553872], [21.0272729, 105.8548098]] },
+    { "id": "building-b", "polygon": [[21.0254762, 105.8529812], [21.0254762, 105.8535586], [21.0261051, 105.8535586], [21.0261051, 105.8529812]] },
+    { "id": "wall-c", "polygon": [[21.0274525, 105.8539436], [21.0274525, 105.8540399], [21.028261, 105.8540399], [21.028261, 105.8539436]] }
+  ],
   "robots": [
-    { "robot_id": "ugv-001", "display_name": "UGV 001 (sim)", "vehicle_type": "ugv", "nats_user": "ugv-001", "nats_password": "dev-ugv-001",
+    { "robot_id": "ugv-001", "gazebo": true, "display_name": "UGV 001 (sim)", "vehicle_type": "ugv", "nats_user": "ugv-001", "nats_password": "dev-ugv-001",
       "offset_east_m": 180, "offset_north_m": -260, "heading_deg": 0, "seed": 1, "charge_rate_pps": 0.05 },
     { "robot_id": "ugv-002", "display_name": "UGV 002 (sim)", "vehicle_type": "ugv", "nats_user": "ugv-002", "nats_password": "dev-ugv-002",
       "offset_east_m": 200, "offset_north_m": -270, "heading_deg": 90, "battery_percent": 28, "seed": 2, "charge_rate_pps": 0.05, "charge_limit_percent": 30,
       "gps_dropout_every": "60s", "gps_dropout_duration": "8s" },
     { "robot_id": "usv-001", "display_name": "USV 001 (sim)", "vehicle_type": "usv", "nats_user": "usv-001", "nats_password": "dev-usv-001",
       "offset_east_m": 0, "offset_north_m": 0, "heading_deg": 0, "seed": 3, "charge_rate_pps": 0.05, "current_east_mps": 0.03, "current_north_mps": 0.01 },
-    { "robot_id": "uav-001", "display_name": "UAV 001 (sim)", "vehicle_type": "uav", "nats_user": "uav-001", "nats_password": "dev-uav-001",
-      "offset_east_m": 150, "offset_north_m": -240, "heading_deg": 45, "seed": 4, "charge_rate_pps": 0.05 },
+    { "robot_id": "uav-001", "gazebo": true, "display_name": "UAV 001 (sim)", "vehicle_type": "uav", "nats_user": "uav-001", "nats_password": "dev-uav-001",
+      "offset_east_m": 150, "offset_north_m": -240, "heading_deg": 45, "seed": 4, "charge_rate_pps": 0.05, "detects": true, "detect_radius_m": 30, "map_radius_m": 30 },
+    { "robot_id": "quadruped-001", "gazebo": true, "display_name": "Quadruped 001 (sim)", "vehicle_type": "quadruped", "nats_user": "quadruped-001", "nats_password": "dev-quadruped-001",
+      "offset_east_m": 160, "offset_north_m": -250, "heading_deg": 90, "seed": 6, "charge_rate_pps": 0.05 },
     { "robot_id": "ugv-101", "display_name": "UGV 101 (sim, lab B)", "vehicle_type": "ugv", "nats_user": "ugv-101", "nats_password": "dev-ugv-101",
       "offset_east_m": -300, "offset_north_m": 300, "heading_deg": 180, "seed": 5, "charge_rate_pps": 0.05, "drop_percent": 5, "latency": "150ms" }
   ]

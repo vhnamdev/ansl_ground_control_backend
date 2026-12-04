@@ -1,15 +1,15 @@
-# Camera và video (LiveKit tự host)
+# Cameras and video (self-hosted LiveKit)
 
-## Luồng
+## Flow
 
-1. Robot khai báo camera trong `CapabilitySet.cameras`.
-2. Edge agent (nếu có `--camera-cmd`) xin token publish cho từng camera qua `robot.<id>.media.publisher_token`.
-3. Agent chạy lệnh publisher với các biến môi trường `LIVEKIT_URL`, `LIVEKIT_TOKEN`, `LIVEKIT_ROOM`, `LIVEKIT_IDENTITY`, `CAMERA_ID`, `ROBOT_ID`. Khi lệnh thoát, agent tự chạy lại với backoff.
-4. Browser gọi `MediaService.OpenCameraSession`, nhận token subscribe-only rồi kết nối bằng `livekit-client`.
+1. The robot declares its cameras in `CapabilitySet.cameras`.
+2. The edge agent (with `--camera-cmd`) asks for a publish token per camera on `robot.<id>.media.publisher_token`.
+3. The agent runs the publisher command with `LIVEKIT_URL`, `LIVEKIT_TOKEN`, `LIVEKIT_ROOM`, `LIVEKIT_IDENTITY`, `CAMERA_ID` and `ROBOT_ID` in its environment, and restarts it with backoff when it exits.
+4. The browser calls `MediaService.OpenCameraSession`, gets a subscribe-only token and connects with `livekit-client`.
 
-## Publisher cho robot thật (GStreamer)
+## Real robots with the LiveKit GStreamer plugin
 
-Plugin `livekitwebrtcsink` (gst-plugins-rs) nhận token qua `signaller::auth-token`:
+The `livekitwebrtcsink` plugin (gst-plugins-rs) takes the token through `signaller::auth-token`:
 
 ```bash
 orgcs-edge run --robot-id ugv-003 --adapter mavlink --vehicle ugv --camera-cmd '
@@ -17,13 +17,11 @@ orgcs-edge run --robot-id ugv-003 --adapter mavlink --vehicle ugv --camera-cmd '
     livekitwebrtcsink signaller::ws-url="$LIVEKIT_URL" signaller::auth-token="$LIVEKIT_TOKEN"'
 ```
 
-Ưu tiên encoder phần cứng (`nvv4l2h264enc` trên Jetson, `vaapih264enc` trên Intel). RTSP: `rtspsrc location=rtsp://... ! rtph264depay ! h264parse ! ...`.
+Prefer hardware encoders (`nvv4l2h264enc` on Jetson, `vaapih264enc` on Intel). RTSP: `rtspsrc location=rtsp://... ! rtph264depay ! h264parse ! ...`.
 
-## Robot thật không có plugin LiveKit: `orgcs-camera` (ugv-201)
+## Real robots without the plugin: `orgcs-camera` (ugv-201)
 
-`orgcs-camera` (backend/cmd/orgcs-camera) đọc H.264 Annex-B từ stdin và
-publish bằng token ngắn hạn agent cấp, nên robot không giữ API secret. Trên
-ugv-201 (NUC, camera USB MJPEG):
+`orgcs-camera` (`backend/cmd/orgcs-camera`) reads H.264 Annex-B from stdin and publishes it with the short-lived token the agent obtains, so the robot never holds an API secret. On ugv-201 (NUC, USB MJPEG camera):
 
 ```bash
 # /etc/orgcs/edge.env
@@ -41,38 +39,33 @@ gst-launch-1.0 -q v4l2src device=/dev/video0 do-timestamp=true \
   | ORGCS_CAMERA_LIVEKIT_URL=ws://100.120.103.102:7880 /usr/local/bin/orgcs-camera --fps 20 --width 1280 --height 720
 ```
 
-- **Một slice mỗi khung là bắt buộc**: reader của LiveKit coi mỗi NAL slice
-  là một khung; `tune=zerolatency` mặc định cho 8 slice/khung và trình duyệt
-  không bao giờ hiện hình.
-- `--width/--height` phải khai báo, nếu không web (adaptiveStream) không chọn
-  được lớp video.
-- `ORGCS_CAMERA_LIVEKIT_URL`: URL mà robot tới được (token trả về URL của
-  trình duyệt, `localhost`). Với Tailscale: IP Tailscale của GCS, và
-  `LIVEKIT_NODE_IP` trong `.env` cũng là IP đó.
-- Agent chạy lệnh trong process group riêng và dừng cả nhóm, nên không còn
-  `gst-launch` mồ côi giữ `/dev/video0`.
-- Đo trên NUC i7-1165G7: ~1,5 Mbps, ~19 fps tới trình duyệt.
+- **One slice per frame is required.** The LiveKit reader treats every slice NAL as a frame; `tune=zerolatency` alone produces 8 slices per frame and the browser never shows a picture.
+- `--width/--height` must be set, otherwise the web client (adaptiveStream) cannot pick a layer.
+- `ORGCS_CAMERA_LIVEKIT_URL` is a URL the robot can reach (the token carries the browser's URL, `localhost`). Over Tailscale it is the GCS Tailscale IP, and `LIVEKIT_NODE_IP` in `.env` must be the same IP.
+- The agent runs the command in its own process group and stops the whole group, so no orphaned `gst-launch` keeps `/dev/video0` busy.
+- Measured on the NUC (i7-1165G7): ~1.5 Mbps, ~19 fps in the browser.
 
-## Camera giả lập (dev)
+## Simulated cameras (dev)
 
-Container `edge-sim` có sẵn `lk` CLI và publish video demo:
+The `edge-sim` container ships the `lk` CLI and publishes a demo video:
 
 ```text
 lk --url http://livekit:7880 room join --identity "$LIVEKIT_IDENTITY" --publish-demo "$LIVEKIT_ROOM"
 ```
 
-`lk` không nhận token sẵn có mà tự tạo token từ `LIVEKIT_API_KEY` và `LIVEKIT_API_SECRET`. Vì vậy container dev có API key. **Chỉ dùng cho dev.**
+`lk` does not accept an existing token; it mints its own from `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, so the dev container holds the API key. **Dev only.**
 
-Kiểm tra các room đang có publisher:
+Listing rooms that have a publisher:
 
 ```bash
 source .env && docker run --rm --network orgcs_default livekit/livekit-cli:latest \
   --url http://livekit:7880 --api-key "$ORGCS_LIVEKIT_API_KEY" --api-secret "$ORGCS_LIVEKIT_API_SECRET" room list
 ```
 
-## Mạng
+## Network
 
-- Dev trên cùng máy: `LIVEKIT_NODE_IP=127.0.0.1`. Các port 7880/tcp (signal), 7881/tcp, 7882/udp (media).
-- Lab LAN: đặt `LIVEKIT_NODE_IP` là IP LAN của server và mở 7882/udp.
-- Internet hoặc NAT khó: bật TURN của LiveKit (`turn:` trong `livekit.yaml`, cần TLS cert) hoặc dùng coturn (ADR-012).
-- Đo glass-to-glass latency trước khi dùng video để lái (plan §17, rủi ro Critical).
+- Dev on one machine: `LIVEKIT_NODE_IP=127.0.0.1`. Ports 7880/tcp (signalling), 7881/tcp, 7882/udp (media).
+- Lab LAN: set `LIVEKIT_NODE_IP` to the server's LAN IP and open 7882/udp.
+- Robots over a VPN (Tailscale): set it to the GCS VPN IP; browsers then need the VPN too.
+- Internet or strict NAT: enable LiveKit's TURN (`turn:` in `livekit.yaml`, needs a TLS certificate) or use coturn (ADR-012).
+- Measure glass-to-glass latency before using video to drive.

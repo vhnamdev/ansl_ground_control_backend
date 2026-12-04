@@ -1,16 +1,16 @@
-# ADR-009: PostgreSQL/PostGIS và chính sách lưu trữ
+# ADR-009: PostgreSQL/PostGIS and retention
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Cần DB quan hệ cho registry, mission, lệnh, audit. Telemetry tần suất cao không được làm phình DB (plan §12.1).
+We need a relational database for the registry, missions, commands and audit. High-rate telemetry must not bloat it.
 
-## Quyết định
+## Decision
 
-PostgreSQL 16 + PostGIS. Telemetry chỉ lưu bản **down-sample 1 Hz** vào bảng partition theo ngày, ghi bằng `COPY` theo lô, giữ 30 ngày bằng DROP partition. Route mission lưu dạng `geometry(LineString,4326)`, có index GiST. Audit giữ 365 ngày. Migration nhúng trong binary, mỗi schema có bảng `schema_migrations` riêng và dùng advisory lock.
+PostgreSQL 16 + PostGIS. Telemetry is stored only as a **1 Hz downsample** in tables partitioned by day, written with batched `COPY`, and kept for 30 days by dropping partitions. Mission routes are stored as `geometry(LineString,4326)` with a GiST index. Audit is kept for 365 days. Migrations are embedded in the binary; each schema has its own `schema_migrations` table and uses an advisory lock.
 
-## Hệ quả
+## Consequences
 
-Không lưu raw point cloud hay video vào Postgres. Object storage (SeaweedFS) để Stage 11.
+No raw point clouds or video in Postgres. Object storage (SeaweedFS) is for Stage 11.

@@ -1,0 +1,14 @@
+[Unit]
+Description=ANSL Ground Control LiDAR bridge
+After=network.target
+
+[Service]
+Type=simple
+User=ansl
+Environment=ROS_DOMAIN_ID=78
+ExecStart=/bin/bash -lc 'source /opt/ros/humble/setup.bash && exec python3 /usr/local/bin/orgcs-lidar-bridge.py'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,16 +1,16 @@
-# ADR-012: Profile triển khai, TURN và VPN
+# ADR-012: Deployment profiles, TURN and VPN
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Có cả lab LAN-only lẫn truy cập Internet (plan §5.3, §12.3).
+Some labs are LAN-only, others need Internet access.
 
-## Quyết định
+## Decision
 
-`dev`: compose, HTTP, dev auth tuỳ chọn. `lab`: compose trên server LAN, `LIVEKIT_NODE_IP` là IP LAN, robot ở mạng riêng. `internet`: Caddy với domain (ACME), NATS TLS, robot chủ động kết nối ra ngoài qua WireGuard, không mở port inbound tại robot, TURN cho WebRTC. K3s chỉ khi đo được nhu cầu.
+`dev`: compose, HTTP, optional dev auth. `lab`: compose on a LAN server, `LIVEKIT_NODE_IP` set to the LAN IP, robots on their own network. `internet`: Caddy with a domain (ACME), NATS TLS, robots dial out through a VPN (WireGuard or Tailscale) with no inbound port open on the robot, TURN for WebRTC. K3s only once there is a measured need.
 
-## Hệ quả
+## Consequences
 
-Profile internet và TLS chưa có file cấu hình riêng (Stage 14).
+The Internet profile has no dedicated configuration files yet (Stage 14).

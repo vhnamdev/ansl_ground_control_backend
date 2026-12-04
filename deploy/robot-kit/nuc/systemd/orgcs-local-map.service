@@ -1,0 +1,14 @@
+[Unit]
+Description=ORGCS local occupancy map (FAST-LIO to UDP)
+BindsTo=orgcs-fastlio.service
+After=orgcs-fastlio.service
+
+[Service]
+User=@ROBOT_USER@
+EnvironmentFile=/etc/orgcs/ros.env
+ExecStart=/bin/bash -lc 'exec /opt/orgcs/run_local_map.sh'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=orgcs-fastlio.service

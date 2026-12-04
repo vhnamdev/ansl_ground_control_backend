@@ -1,48 +1,55 @@
-# Bảo mật
+# Security
 
-## 1. Danh tính
+## 1. Identities
 
-| Chủ thể | Cơ chế | Mã |
+| Principal | Mechanism | Code |
 |---|---|---|
-| Người dùng | Keycloak OIDC: access token JWT (RS256). Kiểm tra chữ ký qua JWKS, `iss`, `exp`, `azp=orgcs-web` | `internal/platform/auth/verifier.go` |
-| Robot | **nkey** riêng cho từng robot (server chỉ giữ public key, bảng `fleet.robot_keys`). NATS hỏi fleet service qua **auth callout**: chỉ robot có chủ, đang bật mới được cấp JWT (hết hạn 1 giờ) với ACL theo `robot_id`. Thu hồi = ngắt kết nối ngay bằng system account. Kết nối TLS | `internal/services/fleet/authcallout.go`, `scripts/enroll-robot.sh` |
-| Service | User NATS riêng cho từng service, chỉ được đụng subject cần thiết (`svc-fleet`, `svc-control`…). Mỗi service có role Postgres riêng | `scripts/gen-nats-robots.sh`, `00-init.sh` |
-| Camera | JWT LiveKit ngắn hạn, scope theo đúng 1 room/camera, viewer chỉ subscribe, robot chỉ publish | `internal/services/media` |
+| People | Keycloak OIDC: JWT access tokens (RS256). Signature checked against the JWKS, plus `iss`, `exp`, `azp=orgcs-web` | `internal/platform/auth/verifier.go` |
+| Robots | One **nkey** per robot (the server keeps only the public key, table `fleet.robot_keys`). NATS asks the fleet service through **auth callout**: only owned, enabled robots get a JWT (1-hour expiry) with ACLs scoped to their `robot_id`. Revoking disconnects the robot at once through the system account. TLS connections | `internal/services/fleet/authcallout.go`, `scripts/enroll-robot.sh` |
+| Services | One NATS user per service, allowed only the subjects it needs (`svc-fleet`, `svc-control`…). One Postgres role per service | `scripts/gen-nats-robots.sh`, `00-init.sh` |
+| Cameras | Short-lived LiveKit JWTs scoped to exactly one room/camera; viewers can only subscribe, robots can only publish | `internal/services/media` |
 
-Chế độ `ORGCS_AUTH_MODE=dev` (token `dev:<user>`) **bị chặn khi `ORGCS_ENV=production`**. Production cũng từ chối khởi động khi còn mật khẩu dev, NATS không TLS hoặc CORS `localhost`/`*` (`config.productionChecks`, có test). Xem [runbooks/PRODUCTION.md](runbooks/PRODUCTION.md).
+`ORGCS_AUTH_MODE=dev` (`dev:<user>` tokens) **is refused when `ORGCS_ENV=production`**. Production also refuses to start with dev passwords, NATS without TLS, or CORS set to `localhost`/`*` (`config.productionChecks`, tested). See [runbooks/PRODUCTION.md](runbooks/PRODUCTION.md).
 
-## 2. Threat model tối thiểu (plan §11.4) và biện pháp
+## 2. Threat model and mitigations
 
-| Mối đe dọa | Biện pháp đã có |
+| Threat | Mitigation |
 |---|---|
-| Token bị đánh cắp | Access token sống 5 phút (realm), refresh qua OIDC, không log token |
-| Robot A giả làm robot B | NATS ACL theo subject. Server kiểm tra `header.robot_id == subject` (`urp.CheckHeader`) |
-| Robot tự gửi lệnh điều khiển cho chính nó | ACL chặn robot publish lên `control.*` và `mission.upload` của chính nó |
-| Một service bị chiếm quyền rồi điều khiển robot | Chỉ `svc-control` publish được `control.*`, chỉ `svc-mission` publish được `mission.upload`, chỉ `svc-fleet` ghi được registry. Đã kiểm chứng: `svc-media` gửi `control.command` bị NATS từ chối |
-| Nghe lén, giả mạo trên đường robot ↔ server | NATS TLS 1.3 với CA riêng (`make certs`). Production bắt buộc TLS |
-| Lộ credential robot từ server | Server chỉ lưu public nkey (hoặc bcrypt với robot cũ). Seed chỉ nằm trên robot |
-| Flood API, cạn kết nối stream | Rate limit theo IP client (token bucket + giới hạn request đồng thời), trả `resource_exhausted`. Chỉ gateway được khai `X-Forwarded-For`. Body tối đa 4 MiB (service), 8 MB (gateway) |
-| Wildcard subscribe/publish | `robot_id` bị giới hạn bằng regex. Inbox riêng `_INBOX.<id>.>` cho mỗi robot |
-| Command spoofing/replay | Lease + operator + sequence + TTL + kiểm tra skew ở edge (xem SAFETY_BOUNDARY) |
-| Race giữa các operator | Upsert lease atomic trong 1 câu SQL. Sequence tăng atomic |
-| Leo thang quyền | RBAC trong từng handler (`auth.Require`). Admin không có teleop |
-| Lộ thông tin robot giữa các tenant | Robot ngoài nhóm trả `not_found` giống robot không tồn tại. Stream lọc lại theo từng message |
-| Payload sensor độc hại | Từ chối NaN/Inf, phạm vi WGS84, `max_payload` 1 MB, robot chưa đăng ký bị bỏ |
-| Client chậm làm nghẽn server | Hub ngắt subscriber chậm. NATS `write_deadline` 2 s. Telemetry coalesce |
-| Plan file độc hại | Import QGC giới hạn 5 MiB, parse có kiểu, item lạ bị bỏ qua |
-| SQL injection | Chỉ dùng query có tham số. Identifier qua `pgx.Identifier.Sanitize` |
-| Lộ camera | Mỗi camera một room, token subscribe-only, TTL 10 phút, mở camera được audit |
+| Stolen token | Access tokens live 5 minutes (realm), refresh through OIDC, tokens are never logged |
+| Robot A impersonates robot B | Subject-based NATS ACLs. The server checks `header.robot_id == subject` (`urp.CheckHeader`) |
+| A robot sends control commands to itself | ACLs stop robots from publishing to their own `control.*` and `mission.upload` |
+| A compromised service drives a robot | Only `svc-control` may publish `control.*`, only `svc-mission` may publish `mission.upload`, only `svc-fleet` writes the registry. Verified: `svc-media` publishing `control.command` is refused by NATS |
+| Eavesdropping or tampering between robot and server | NATS TLS 1.3 with a private CA (`make certs`). TLS is mandatory in production |
+| Robot credentials leaking from the server | The server stores only public nkeys (or bcrypt for older robots). The seed stays on the robot |
+| API floods, stream exhaustion | Per-client-IP rate limits (token bucket + concurrent request cap) answering `resource_exhausted`. Only the gateway may set `X-Forwarded-For`. Max body 4 MiB (services), 8 MB (gateway) |
+| Wildcard subscribe/publish | `robot_id` is limited by a regex. Each robot has its own inbox `_INBOX.<id>.>` |
+| Command spoofing/replay | Lease + operator + sequence + TTL + skew check on the edge (see SAFETY_BOUNDARY) |
+| Races between operators | Atomic lease upsert in one SQL statement. Atomic sequence increments |
+| Privilege escalation | RBAC in every handler (`auth.Require`). The admin role has no teleop |
+| Robot information leaking between users | Robots you cannot access return `not_found`, same as missing robots. Streams are filtered per message |
+| Malicious sensor payloads | NaN/Inf rejected, WGS84 range checks, `max_payload` 1 MB, unregistered robots dropped |
+| Slow clients blocking the server | The hub drops slow subscribers. NATS `write_deadline` 2 s. Telemetry is coalesced |
+| Malicious plan files | QGC import limited to 5 MiB, typed parsing, unknown items skipped |
+| SQL injection | Parameterized queries only. Identifiers go through `pgx.Identifier.Sanitize` |
+| Camera exposure | One room per camera, subscribe-only tokens with a 10-minute TTL, opening a camera is audited |
 
-## 3. Giới hạn đã biết (cần làm trước production)
+## 3. Known limits (to fix before production)
 
-1. **User NATS `orgcs-svc` quyền `>`** vẫn tồn tại cho chế độ `orgcs all` trên máy dev và integration test. Trong Docker không service nào dùng nó. Các service vẫn có quyền dùng toàn bộ JetStream API (`$JS.API.>`).
-2. **Thu hồi robot cần reload NATS** (nkey nằm trong `auth.conf`). Nếu cần thu hồi tức thời mà không reload, chuyển sang NATS decentralized JWT (`nsc`, xem [runbooks/ENROLL_ROBOT.md](runbooks/ENROLL_ROBOT.md)).
-3. **TLS**: dev chạy HTTP trên `:8080`. Production có HTTPS tự động (`docker-compose.prod.yml`). Chưa có TURN/TLS cho LiveKit. WireGuard cho robot là tuỳ chọn (ADR-012). Postgres trong mạng Docker không dùng TLS.
-4. **Bất biến của audit chỉ ở mức ứng dụng.** Role `audit_svc` là owner nên về lý thuyết có thể UPDATE. Hardening: tách role chỉ có INSERT, hash-chain cho entries.
-5. **Camera giả lập** dùng API key LiveKit trong container `edge-sim` (vì `lk` CLI tự tạo token). Robot thật phải dùng `$LIVEKIT_TOKEN` scope theo camera do media service cấp.
-6. Rate limit theo IP, chưa theo user. Nhiều người sau cùng một NAT dùng chung một giới hạn (chỉnh bằng `ORGCS_RATE_LIMIT_*`).
-7. Chưa có SBOM, quét dependency hay license trong CI (đã có `govulncheck` trong workflow).
+1. **The NATS user `orgcs-svc` with `>` permissions** still exists for `orgcs all` on dev machines and in the integration tests. No service uses it in Docker. Services can still use the whole JetStream API (`$JS.API.>`).
+2. **TLS**: dev runs plain HTTP on `:8080`. Production gets automatic HTTPS (`docker-compose.prod.yml`). LiveKit has no TURN/TLS yet. A VPN for robots is optional (ADR-012). Postgres inside the Docker network does not use TLS.
+3. **Audit immutability is enforced only by the application.** The `audit_svc` role owns the tables, so it could UPDATE them in theory. Hardening: an INSERT-only role and a hash chain over the entries.
+4. **Simulated cameras** use the LiveKit API key inside the `edge-sim` container (the `lk` CLI mints its own tokens). Real robots use the per-camera `$LIVEKIT_TOKEN` issued by the media service.
+5. Rate limits are per IP, not per user. Many people behind one NAT share a limit (tune with `ORGCS_RATE_LIMIT_*`).
+6. No SBOM, dependency or license scanning in CI yet (`govulncheck` is in the workflow).
 
-## 4. Báo cáo lỗ hổng
+## 4. Reporting vulnerabilities
 
-Gửi riêng cho người phụ trách dự án. Không mở issue công khai cho lỗ hổng chưa được vá.
+Contact the project maintainer privately. Do not open public issues for unpatched vulnerabilities.
+
+## 5. Streaming lifecycle hardening (2026-11-25)
+
+All four server streams (WatchFleet, WatchTelemetry, WatchControl, WatchAlerts) reuse the authentication interceptor and authenticated request context. A verified JWT's expiry becomes a context deadline, waking idle streams; a Send guard rejects handoff after expiry. Expiry terminates with `unauthenticated`. Dev identities have no JWT expiry. Frontend checks token validity, shares silent renewal, and bounds authentication retries; persistent authentication/permission rejection stops reconnecting.
+
+Robot visibility is checked on subscription and delivery using the current in-memory fleet registry. Control also checks idle access every 250 ms. Fleet resolves queued events against current registry values; telemetry filters queued state/health/freshness and checks again before send; alerts retain their per-event checks. Losing access to one robot does not expose it through a multi-robot stream, while other permitted robots can continue.
+
+Registry updates propagate through the existing NATS KV watch. These guards reject queued data after local revocation is observed; they do not provide a globally synchronous ownership-to-network transaction or retract bytes already handed to HTTP. No database read is added per event, and no registry lock spans network writes. See the [verification report](reports/2026-11-25-security-phase-c.md) for race/cleanup tests and remaining limits. Source verification does not mean these changes are deployed.

@@ -1,16 +1,16 @@
-# ADR-011: Ranh giới mở rộng (adapter và plugin)
+# ADR-011: Extension boundaries (adapters and plugins)
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Thêm robot hoặc cảm biến mà không sửa lõi (plan §1.3, Stage 13).
+New robots or sensors should not require changes to the core.
 
-## Quyết định
+## Decision
 
-Điểm mở rộng hiện có: `edge/adapter.Adapter` (Go interface) và capability-driven UI. Plugin SDK và frontend extension registry để Stage 13.
+The current extension points are `edge/adapter.Adapter` (a Go interface) and the capability-driven UI. A plugin SDK and a frontend extension registry are planned for Stage 13.
 
-## Hệ quả
+## Consequences
 
-Robot mới chỉ cần một adapter cùng một bản ghi registry.
+A new robot only needs an adapter and a registry record.

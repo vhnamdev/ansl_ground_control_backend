@@ -1,4 +1,4 @@
-# ANSL Ground Control — developer entry points. Run `make help`.
+# ANSL Ground Control: developer entry points. Run `make help`.
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
@@ -150,7 +150,7 @@ certs-renew: .env ## Re-issue the NATS certificate (keeps the CA), e.g. after ch
 
 .PHONY: nats-users
 nats-users: ## Regenerate per-robot NATS users (edit the robot list in the target)
-	scripts/gen-nats-robots.sh ugv-001 ugv-002 usv-001 uav-001 ugv-101
+	scripts/gen-nats-robots.sh ugv-001 ugv-002 usv-001 uav-001 quadruped-001 ugv-101
 
 .PHONY: help
 help:

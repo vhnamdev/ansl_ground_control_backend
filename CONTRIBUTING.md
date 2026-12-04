@@ -1,36 +1,36 @@
-# Đóng góp
+# Contributing
 
-## Quy trình
+## Workflow
 
-1. Tạo nhánh từ `main`: `feat/<scope>-<mo-ta>`, `fix/...`, `docs/...`.
-2. Dùng commit kiểu Conventional Commits: `feat(control): ...`, `fix(telemetry): ...`.
-3. Trước khi mở PR, chạy:
+1. Branch from `main`: `feat/<scope>-<description>`, `fix/...`, `docs/...`.
+2. Use Conventional Commits: `feat(control): ...`, `fix(telemetry): ...`.
+3. Before opening a PR, run:
 
    ```bash
    make lint test test-race test-integration
-   make proto-lint      # nếu có sửa proto
+   make proto-lint      # if you touched proto files
    ```
 
-4. PR mô tả rõ: vấn đề, cách giải quyết, cách test, ảnh hưởng tới an toàn hoặc bảo mật.
+4. The PR says clearly what the problem is, how it is solved, how it was tested, and whether it affects safety or security.
 
-## Quy tắc bắt buộc
+## Rules
 
-- **Hợp đồng là nguồn sự thật.** Mọi thay đổi API hoặc URP đều bắt đầu từ `proto/`. `buf breaking` phải pass, hoặc phải có ADR giải thích.
-- **Thay đổi liên quan control hoặc safety** (`services/control`, `edge/agent`, `edge/adapters/*`, `urp/frames.go`) cần:
-  - test hồi quy (unit và kịch bản e2e),
-  - một reviewer độc lập,
-  - cập nhật `docs/SAFETY_BOUNDARY.md` (plan §15.3).
-- **Không service nào truy cập schema của service khác.** Muốn dùng chéo dữ liệu thì dùng read-model trên NATS.
-- **Mọi handler** gọi `auth.Require` trước. Với tài nguyên robot thì gọi thêm `fleetview.Authorize`.
-- **Mọi hành động thay đổi trạng thái** ghi `auditlog.Entry`, kể cả khi bị từ chối.
-- **Không commit secrets.** Chỉ commit `.env.example` với giá trị dev.
-- **Không sửa tay** `backend/gen/` hay `frontend/src/gen/`.
-- Code và comment viết bằng tiếng Anh. Tài liệu viết bằng tiếng Việt hoặc tiếng Anh.
+- **The contracts are the source of truth.** Every API or URP change starts in `proto/`. `buf breaking` must pass, or an ADR explains why not.
+- **Changes touching control or safety** (`services/control`, `edge/agent`, `edge/adapters/*`, `urp/frames.go`) need:
+  - regression tests (unit and an e2e scenario),
+  - an independent reviewer,
+  - an update to `docs/SAFETY_BOUNDARY.md`.
+- **No service reads another service's schema.** Share data through the read models on NATS.
+- **Every handler** calls `auth.Require` first, plus `fleetview.Authorize` for robot resources.
+- **Every state-changing action** writes an `auditlog.Entry`, including refusals.
+- **Never commit secrets.** Only `.env.example` with dev values is committed.
+- **Never edit** `backend/gen/` or `frontend/src/gen/` by hand.
+- Code, comments and documentation are written in English.
 
-## Definition of Done (plan §14.4)
+## Definition of Done
 
-- [ ] Code chạy được và có hướng dẫn.
-- [ ] Unit, integration, e2e liên quan đều pass.
-- [ ] API, schema, ADR, docs đã cập nhật.
-- [ ] Đã kiểm tra quyền, hạn lệnh và đường lỗi theo mức rủi ro.
-- [ ] Có migration nếu đổi schema (migration chỉ được tiến).
+- [ ] The code runs and is documented.
+- [ ] The relevant unit, integration and e2e tests pass.
+- [ ] API, schema, ADRs and docs are updated.
+- [ ] Permissions, command expiry and error paths are checked according to the risk.
+- [ ] Schema changes come with a migration (forward-only).

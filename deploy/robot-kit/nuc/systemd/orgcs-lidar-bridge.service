@@ -1,0 +1,15 @@
+[Unit]
+Description=ORGCS web LiDAR bridge
+BindsTo=livox-driver.service
+After=livox-driver.service
+
+[Service]
+Type=simple
+User=@ROBOT_USER@
+EnvironmentFile=/etc/orgcs/ros.env
+ExecStart=/bin/bash -lc 'exec /opt/orgcs/run_lidar_bridge.sh'
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=livox-driver.service

@@ -1,141 +1,188 @@
 # API reference (browser-facing, `orgcs.api.v1`)
 
-Nguồn sự thật: [`proto/orgcs/api/v1/*.proto`](../proto/orgcs/api/v1). Tài liệu này tóm tắt quyền và hành vi cho từng RPC.
+Source of truth: [`proto/orgcs/api/v1/*.proto`](../proto/orgcs/api/v1). This page summarizes the permissions and behavior of each RPC.
 
-**Giao thức**: ConnectRPC trên HTTP/1.1 hoặc HTTP/2, endpoint `POST {base}/orgcs.api.v1.<Service>/<Method>`. Nhận cả JSON (`application/json`) và protobuf nhị phân (`application/proto`). Server-streaming dùng `application/connect+json|proto`. gRPC và gRPC-Web cũng được hỗ trợ.
+**Protocol**: ConnectRPC over HTTP/1.1 or HTTP/2, endpoint `POST {base}/orgcs.api.v1.<Service>/<Method>`. Both JSON (`application/json`) and binary protobuf (`application/proto`) are accepted. Server streaming uses `application/connect+json|proto`. gRPC and gRPC-Web work too.
 
-**Auth**: mọi RPC đều yêu cầu `Authorization: Bearer <access_token>` (Keycloak). Khi `ORGCS_AUTH_MODE=dev`, server nhận thêm `Bearer dev:<user>`. Không có RPC ẩn danh. `/healthz`, `/readyz`, `/metrics` là HTTP thường.
+**Auth**: every RPC needs `Authorization: Bearer <access_token>` (Keycloak), except `RequestPasswordReset` and `EnrollmentService.Enroll`. With `ORGCS_AUTH_MODE=dev` the server also accepts `Bearer dev:<user>`. `/healthz`, `/readyz` and `/metrics` are plain HTTP.
 
-**Phạm vi robot**: user chỉ thấy robot có `access_groups` giao với `groups` của mình. `admin` thấy mọi robot. Robot không có group nào thì chỉ admin thấy (fail closed). Robot ngoài phạm vi trả về `not_found`, giống hệt robot không tồn tại.
+**Robot scope**: a user sees the robots they own and the robots shared with them. The `admin` sees every robot. Robots outside your scope return `not_found`, exactly like robots that do not exist.
 
 ```bash
-# Ví dụ bằng curl (JSON)
+# curl example (JSON)
 curl -X POST localhost:8080/orgcs.api.v1.TelemetryService/GetLatestStates \
-  -H 'Authorization: Bearer dev:viewer' -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer dev:member1' -H 'Content-Type: application/json' \
   -d '{"robotIds":["ugv-001"]}'
 ```
 
-## Quyền theo role
+## Permissions by role
 
-Có ba role: admin, member, viewer. Quyền theo role chỉ là điều kiện cần; điều kiện đủ là quyền trên **từng robot** (owner, hoặc được chia sẻ xem/lái).
+There are three roles: admin, member, viewer. A role permission is necessary but not sufficient: the user also needs access to **that robot** (owner, or shared for viewing/driving).
 
 | Permission | admin | member | viewer |
 |---|:-:|:-:|:-:|
-| `robot.view`, `mission.view`, `media.view`, `alert.view` | ✓ (mọi robot) | ✓ (robot của mình hoặc được chia sẻ) | ✓ (robot được chia sẻ) |
-| `robot.create` (tạo/sửa robot của mình, đặt khoá), `robot.share` | | ✓ | |
-| `mission.edit`, `mission.publish`, `mission.upload` | | ✓ (cần quyền lái) | |
-| `control.lease`, `control.command` | | ✓ (cần quyền lái) | |
-| `control.stop` | ✓ | ✓ (cần quyền lái) | |
-| `control.revoke`, `fleet.maintain` (quarantine, chuyển robot), `audit.view` | ✓ | | |
-| `user.manage` (tạo/xoá tài khoản, reset mật khẩu) | ✓ | | |
+| `robot.view`, `mission.view`, `media.view`, `alert.view` | ✓ (every robot) | ✓ (own or shared robots) | ✓ (shared robots) |
+| `robot.create` (create/edit own robots, set keys), `robot.share` | | ✓ | |
+| `mission.edit`, `mission.publish`, `mission.upload` | | ✓ (needs drive access) | |
+| `control.lease`, `control.command` | | ✓ (needs drive access) | |
+| `control.stop` | ✓ | ✓ (needs drive access) | |
+| `control.revoke`, `fleet.maintain` (quarantine, transfer), `audit.view` | ✓ | | |
+| `user.manage` (create/delete accounts, reset passwords) | ✓ | | |
 | `alert.ack` | ✓ | ✓ | |
 
-Admin **không** lái và không chạy mission. Member quên mật khẩu thì tự dùng "Forgot password?" ở trang đăng nhập (link gửi qua email).
+The admin **never** drives or runs missions. A user who forgot their password asks from the sign-in page; an admin approves the request and Keycloak emails a reset link.
 
-Tài khoản dev (mật khẩu `dev-password`): `admin`, `member1`, `member2`, `viewer1`.
+Dev accounts (password `dev-password`): `admin`, `member1`, `member2`, `viewer1`.
 
 ## IdentityService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `GetMe` | đăng nhập | Trả về `roles`, `groups`, `permissions` |
+| `GetMe` | signed in | Returns `roles`, `groups`, `permissions` |
 
 ## FleetService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `ListRobots` | `robot.view` | Lọc theo `vehicleType`, `site`, `tag` |
+| `ListRobots` | `robot.view` | Filter by `vehicleType`, `site`, `tag` |
 | `GetRobot` | `robot.view` | |
-| `RegisterRobot` | `robot.create` (member) | Người đăng ký **là chủ sở hữu**. `robotId` khớp `^[a-z0-9][a-z0-9-]{1,62}$` ([runbook](runbooks/ENROLL_ROBOT.md)) |
-| `UpdateRobot` | chủ sở hữu | Sửa tên, site, tags (`accessGroups` không còn dùng) |
-| `ShareRobot` / `UnshareRobot` | chủ sở hữu (`robot.share`) | VIEW cho member/viewer, DRIVE chỉ cho member. Mất quyền DRIVE thì lease bị thu hồi |
-| `TransferRobot` | `fleet.maintain` (admin) | Chủ mới phải là member |
-| `SetRobotKey` | chủ sở hữu | Public nkey (`U…`). NATS cho robot vào qua **auth callout**: chỉ khi robot có chủ và đang bật. Thay key → kết nối cũ bị cắt |
-| `RevokeRobotKey` | chủ sở hữu hoặc admin | Bắt buộc `reason`. Robot bị ngắt kết nối ngay |
-| `SetRobotEnabled` | `fleet.maintain` | Khi disable (quarantine) bắt buộc có `reason`. Robot quarantined bị từ chối lease, lệnh (trừ STOP), upload |
-| `WatchFleet` ⇶ | `robot.view` | Snapshot rồi `upsert` / `removedRobotId` |
+| `RegisterRobot` | `robot.create` (member) | Whoever registers the robot **owns it**. `robotId` matches `^[a-z0-9][a-z0-9-]{1,62}$` ([runbook](runbooks/ENROLL_ROBOT.md)) |
+| `UpdateRobot` | owner | Name, site, tags |
+| `ShareRobot` / `UnshareRobot` | owner (`robot.share`) | VIEW for members/viewers, DRIVE for members only. Losing DRIVE revokes the lease |
+| `TransferRobot` | `fleet.maintain` (admin) | The new owner must be a member |
+| `SetRobotKey` | owner | Public nkey (`U…`). NATS admits the robot through **auth callout** only while it has an owner and is enabled. Replacing the key drops the old connection |
+| `CreateEnrollmentCode` | owner | Returns a single-use `XXXX-XXXX` code valid for 10 minutes; a new code invalidates older unused codes. Requires `ORGCS_ROBOT_NATS_URLS`, otherwise returns `failed_precondition`. |
+| `RevokeRobotKey` | owner or admin | `reason` required. The robot is disconnected at once |
+| `SetRobotEnabled` | `fleet.maintain` | Disabling (quarantine) needs a `reason`. Quarantined robots get no lease, no commands (except STOP), no uploads |
+| `WatchFleet` ⇶ | `robot.view` | Snapshot, then `upsert` / `removedRobotId` |
 
-`Robot.connectivity` được suy ra từ heartbeat (`robot.<id>.health`, khoảng 1 Hz) theo **đồng hồ server**: STALE sau 3 s, OFFLINE sau 10 s (cấu hình được).
+`Robot.connectivity` is derived from heartbeats (`robot.<id>.health`, about 1 Hz) on the **server clock**: STALE after 3 s, OFFLINE after 10 s (configurable).
+
+## EnrollmentService
+
+| RPC | Permission | Notes |
+|---|---|---|
+| `Enroll` | public, per-IP rate limited | Exchanges a one-time code and locally generated NATS user public key for `robotId`, robot-facing NATS URLs (`ORGCS_ROBOT_NATS_URLS`), and the configured robot NATS CA PEM. All enrollment failures use one generic error. |
 
 ## TelemetryService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `GetLatestStates` | `robot.view` | `robotIds` rỗng nghĩa là mọi robot nhìn thấy được |
-| `WatchTelemetry` ⇶ | `robot.view` | `maxRateHz` trong (0, 50], mặc định 10. Coalescing theo kiểu latest-wins. `FreshnessChange` không bao giờ bị gộp |
-| `GetStateHistory` | `robot.view` | Lấy mẫu 1 Hz. Khoảng thời gian ≤ 7 ngày. `maxPoints` ≤ 10000, mặc định 2000 |
+| `GetLatestStates` | `robot.view` | Empty `robotIds` means every visible robot |
+| `WatchTelemetry` ⇶ | `robot.view` | `maxRateHz` in (0, 50], default 10. Latest-wins coalescing. `FreshnessChange` is never coalesced |
+| `GetStateHistory` | `robot.view` | 1 Hz samples. Range ≤ 7 days. `maxPoints` ≤ 10000, default 2000 |
 
-Freshness tính theo thời điểm server nhận: FRESH < 2 s ≤ STALE < 10 s ≤ OFFLINE.
+Freshness uses the server receive time: FRESH < 2 s ≤ STALE < 10 s ≤ OFFLINE.
 
 ## MissionService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `CreateMission` | `mission.edit` | Tự validate ngay khi tạo |
-| `GetMission`, `ListMissions` | `mission.view` | Phân trang bằng `pageToken` |
-| `UpdateMission` | `mission.edit` | `expectedRevision` sai sẽ trả `aborted` |
-| `DeleteMission` | `mission.edit` | Soft delete. Các version đã publish vẫn được giữ |
-| `ValidateMission` | `mission.view` | Truyền `missionId`, hoặc `plan` để validate trực tiếp |
-| `PublishMission` | `mission.publish` | Validate lại tại thời điểm publish. Có lỗi ERROR sẽ trả `failed_precondition` |
-| `ListMissionVersions`, `GetMissionVersion` | `mission.view` | Version là bất biến |
-| `UploadMission` | `mission.upload` + DRIVE trên robot | Robot phải ONLINE và enabled. Chờ ACK tối đa 5 s, so khớp checksum. `requestId` (≤ 64 ký tự `[A-Za-z0-9-]`): gửi lại cùng id trả về đúng upload cũ, không gửi lại; cùng id cho yêu cầu khác → `invalid_argument` |
-| `ListUploads` | `mission.view` | Trạng thái chạy thật trên robot |
-| `ImportQgcPlan` | `mission.edit` | QGC `.plan` v1. Item không hỗ trợ được bỏ qua và báo trong `warnings` |
-| `ExportQgcPlan` | `mission.view` | Xuất bản nháp hiện tại hoặc một `version` |
+| `CreateMission` | `mission.edit` | Validated on creation |
+| `GetMission`, `ListMissions` | `mission.view` | Paged with `pageToken` |
+| `UpdateMission` | `mission.edit` | A wrong `expectedRevision` returns `aborted` |
+| `DeleteMission` | `mission.edit` | Soft delete. Published versions are kept |
+| `ValidateMission` | `mission.view` | Pass `missionId`, or a `plan` to validate it directly |
+| `PublishMission` | `mission.publish` | Validated again; ERROR issues return `failed_precondition` |
+| `ListMissionVersions`, `GetMissionVersion` | `mission.view` | Versions are immutable |
+| `UploadMission` | `mission.upload` + DRIVE on the robot | The robot must be ONLINE and enabled. Waits up to 5 s for the ACK and compares checksums. `requestId` (≤ 64 chars `[A-Za-z0-9-]`): retrying with the same id returns the original upload instead of sending again; the same id for a different request is `invalid_argument` |
+| `ListUploads` | `mission.view` | What actually runs on the robot |
+| `ImportQgcPlan` | `mission.edit` | QGC `.plan` v1. Unsupported items are skipped and reported in `warnings` |
+| `ExportQgcPlan` | `mission.view` | The current draft or a given `version` |
 
-Mã lỗi validation (`ValidationIssue.code`): `mission.name_required`, `mission.empty`, `mission.too_many_items`, `mission.vehicle_type_required`, `item.kind_unsupported`, `item.position_missing`, `item.position_invalid`, `item.speed_out_of_range`, `item.acceptance_out_of_range`, `item.hold_out_of_range`, `item.outside_geofence`, `item.inside_exclusion`, `item.duplicate` (warning), `item.long_leg` (warning), `leg.crosses_exclusion`, `leg.leaves_geofence`, `geofence.*`, `uav.takeoff_first`, `uav.no_landing` (warning), `uav.altitude_reference`, `uav.altitude_non_positive`, `uav.altitude_above_fence`, `robot.vehicle_type_mismatch`, `robot.missions_unsupported`, `robot.capabilities_unknown` (warning), `defaults.*`.
+Validation codes (`ValidationIssue.code`): `mission.name_required`, `mission.empty`, `mission.too_many_items`, `mission.vehicle_type_required`, `item.kind_unsupported`, `item.position_missing`, `item.position_invalid`, `item.speed_out_of_range`, `item.acceptance_out_of_range`, `item.hold_out_of_range`, `item.outside_geofence`, `item.inside_exclusion`, `item.duplicate` (warning), `item.long_leg` (warning), `leg.crosses_exclusion`, `leg.leaves_geofence`, `geofence.*`, `uav.takeoff_first`, `uav.no_landing` (warning), `uav.altitude_reference`, `uav.altitude_non_positive`, `uav.altitude_above_fence`, `robot.vehicle_type_mismatch`, `robot.missions_unsupported`, `robot.capabilities_unknown` (warning), `defaults.*`.
 
 ## ControlService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `AcquireLease` | `control.lease` | Robot phải ONLINE, enabled và có control capability. Lease đang bị người khác giữ sẽ trả `failed_precondition`. Gọi lại khi đã giữ lease sẽ gia hạn |
-| `RenewLease` | `control.lease` | Gọi theo `renewIntervalMs` (khoảng ttl/3) |
+| `AcquireLease` | `control.lease` | The robot must be ONLINE, enabled and have a control capability. A lease held by someone else returns `failed_precondition`. Calling again while holding it renews it |
+| `RenewLease` | `control.lease` | Call every `renewIntervalMs` (about ttl/3) |
 | `ReleaseLease` | `control.lease` | Idempotent |
-| `RevokeLease` | `control.revoke` | Bắt buộc có `reason`. Được audit |
+| `RevokeLease` | `control.revoke` | `reason` required. Audited |
 | `GetLease` | `robot.view` | |
-| `SendSetpoint` | `control.command` | Fire-and-forget, TTL 300 ms, **không retry**. Vượt giới hạn trả `invalid_argument` |
-| `IssueCommand` | `control.command` + DRIVE (admin chỉ STOP) | Chờ ACK tối đa 3 s, hết hạn là `EXPIRED`. Lệnh nguy hiểm cần `confirmed`. `requestId` chống gửi trùng như `UploadMission`. `setOperatingMode`: MISSION / IDLE (AI → edge `NOT_SUPPORTED`; MANUAL → `invalid_argument`, chỉ chọn bằng RC). `missionStart` chỉ chạy khi robot báo MISSION |
-| `ListCommands` | `robot.view` | Lịch sử lệnh rời rạc |
-| `WatchControl` ⇶ | `robot.view` | Lease, CommandRecord, setpoint bị edge từ chối |
+| `SendSetpoint` | `control.command` | Fire and forget, 300 ms TTL, **never retried**. Out of range returns `invalid_argument` |
+| `IssueCommand` | `control.command` + DRIVE (admin: STOP only) | Waits up to 3 s for the ACK, otherwise `EXPIRED`. Hazardous commands need `confirmed`. `requestId` deduplicates like `UploadMission`. `setOperatingMode`: IDLE / MISSION / AI (MANUAL is `invalid_argument`, it is chosen on the RC only). `missionStart` runs only while the robot reports MISSION. `setParameter`: one tuning parameter listed in `RobotState.parameters`, only while disarmed and within its range |
+| `ListCommands` | `robot.view` | Discrete command history |
+| `WatchControl` ⇶ | `robot.view` | Leases, CommandRecords, setpoints refused by the edge |
 
-`CommandStatus`: `DENIED` (server từ chối), `SENT`, `ACCEPTED` (edge nhận), `APPLIED` (edge xác nhận hiệu lực), `REJECTED` (edge từ chối, xem `rejectReason`), `FAILED`, `EXPIRED` (không có ACK).
+`CommandStatus`: `DENIED` (refused by the server), `SENT`, `ACCEPTED` (received by the edge), `APPLIED` (edge confirmed the effect), `REJECTED` (refused by the edge, see `rejectReason`), `FAILED`, `EXPIRED` (no ACK).
 
-`RobotState.mode.operatingMode`: IDLE / MANUAL (công tắc RC, thắng mọi lệnh từ xa) / MISSION / AI. `mode.rc`: kênh RC (µs), `stale` khi > 1 s không có RC_CHANNELS.
+`RobotState.mode.operatingMode`: IDLE / MANUAL (RC switch, overrides every remote command) / MISSION / AI. `mode.rc`: RC channels (µs), `stale` after 1 s without RC_CHANNELS. `RobotState.parameters`: tuning parameters with their current value, label, unit and allowed range.
 
 ## UserService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `ListUsers` | `user.manage` (admin) | Chỉ tài khoản có role của GCS |
-| `CreateUser` | `user.manage` | member hoặc viewer, mật khẩu ≥ 12 ký tự do admin đặt (không buộc đổi), email bắt buộc |
-| `DeleteUser` | `user.manage` | Không xoá được admin hay chính mình. Robot của member bị quarantine, mất chủ, mất key |
-| `ResetPassword` | `user.manage` | Admin đặt mật khẩu mới trực tiếp |
-| `RequestPasswordReset` | **không cần đăng nhập** | "Quên mật khẩu": ghi một yêu cầu chờ admin. Luôn trả OK như nhau (không lộ tài khoản nào tồn tại) |
-| `ListPasswordResetRequests` | `user.manage` | Yêu cầu đang chờ (và 7 ngày gần nhất nếu `includeDecided`) |
-| `DecidePasswordReset` | `user.manage` | Duyệt: Keycloak gửi email link đặt mật khẩu mới (hiệu lực 1 giờ). Từ chối: không có gì thay đổi. Quyết định lần hai → `failed_precondition` |
+| `ListUsers` | `user.manage` (admin) | Only accounts with a GCS role |
+| `CreateUser` | `user.manage` | Member or viewer, password ≥ 12 characters set by the admin (no forced change), email required |
+| `DeleteUser` | `user.manage` | Cannot delete an admin or yourself. The member's robots are quarantined, lose their owner and their key |
+| `ResetPassword` | `user.manage` | The admin sets a new password directly |
+| `RequestPasswordReset` | **no sign-in** | "Forgot password": records a request for an admin. Always answers the same way (does not reveal which accounts exist) |
+| `ListPasswordResetRequests` | `user.manage` | Open requests (and the last 7 days with `includeDecided`) |
+| `DecidePasswordReset` | `user.manage` | Approve: Keycloak emails a reset link (valid 1 hour). Reject: nothing changes. Deciding twice is `failed_precondition` |
 
 ## MediaService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `ListCameras` | `media.view` | Lấy từ capability của robot, availability lấy từ health |
-| `OpenCameraSession` | `media.view` | JWT LiveKit chỉ subscribe được 1 room/camera, TTL 10 phút, identity riêng cho mỗi phiên |
+| `ListCameras` | `media.view` | From the robot capabilities; availability from health |
+| `OpenCameraSession` | `media.view` | Subscribe-only LiveKit JWT for one room/camera, 10-minute TTL, a fresh identity per session |
 
 ## AuditService / AlertService
 
-| RPC | Quyền | Ghi chú |
+| RPC | Permission | Notes |
 |---|---|---|
-| `ListAuditEntries` | `audit.view` | Lọc theo robot, actor, `actionPrefix` (ví dụ `control.`), khoảng thời gian. Non-admin chỉ thấy robot trong nhóm |
-| `ListRobotEvents` | `robot.view` | Event do robot phát (mission, safety, command...) |
+| `ListAuditEntries` | `audit.view` | Filter by robot, actor, `actionPrefix` (e.g. `control.`), time range |
+| `ListRobotEvents` | `robot.view` | Events emitted by robots (mission, safety, commands...) |
 | `ListAlerts` | `alert.view` | `activeOnly` |
-| `AcknowledgeAlert` | `alert.ack` | Alert sinh từ event (`event.*`) sẽ đóng khi ack |
+| `AcknowledgeAlert` | `alert.ack` | Alerts raised from events (`event.*`) close when acknowledged |
 | `WatchAlerts` ⇶ | `alert.view` | |
 
-Alert rule tích hợp sẵn: `battery.low` (< 25 %, clear > 30 %), `battery.critical` (< 10 %, clear > 15 %), `gps.invalid` (> 3 s), `control.watchdog_tripped`, `safety.estop`, `link.stale`, `link.offline`, `event.<code>` (robot event mức ERROR trở lên).
+Built-in alert rules: `battery.low` (< 25 %, clears > 30 %), `battery.critical` (< 10 %, clears > 15 %), `gps.invalid` (> 3 s), `control.watchdog_tripped`, `safety.estop`, `link.stale`, `link.offline`, `event.<code>` (robot events of ERROR or above).
 
-⇶ = server-streaming.
+⇶ = server streaming.
 
-## Mã lỗi
+## Error codes
 
-Xem [`frontend/README.md` §7](../frontend/README.md#7-mã-lỗi).
+| Connect code | Meaning |
+|---|---|
+| `unauthenticated` | Missing or expired token: sign in again |
+| `permission_denied` | The role or the robot access does not allow it |
+| `not_found` | Missing, or not visible to you |
+| `invalid_argument` | Bad input (the message says which field) |
+| `failed_precondition` | Valid request, wrong state (robot offline, lease held by someone else, validation errors...) |
+| `aborted` | Concurrent change (stale `expectedRevision`, another upload pending) |
+| `resource_exhausted` | Rate limit: retry later |
+| `unavailable` / `deadline_exceeded` | Transient: safe to retry with the same `requestId` |
+
+## Stream credentials and history metadata (2026-11-25)
+
+WatchFleet, WatchTelemetry, WatchControl and WatchAlerts stop at verified JWT expiry with `unauthenticated`; clients must obtain a valid token before reconnecting. Repeated authentication failure or permission denial must terminate the reconnect attempt instead of looping. Robot visibility is checked against the current local registry at subscription and delivery. WatchControl closes with `not_found` after losing visibility; multi-robot streams retain permitted robots and filter revoked ones. Fleet emits `removedRobotId` for lost visibility. Registry propagation and already-in-flight transport limits are documented in [SECURITY.md](SECURITY.md).
+
+`GetStateHistory` returns additive HistorySample metadata: `batteryAvailability` (field 11), `quality` (field 12), `simulated` (field 13). Battery values require AVAILABLE and known quality; available zero is a valid 0% reading. Unspecified metadata, including migrated legacy rows, means unknown rather than measured zero. `simulated=false` alone does not establish measured provenance. Consumers should display missing values as N/A and preserve chart gaps. Both Go/TypeScript bindings are regenerated; storage migration is `telemetry/migrations/0002_sample_metadata.sql`, verified in isolation but not applied to the running dev database by this work.
+
+## Robot capability contract (Phase D)
+
+Fleet GetRobot/ListRobots/WatchFleet already carry `identity` and `capabilities`; no new RPC is added. Announcements must provide an explicit valid CapabilitySet. Missing support is unknown; explicit empty sets permit observation, not inferred controls. Invalid/duplicate declarations are rejected before replacing the accepted registry. Positive unknown enum extensions are retained but never grant known actions.
+
+AcquireLease rejects invalid/unavailable contracts. SendSetpoint checks current declared frame/limits. IssueCommand checks current support, and SET_MODE must name a declared mode; STOP retains its existing permission/access checks and capability/lease exception. Robot-targeted mission validation/upload requires explicit mission support, item kinds, count and geofence support. Generic drafts without a robot remain validatable against vehicle defaults. See [ROBOT_CONTRACT.md](ROBOT_CONTRACT.md) for exact semantics and compatibility limits.
+
+## Modular configuration (Phase E)
+
+Five additive FleetService RPCs: GetRobotConfiguration, ValidateRobotConfiguration, SaveRobotConfiguration, ListRobotConfigurationRevisions, RestoreRobotConfiguration. The contract is configuration.proto. Read/validate require robot.view and visibility; save/restore require robot.create and member ownership, rechecked in the DB transaction. Admin or DRIVE sharing does not grant editing.
+
+Documents require schemaVersion=1 and contain optional typed telemetry, mission-default and camera modules. Revisions begin at 1; latest read with no saved document returns revision 0. Saves use expectedRevision CAS; conflicts return aborted. Restore appends a new revision, preserving history and checking current capabilities. History pagination uses pageSize (default20/max50), exclusive beforeRevision and nextBeforeRevision. Stored documents now supply GCS preferences after selection/save/restore/reload: selected telemetry request rate/history, new mission defaults and camera defaults. They never activate Edge settings or automatically publish/upload/start a mission. See [MODULAR_CONFIGURATION.md](MODULAR_CONFIGURATION.md) for fields, bounds, permissions and migration 0005.
+
+
+## Web-selected modes and manual RC authority (source correction, 2026-11-26)
+
+Robots declaring `capabilities.operatingModePolicy=OPERATING_MODE_POLICY_WEB_RC_EXCLUSIVE` accept web `IssueCommand.setOperatingMode` MANUAL/MISSION/AI independently of RC power/channel values. MANUAL does not mean RC-only. Manual requests still require the existing confirmation/permission/lease contract; selection never arms or starts a waypoint mission. Legacy robots do not gain MANUAL support from an API mapper accepting its enum.
+
+For that policy, `SendSetpoint` requires current MANUAL plus fresh `mode.rc.linkState=RC_LINK_STATE_OFF`/`linkStateFresh=true`, checked against Control's local telemetry view and again by Edge. RC ON/unknown/stale, Mission and AI reject manual input before publish. `linkStateAgeMs` plus elapsed state age must be under the evidence timeout. Channel values and `RcState.present` are separate diagnostic data and never imply RC OFF. Unknown nonzero authority policies reject velocity. See [MANUAL_AUTHORITY.md](MANUAL_AUTHORITY.md) for source/firmware compatibility and verification limits. This correction is not deployed/flashed by updating the API documentation.
+
+### Authenticated Manual candidate — 2026-11-26
+
+For `WEB_RC_EXCLUSIVE`, `VelocitySetpoint` additionally requires canonical nonzero `input_session_id`, `input_begin`/`input_end`, captured `authority_epoch`, increasing `input_sequence` and original `input_expires_at_unix_ns`. END must be zero. These fields are carried unchanged through the command envelope; missing/expired/replayed input fails closed. `AcquireLeaseResponse` and `RenewLeaseResponse.server_time_unix_ns` provide the server clock anchor used at monotonic response receipt, avoiding browser wall-clock assumptions. Control bounds envelope expiry to the original sample expiry; Edge/firmware cannot refresh it at delivery.
+
+`ControlStatus.manual_authority_epoch` is an authenticated receiver-derived epoch exposed through telemetry. A fresh explicit input Enable captures it; restored streams/lease/RC evidence do not rebind an interrupted drive session. Normal ARM/DISARM is an explicitly declared `manual-v2` capability using the existing confirmed command API and PX4 checks. Neutral manual-source availability is distinct from drive authority. See [candidate evidence and compatibility](reports/2026-11-26-manual-authority-candidate.md); the candidate is not deployed/flashed by this documentation.

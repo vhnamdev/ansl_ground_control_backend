@@ -1,52 +1,52 @@
-# Kiểm thử
+# Testing
 
-## Cách chạy
+## How to run
 
 ```bash
-make test               # unit (không cần hạ tầng)
+make test               # unit (no infrastructure needed)
 make test-race          # unit + race detector
-make test-integration   # e2e: tự bật NATS + PostGIS bằng compose
-make smoke              # stack Docker đang chạy, token Keycloak thật, qua gateway
+make test-integration   # e2e: starts NATS + PostGIS through compose
+make smoke              # running Docker stack, real Keycloak token, through the gateway
 ```
 
-## Các tầng test
+## Test layers
 
-| Tầng | Vị trí | Nội dung |
+| Layer | Location | What it covers |
 |---|---|---|
-| Unit — giao thức | `internal/urp` | Validate state (NaN/Inf lồng nhau, spoof robot_id, phạm vi), golden test ENU↔NED và FLU↔FRD, heading↔yaw, quaternion, SequenceTracker, checksum mission (bỏ qua identity, nhạy với vị trí) |
-| Unit — hình học | `internal/geo` | Haversine, destination/bearing round-trip, ENU round-trip, polygon contains, giao đoạn thẳng, tự cắt |
-| Unit — an toàn edge | `internal/edge/agent` | **Guard**: no lease, sai lease, sai operator, hết hạn, skew, vượt giới hạn, sai mode, e-stop, robot khác, kind không hỗ trợ, replay/reorder, lệnh bị từ chối không tiêu seq, lease hết hạn theo đồng hồ monotonic, revoke/supersede, grant đến muộn, STOP không cần lease nhưng vẫn kiểm tra hạn. Outbox |
-| Unit — simulator | `internal/edge/adapters/simulator` | Hướng chuyển động đúng heading, Hold dừng xe, mission UGV hoàn thành + về home, mission bị sửa (tampered) bị từ chối, UAV takeoff → waypoint → land → tự disarm, không disarm khi đang bay, GPS dropout, mọi state sinh ra đều hợp lệ, e-stop |
-| Unit — services | `internal/services/*` | Ma trận validation mission (11 loại lỗi, luật UAV, capability robot), QGC round-trip và item không hỗ trợ, WKT lon/lat. Giới hạn setpoint, lệnh nguy hiểm, ánh xạ ACK. Coalescing/rate-limit/thứ tự freshness/overflow của telemetry, ingest + chuyển FRESH→STALE→OFFLINE. Liveness của fleet. Hysteresis và debounce của alert. Claims token LiveKit |
-| Unit — platform | `internal/platform/*` | Ma trận role, robot access fail-closed, parse bearer, dev verifier bất biến, config cấm dev-auth ở production, hub ngắt consumer chậm |
-| **Integration (e2e)** | `test/integration` | 6 service + NATS + PostGIS thật + 2 robot giả lập dùng credential NATS riêng, gọi qua Connect client (xem bên dưới) |
-| Smoke | `scripts/smoke.sh` | Stack Docker hoàn chỉnh: Caddy, Keycloak OIDC, role DB từng service |
+| Unit: protocol | `internal/urp` | State validation (nested NaN/Inf, spoofed robot_id, ranges), ENU↔NED and FLU↔FRD golden tests, heading↔yaw, quaternions, SequenceTracker, mission checksum (ignores identity, sensitive to positions) |
+| Unit: geometry | `internal/geo` | Haversine, destination/bearing round trip, ENU round trip, polygon contains, segment intersection, self-intersection |
+| Unit: edge safety | `internal/edge/agent` | **Guard**: no lease, wrong lease, wrong operator, expired, skew, out of bounds, wrong mode, e-stop, other robot, unsupported kind, replay/reorder, refused commands do not consume a sequence, lease expiry on a monotonic clock, revoke/supersede, late grants, STOP without a lease but still time-checked, parameters only while disarmed. Outbox. Camera pipeline cleanup |
+| Unit: PX4 adapter | `internal/edge/adapters/mavlink` | Mission upload + read-back against a fake PX4, interrupted uploads, RC takeover, web-selected Mission/AI, tuning parameters, camera list parsing |
+| Unit: simulator | `internal/edge/adapters/simulator` | Motion follows heading, Hold stops the vehicle, UGV mission completes and returns home, tampered missions refused, UAV takeoff → waypoint → land → auto disarm, no disarm in flight, GPS dropout, every generated state is valid, e-stop, AI mode pauses a mission |
+| Unit: services | `internal/services/*` | Mission validation matrix (11 error kinds, UAV rules, robot capabilities), QGC round trip and unsupported items, WKT lon/lat. Setpoint limits, hazardous commands, ACK mapping, parameter command policy. Telemetry coalescing/rate limiting/freshness ordering/overflow, ingest + FRESH→STALE→OFFLINE. Fleet liveness. Alert hysteresis and debounce. LiveKit token claims |
+| Unit: platform | `internal/platform/*` | Role matrix, fail-closed robot access, bearer parsing, immutable dev verifier, config refusing dev auth in production, hub dropping slow consumers |
+| **Integration (e2e)** | `test/integration` | 6 services + real NATS + PostGIS + 2 simulated robots with their own NATS credentials, driven through Connect clients (see below) |
+| Smoke | `scripts/smoke.sh` | Full Docker stack: Caddy, Keycloak OIDC, per-service DB roles |
+| Browser | `frontend/tests` | Playwright against a stubbed backend (frontend repository) |
 
-## Bằng chứng exit gate (plan §13)
+## Exit-gate evidence
 
-`TestEndToEnd` kiểm chứng:
+`TestEndToEnd` verifies:
 
 | Exit gate | Subtest |
 |---|---|
-| S2: robot khai báo capability qua messaging có xác thực | `robots come online with capabilities` |
-| S2: frame lỗi bị từ chối | unit `TestValidateState` + metric `orgcs_nats_messages_total{result="rejected"}` |
-| S3: user nhóm A không xem hoặc điều khiển được robot nhóm B | `robot isolation between groups` |
-| S3: ONLINE/STALE/OFFLINE đúng khi heartbeat dừng | unit `TestLivenessTransitions`, `TestIngestAndFreshness` |
-| S4: telemetry realtime, không hiển thị sai thời gian | `live telemetry stream` + freshness theo đồng hồ server |
-| S5: user ngoài quyền không mở được track | `camera tokens are scoped` (+ thủ công: `lk room list` thấy 8 room có publisher) |
-| S6: mission invalid không publish được. ACK khớp checksum. Trạng thái server khác trạng thái robot | `mission lifecycle with checksum ack` |
-| S7: mọi lệnh không có lease bị từ chối | `lease is exclusive`, `edge rejects ... forged` |
-| S7: không có stale command nào được thực thi | `edge rejects stale, replayed and forged commands` |
-| S7: fail-safe local khi mất lệnh | `teleop and watchdog fail-safe`, `lease release revokes control on the edge` |
-| Audit đầy đủ, kể cả lệnh bị từ chối | `denials are audited` |
+| S2: robots announce capabilities over authenticated messaging | `robots come online with capabilities` |
+| S2: malformed frames are refused | unit `TestValidateState` + metric `orgcs_nats_messages_total{result="rejected"}` |
+| S3: users cannot see or drive robots they have no access to | `robot isolation between groups` |
+| S3: ONLINE/STALE/OFFLINE are right when heartbeats stop | unit `TestLivenessTransitions`, `TestIngestAndFreshness` |
+| S4: live telemetry without misleading timestamps | `live telemetry stream` + freshness on the server clock |
+| S5: users without access cannot open a track | `camera tokens are scoped` |
+| S6: invalid missions cannot be published; ACK matches the checksum; server state is separate from robot state | `mission lifecycle with checksum ack` |
+| S7: every command without a lease is refused | `lease is exclusive`, `edge rejects ... forged` |
+| S7: no stale command is executed | `edge rejects stale, replayed and forged commands` |
+| S7: local fail-safe when commands stop | `teleop and watchdog fail-safe`, `lease release revokes control on the edge` |
+| Full audit, refused commands included | `denials are audited` |
 
-## Chưa có (theo plan §14)
+## Not covered yet
 
-- E2E trên browser (Playwright): làm khi có frontend.
-- SITL/HIL cho PX4/ArduPilot/ROS 2: Stage 8.
-- Load/soak test (hàng chục đến hàng trăm robot giả lập): `orgcs-edge sim` đã sẵn sàng làm load generator. Cần thêm kịch bản và đo đạc.
-- Chaos test (NATS/DB down, lệch đồng hồ): `drop_percent` và `latency` trong `sim-fleet.json` đã có để bắt đầu.
-- Đo glass-to-glass latency của video.
+- SITL/HIL for PX4/ArduPilot/ROS 2 (only the fake PX4 so far).
+- Chaos tests beyond the stress scenario (clock skew): `drop_percent` and `latency` in `sim-fleet.json` are a starting point.
+- Glass-to-glass video latency.
 
 ## Stress test (`make stress`)
 
@@ -59,7 +59,7 @@ make smoke              # stack Docker đang chạy, token Keycloak thật, qua 
 | api | 128 workers on read RPCs: p99, 0 errors |
 | lease | 50 robots × 20 concurrent AcquireLease from 2 operators: exactly one holder each; 20 Hz setpoints; robot A's lease refused on robot B |
 | mission | 10 concurrent edits of one revision: exactly one wins. 20 concurrent uploads to one robot: one live upload, robot checksum == server. 5 concurrent MISSION_START: executed once |
-| isolation | outsider (lab-b) polls and streams during load: no lab-a robot in any response |
+| isolation | a viewer polls and streams during load and only ever sees the robots shared with it |
 | chaos | restart NATS, telemetry, Postgres in turn: recovery time, no stuck leases |
 
 Results on 2026-11-20 (16-core PC, whole stack + observability on the same host, 300 robots, 3000 state msg/s):

@@ -1,28 +1,28 @@
-# ADR-010: Bản đồ tự host
+# ADR-010: Self-hosted maps
 
-- **Trạng thái:** Chấp nhận (đã triển khai)
-- **Ngày:** 2026-11-13
+- **Status:** Accepted (implemented)
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-MapLibre là engine bản đồ. Dữ liệu tiles cần license hợp lệ (plan §4, §16). Hệ thống phải chạy được trong LAN không có Internet. Chính sách sử dụng của `tile.openstreetmap.org` cấm dùng server đó làm nguồn tiles cho ứng dụng.
+MapLibre is the map engine. Tile data needs a valid license. The system must work on a LAN without Internet access. The usage policy of `tile.openstreetmap.org` forbids using it as the tile source of an application.
 
-## Quyết định
+## Decision
 
-- **Dữ liệu:** vector tiles định dạng PMTiles, lấy từ bản build hằng ngày của Protomaps (dữ liệu OpenStreetMap, license ODbL). `scripts/fetch-tiles.sh` chỉ tải đúng vùng bbox của lab bằng HTTP range request, không tải toàn hành tinh.
-- **Tile server:** Martin (`ghcr.io/maplibre/martin`, Apache-2.0/MIT), service `tiles` trong compose. Martin phục vụ TileJSON và tiles tại `/tiles/<source>`. `allow_http: false` để Martin không bao giờ tự lấy tiles từ Internet.
-- **Style, glyph, sprite:** file tĩnh do gateway Caddy phục vụ tại `/map/*`. Style sinh bằng `@protomaps/basemaps` (BSD-3), có hai flavor `light` và `dark`, nhãn ưu tiên tiếng Việt. Font Noto Sans (OFL) và sprite lấy từ `protomaps/basemaps-assets`.
-- **URL tuyệt đối:** MapLibre cần URL tuyệt đối trong style. File style là template Caddy, origin được điền theo request. Vì vậy cùng một bộ dữ liệu dùng được cho `localhost`, IP LAN hay domain mà không cần cấu hình.
-- Frontend phải hiển thị attribution "© OpenStreetMap" (đã có sẵn trong source của style).
+- **Data:** PMTiles vector tiles from the Protomaps daily build (OpenStreetMap data, ODbL). `scripts/fetch-tiles.sh` downloads only the lab bbox with HTTP range requests, never the whole planet.
+- **Tile server:** Martin (`ghcr.io/maplibre/martin`, Apache-2.0/MIT), the `tiles` service in compose. Martin serves TileJSON and tiles at `/tiles/<source>`. `allow_http: false` so Martin never fetches tiles from the Internet by itself.
+- **Style, glyphs, sprites:** static files served by the Caddy gateway at `/map/*`. The style is generated with `@protomaps/basemaps` (BSD-3) in two flavors, `light` and `dark`, with Vietnamese labels preferred. Noto Sans fonts (OFL) and sprites come from `protomaps/basemaps-assets`.
+- **Absolute URLs:** MapLibre needs absolute URLs in the style. The style file is a Caddy template and the origin is filled in from the request, so the same data works for `localhost`, a LAN IP or a domain without extra configuration.
+- The frontend must show the "© OpenStreetMap" attribution (already in the style source).
 
-## Hệ quả
+## Consequences
 
-- Bản đồ chạy offline sau khi chạy `make tiles` một lần cho mỗi site.
-- Vùng mặc định là trung tâm Hà Nội (khớp vị trí simulator). Site khác thì đặt `ORGCS_TILES_BBOX` rồi chạy lại.
-- Ngoài bbox, bản đồ trống. Muốn có thêm vùng thì phải mở rộng bbox, dung lượng tăng theo.
-- Không có tiles vệ tinh. Ảnh vệ tinh cần nguồn có license riêng, đánh giá sau nếu có nhu cầu.
+- Maps work offline after running `make tiles` once per site.
+- The default area is central Hanoi (matching the simulator). For another site set `ORGCS_TILES_BBOX` and run it again.
+- Outside the bbox the map is empty. Covering more area means a bigger bbox and more storage.
+- No satellite tiles here. Satellite imagery needs a separately licensed source (the frontend can use one through its env settings).
 
-## Phương án đã loại
+## Rejected options
 
-- **Proxy/cache `tile.openstreetmap.org`:** vẫn phụ thuộc Internet và vi phạm chính sách sử dụng của OSM.
-- **Client đọc PMTiles trực tiếp** (thư viện `pmtiles` trong trình duyệt): nhẹ hơn, nhưng mọi client phải nhúng thêm thư viện. Martin còn mở đường để sau này phục vụ lớp dữ liệu PostGIS, ví dụ geofence hay route.
+- **Proxying/caching `tile.openstreetmap.org`:** still depends on the Internet and breaks the OSM usage policy.
+- **Reading PMTiles directly in the browser** (the `pmtiles` library): lighter, but every client has to bundle the library. Martin can also serve PostGIS layers later, such as geofences or routes.

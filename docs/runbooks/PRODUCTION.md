@@ -1,90 +1,89 @@
-# Chạy production
+# Running in production
 
-Dùng cho máy chủ GCS mà người khác truy cập qua domain, hoặc máy đặt ở thực địa. Lab nội bộ chỉ cần làm mục 1 (đổi hết mật khẩu dev).
+For a GCS server that other people reach through a domain, or a machine deployed in the field. An internal lab only needs section 1 (replace every dev password).
 
-## 1. Secret
+## 1. Secrets
 
 ```bash
 scripts/gen-secrets.sh --production --domain gcs.example.org --auth-domain auth.example.org \
-  [--app-origin https://app.example.org]    # nơi frontend được phục vụ, mặc định https://<domain>
+  [--app-origin https://app.example.org]    # where the frontend is served, default https://<domain>
 ```
 
-Script này:
-- Sinh `.env` (mode 600), mỗi mật khẩu, secret và key là ngẫu nhiên.
-- Đặt `ORGCS_ENV=production` và NATS chỉ nhận TLS.
-- Ghi `deploy/keycloak/realm-orgcs.prod.json`:
-  - giữ nguyên role, group và client của realm dev;
-  - redirect URI theo domain;
-  - **tắt password grant**;
-  - **không có user dev**.
-- In mật khẩu dùng một lần của `admin`. Lần đăng nhập đầu, Keycloak bắt đổi mật khẩu và cài ứng dụng 2FA.
+The script:
+- Writes `.env` (mode 600) with a random value for every password, secret and key.
+- Sets `ORGCS_ENV=production` and makes NATS accept TLS only.
+- Writes `deploy/keycloak/realm-orgcs.prod.json`:
+  - same roles, groups and clients as the dev realm;
+  - redirect URIs for your domain;
+  - **password grant disabled**;
+  - **no dev users**.
+- Prints a one-time password for `admin`. On first login Keycloak forces a password change and 2FA setup.
 
-Giữ một bản sao `.env` ở nơi an toàn, offline. Mất file này nghĩa là mất mật khẩu DB. Không commit nó.
+Keep an offline copy of `.env` somewhere safe. Losing it means losing the database passwords. Never commit it.
 
-Một process production **sẽ không khởi động** khi gặp một trong các trường hợp sau (`config.productionChecks`, có test):
-- còn mật khẩu dev;
-- NATS không phải `tls://`;
-- CORS là `localhost` hoặc `*`;
+A production process **refuses to start** if any of these hold (`config.productionChecks`, tested):
+- a dev password is still in use;
+- NATS is not `tls://`;
+- CORS is `localhost` or `*`;
 - `ORGCS_AUTH_MODE=dev`.
 
-## 2. Chứng chỉ NATS cho robot
+## 2. NATS certificate for robots
 
 ```bash
-# Tên/IP mà robot dùng để gọi NATS (ghi thêm vào .env)
+# Names/IPs robots use to reach NATS (appended to .env)
 echo 'ORGCS_TLS_SANS=DNS:gcs.example.org,IP:203.0.113.10' >> .env
 make certs-renew
 ```
 
-`deploy/certs/ca.pem` được chép vào gói cấu hình của mỗi robot. `ca-key.pem` **không bao giờ rời máy này**. Chứng chỉ server có hạn 2 năm, CA có hạn 10 năm. Cấp lại bằng `make certs-renew`, robot không cần cập nhật gì.
+`deploy/certs/ca.pem` goes into every robot's configuration bundle. `ca-key.pem` **never leaves this machine**. The server certificate is valid for 2 years, the CA for 10. Reissue with `make certs-renew`; robots need no update.
 
-## 3. Chạy
+## 3. Running
 
-Yêu cầu:
-- Hai domain trỏ về máy này.
-- Cổng 80/443 mở cho Let's Encrypt.
-- Cổng 4222/tcp (robot), 7881/tcp và 7882/udp (media LiveKit) mở theo nhu cầu.
-- `LIVEKIT_NODE_IP` trong `.env` là IP mà browser thấy được.
+Requirements:
+- Two domains pointing at this machine.
+- Ports 80/443 open for Let's Encrypt.
+- Ports 4222/tcp (robots), 7881/tcp and 7882/udp (LiveKit media) open as needed.
+- `LIVEKIT_NODE_IP` in `.env` set to an IP browsers can reach.
 
 ```bash
-make prod-up       # docker-compose.yml + docker-compose.prod.yml, profile app + obs
+make prod-up       # docker-compose.yml + docker-compose.prod.yml, profiles app + obs
 make prod-ps
 ```
 
-| So với dev | Production |
+| Dev | Production |
 |---|---|
-| API `http://:8080` | `https://<domain>`, chứng chỉ tự động, có HSTS |
-| Keycloak `start-dev` trên `:8180` | `start` sau Caddy tại `https://<auth-domain>`. `/admin` bị chặn từ ngoài (dùng `ssh -L 8180:...` rồi vào trong container network) |
-| LiveKit signalling `:7880` | `wss://<domain>/rtc` qua Caddy |
-| NATS nhận cả plaintext | Chỉ TLS |
-| Cổng Postgres, S3, NATS monitoring, Keycloak mở trên host | Đóng, chỉ dùng nội bộ |
-| Simulator | Không chạy |
+| API `http://:8080` | `https://<domain>`, automatic certificate, HSTS |
+| Keycloak `start-dev` on `:8180` | `start` behind Caddy at `https://<auth-domain>`. `/admin` is blocked from outside (use `ssh -L 8180:...` into the container network) |
+| LiveKit signalling `:7880` | `wss://<domain>/rtc` through Caddy |
+| NATS accepts plaintext | TLS only |
+| Postgres, S3, NATS monitoring, Keycloak ports open on the host | Closed, internal only |
+| Simulator | Not running |
 
-Không có DNS công cộng (mạng thực địa cô lập):
-- Thêm `tls internal` vào hai site trong `deploy/caddy/Caddyfile.prod`.
-- Cài root CA của Caddy (`docker compose exec gateway cat /data/caddy/pki/authorities/local/root.crt`) lên máy của người vận hành.
+Without public DNS (isolated field network):
+- Add `tls internal` to both sites in `deploy/caddy/Caddyfile.prod`.
+- Install Caddy's root CA (`docker compose exec gateway cat /data/caddy/pki/authorities/local/root.crt`) on the operators' machines.
 
-Đã kiểm chứng ngày 2026-11-20 trên máy GCS, với `gcs.localhost` / `auth.localhost` (chứng chỉ nội bộ):
-- 6 service healthy ở production mode;
-- HTTPS có HSTS;
-- issuer Keycloak đúng domain, `/admin` trả 404, password grant bị từ chối;
-- cổng 8080, 5432, 8180, 8222, 8333, 7880 đóng;
+Verified on 2026-11-20 on the GCS machine with `gcs.localhost` / `auth.localhost` (internal certificates):
+- 6 services healthy in production mode;
+- HTTPS with HSTS;
+- Keycloak issuer on the right domain, `/admin` returns 404, password grant refused;
+- ports 8080, 5432, 8180, 8222, 8333, 7880 closed;
 - NATS `tls_required`;
-- xe UGV 201 tự kết nối lại bằng nkey qua TLS.
+- UGV 201 reconnected on its own with its nkey over TLS.
 
-Chưa thử với domain thật và Let's Encrypt.
+Not yet tried with a real domain and Let's Encrypt.
 
-## 4. Robot qua Internet
+## 4. Robots over the Internet
 
-NATS TLS kèm nkey đã đủ để robot kết nối an toàn qua mạng không tin cậy. Thêm một lớp nữa (ADR-012): đặt robot và GCS trong WireGuard hoặc Tailscale, rồi chỉ mở 4222 trên interface VPN. Trường hợp đó dùng `--nats-url tls://<IP-VPN>:4222` khi enroll và thêm IP đó vào `ORGCS_TLS_SANS`.
+NATS TLS with nkeys is enough for robots to connect safely over an untrusted network. For an extra layer (ADR-012), put robots and the GCS in WireGuard or Tailscale and open 4222 only on the VPN interface. Then enroll with `--nats-url tls://<VPN-IP>:4222` and add that IP to `ORGCS_TLS_SANS`.
 
-## 5. Sau khi chạy
+## 5. After startup
 
-- `make smoke` không dùng được ở production, vì password grant đã tắt. Kiểm tra bằng frontend, hoặc lấy token qua luồng đăng nhập của browser.
-- Enroll robot: `ORGCS_ADMIN_TOKEN=<token admin> ORGCS_API_URL=https://gcs.example.org scripts/enroll-robot.sh ...`
-- Giám sát: [OBSERVABILITY.md](OBSERVABILITY.md). Backup: [OPERATIONS.md](OPERATIONS.md#backup-và-restore).
+- `make smoke` does not work in production because the password grant is off. Check through the frontend, or get a token through the browser login flow.
+- Enroll robots as their owner: `ORGCS_TOKEN=<member token> ORGCS_API_URL=https://gcs.example.org scripts/enroll-robot.sh ...`
+- Monitoring: [OBSERVABILITY.md](OBSERVABILITY.md). Backups: [OPERATIONS.md](OPERATIONS.md#backup-and-restore).
 
-Còn thiếu:
-- TURN cho LiveKit khi browser ở sau NAT chặt;
-- kênh báo alert;
-- backup tự động;
-- NATS decentralized JWT, nếu cần thu hồi robot mà không reload server.
+Still missing:
+- TURN for LiveKit when browsers sit behind strict NAT;
+- an alert notification channel;
+- automated backups.

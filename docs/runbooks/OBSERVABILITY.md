@@ -1,70 +1,70 @@
-# Giám sát: metric, log, trace, alert
+# Monitoring: metrics, logs, traces, alerts
 
-Bật cùng `make up` (profile `obs`), hoặc bật riêng bằng `make obs`. Cấu hình nằm trong `deploy/observability/`.
+Started by `make up` (profile `obs`), or on its own with `make obs`. Configuration lives in `deploy/observability/`.
 
-| Thành phần | Địa chỉ | Việc |
+| Component | Address | Job |
 |---|---|---|
-| Grafana 12 | `http://localhost:3001` (`admin` / `GRAFANA_ADMIN_PASSWORD`) | Dashboard, Explore, alert |
-| Prometheus 3 | `http://localhost:9090` | Metric (giữ 30 ngày), alert rules |
-| Loki 3 | nội bộ `loki:3100` | Log mọi container (giữ 14 ngày) |
-| Tempo 2 | nội bộ `tempo:4318` (OTLP) | Trace lời gọi API (giữ 72 giờ) |
-| Alloy | nội bộ | Đọc log container qua Docker socket (read-only), đẩy vào Loki |
-| nats-exporter, postgres-exporter | nội bộ | Metric NATS / JetStream, Postgres |
+| Grafana 12 | `http://localhost:3001` (`admin` / `GRAFANA_ADMIN_PASSWORD`) | Dashboards, Explore, alerts |
+| Prometheus 3 | `http://localhost:9090` | Metrics (30 days), alert rules |
+| Loki 3 | internal `loki:3100` | Logs of every container (14 days) |
+| Tempo 2 | internal `tempo:4318` (OTLP) | API call traces (72 hours) |
+| Alloy | internal | Reads container logs through the Docker socket (read-only), pushes them to Loki |
+| nats-exporter, postgres-exporter | internal | NATS / JetStream and Postgres metrics |
 
-Grafana và Prometheus chỉ nghe trên `ORGCS_OBS_BIND` (mặc định `127.0.0.1`). Nếu cần xem từ máy khác, dùng `ssh -L 3001:localhost:3001 <gcs>`. Không mở hai cổng này ra Internet.
+Grafana and Prometheus listen only on `ORGCS_OBS_BIND` (default `127.0.0.1`). To look from another machine use `ssh -L 3001:localhost:3001 <gcs>`. Never expose these two ports to the Internet.
 
-## Prometheus đọc metric từ đâu
+## What Prometheus scrapes
 
-| Job | Target | Metric chính |
+| Job | Target | Main metrics |
 |---|---|---|
-| `orgcs` | 6 service, `:8080/metrics` | `orgcs_rpc_duration_seconds`, `orgcs_rpc_streams_active`, `orgcs_http_rate_limited_total`, `orgcs_nats_messages_total`, `orgcs_control_commands_total`, `orgcs_control_leases_active`, `orgcs_fleet_robots`, metric runtime của Go |
-| `gateway` | Caddy `:9180` | `caddy_http_requests_total`, thời gian xử lý |
-| `nats` | exporter | `gnatsd_varz_*` (kết nối, msg/s, slow consumers), JetStream |
-| `postgres` | exporter (role `orgcs_monitor`, chỉ có `pg_monitor`) | `pg_up`, `pg_stat_activity_count` |
-| `keycloak` | `:9000/metrics` | đăng nhập, JVM |
-| `livekit` | `:6789` | phòng, track, packet |
+| `orgcs` | 6 services, `:8080/metrics` | `orgcs_rpc_duration_seconds`, `orgcs_rpc_streams_active`, `orgcs_http_rate_limited_total`, `orgcs_nats_messages_total`, `orgcs_control_commands_total`, `orgcs_control_leases_active`, `orgcs_fleet_robots`, Go runtime metrics |
+| `gateway` | Caddy `:9180` | `caddy_http_requests_total`, latency |
+| `nats` | exporter | `gnatsd_varz_*` (connections, msg/s, slow consumers), JetStream |
+| `postgres` | exporter (role `orgcs_monitor`, `pg_monitor` only) | `pg_up`, `pg_stat_activity_count` |
+| `keycloak` | `:9000/metrics` | logins, JVM |
+| `livekit` | `:6789` | rooms, tracks, packets |
 
-Kiểm tra: `http://localhost:9090/targets`. Mọi target phải ở trạng thái `up`.
+Check `http://localhost:9090/targets`: every target must be `up`.
 
-## Log
+## Logs
 
-Service backend ghi log dạng JSON (`ORGCS_LOG_JSON=true`). Alloy tách `level` thành label, còn `trace_id` đưa vào structured metadata. Một số truy vấn trong Grafana (Explore, chọn Loki):
+Backend services log JSON (`ORGCS_LOG_JSON=true`). Alloy turns `level` into a label and puts `trace_id` in structured metadata. Some Grafana queries (Explore, Loki):
 
 ```logql
-{service="control"}                                  # một service
-{service=~"fleet|telemetry", level=~"WARN|ERROR"}    # cảnh báo/lỗi
-{service="nats"} |= "Violation"                      # vi phạm quyền NATS (credential sai, robot gửi nhầm subject)
-{service=~".+"} | trace_id="<id>"                    # mọi log của một trace
+{service="control"}                                  # one service
+{service=~"fleet|telemetry", level=~"WARN|ERROR"}    # warnings and errors
+{service="nats"} |= "Violation"                      # NATS permission violations (bad credentials, wrong subject)
+{service=~".+"} | trace_id="<id>"                    # every log line of one trace
 ```
 
-## Trace
+## Traces
 
-Mỗi RPC unary là một span (`otelconnect`). Stream dài như WatchFleet hay StreamTelemetry không được trace. Log ghi kèm context trong lúc xử lý sẽ có `trace_id`. Trong Grafana, mở Tempo rồi bấm "Logs for this span" để xem log tương ứng.
+Every unary RPC is a span (`otelconnect`). Long streams such as WatchFleet or StreamTelemetry are not traced. Logs written with the request context carry the `trace_id`; in Grafana open Tempo and click "Logs for this span".
 
-| Biến | Mặc định | Ý nghĩa |
+| Variable | Default | Meaning |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://tempo:4318` (compose) | Để trống: tắt tracing hoàn toàn |
-| `OTEL_TRACES_SAMPLER` / `_ARG` | `parentbased_traceidratio` / `1.0` | Tỉ lệ lấy mẫu. Production: khoảng `0.1`–`0.2` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://tempo:4318` (compose) | Empty: tracing fully off |
+| `OTEL_TRACES_SAMPLER` / `_ARG` | `parentbased_traceidratio` / `1.0` | Sampling ratio. Production: around `0.1`–`0.2` |
 
-Tempo không chạy thì service vẫn hoạt động bình thường, chỉ mất span.
+If Tempo is down the services keep working; only the spans are lost.
 
-## Alert
+## Alerts
 
-Luật nằm trong `deploy/observability/prometheus/rules/orgcs.yml`. Xem ở `http://localhost:9090/alerts`, hoặc trong Grafana: Alerting, Alert rules.
+Rules live in `deploy/observability/prometheus/rules/orgcs.yml`. See them at `http://localhost:9090/alerts` or in Grafana under Alerting, Alert rules.
 
-| Luật | Khi nào |
+| Rule | Fires when |
 |---|---|
-| `TargetDown` | Một thành phần không đọc được metric trong 1 phút |
-| `APIHighErrorRate` | Hơn 5 % RPC lỗi phía server (internal/unknown/unavailable) trong 5 phút |
-| `APISlow` | p95 trên 500 ms trong 10 phút |
-| `RateLimiterRejecting` | Rate limit chặn hơn 1 req/s trong 5 phút |
-| `RobotMessagesRejected` | Robot gửi frame sai, sai phiên bản, hoặc chưa đăng ký |
-| `ControlCommandsFailing` | Lệnh bị từ chối, hết hạn hoặc thất bại trong 10 phút qua |
-| `NATSSlowConsumers` | NATS cắt client chậm |
-| `PostgresDown`, `PostgresConnectionsHigh` | DB chết, hoặc dùng hơn 80 % số kết nối |
+| `TargetDown` | A component cannot be scraped for 1 minute |
+| `APIHighErrorRate` | More than 5 % of RPCs fail server-side (internal/unknown/unavailable) over 5 minutes |
+| `APISlow` | p95 above 500 ms for 10 minutes |
+| `RateLimiterRejecting` | The rate limiter blocks more than 1 req/s for 5 minutes |
+| `RobotMessagesRejected` | A robot sends bad frames, a wrong version, or is not registered |
+| `ControlCommandsFailing` | Commands refused, expired or failed in the last 10 minutes |
+| `NATSSlowConsumers` | NATS drops slow clients |
+| `PostgresDown`, `PostgresConnectionsHigh` | Database down, or more than 80 % of connections in use |
 
-**Chưa có kênh báo.** Khi có người trực, thêm contact point trong Grafana (Telegram, email…) hoặc Alertmanager. Sửa luật xong thì nạp lại bằng `curl -X POST localhost:9090/-/reload`.
+**No notification channel yet.** Once someone is on call, add a contact point in Grafana (Telegram, email…) or Alertmanager. Reload rules after editing with `curl -X POST localhost:9090/-/reload`.
 
 ## Dashboard
 
-Dashboard `ORGCS — Tổng quan` được provision từ `deploy/observability/grafana/dashboards/orgcs-overview.json`. Sửa trên giao diện sẽ không được lưu. Muốn sửa: sửa trên giao diện, Export dạng JSON, ghi đè file đó, rồi khởi động lại Grafana.
+The `ORGCS Overview` dashboard is provisioned from `deploy/observability/grafana/dashboards/orgcs-overview.json`. Edits made in the UI are not saved. To change it: edit in the UI, export as JSON, overwrite that file and restart Grafana.

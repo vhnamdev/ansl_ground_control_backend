@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Enrolls a real robot end to end (docs/runbooks/ENROLL_ROBOT.md). Run it as
-# the MEMBER who will own the robot (spec §7.2: whoever registers a robot
-# owns it; admins cannot register robots).
+# the MEMBER who will own the robot: whoever registers a robot owns it, and
+# admins cannot register robots.
 #
 # Default (--auth nkey, API enrollment):
 #   1. FleetService.RegisterRobot (you become the owner; audited)

@@ -1,20 +1,20 @@
-# ADR-003: ConnectRPC + Protobuf + Buf; không dùng BFF riêng
+# ADR-003: ConnectRPC + Protobuf + Buf; no separate BFF
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Browser cần API có kiểu, hỗ trợ stream, chạy được qua HTTP/1.1 và gọi được bằng curl khi debug.
+The browser needs a typed API that supports streaming, works over HTTP/1.1 and can be called with curl while debugging.
 
-## Quyết định
+## Decision
 
-Hợp đồng nằm trong `proto/` (buf lint STANDARD + breaking check FILE). Browser API dùng ConnectRPC (JSON hoặc protobuf, server-streaming), server cũng nhận gRPC và gRPC-Web (h2c). Telemetry live dùng **Connect server-streaming thay vì WebSocket tự viết**: cùng auth, cùng type, cùng tooling. Không có service BFF riêng. Caddy định tuyến theo prefix `/orgcs.api.v1.<Service>/` tới service sở hữu. Auth là interceptor dùng chung trong mọi service.
+The contracts live in `proto/` (buf lint STANDARD + FILE breaking check). The browser API uses ConnectRPC (JSON or protobuf, server streaming); the servers also accept gRPC and gRPC-Web (h2c). Live telemetry uses **Connect server streaming instead of a hand-written WebSocket**: same auth, same types, same tooling. There is no BFF service. Caddy routes `/orgcs.api.v1.<Service>/` prefixes to the owning service. Auth is a shared interceptor in every service.
 
-## Hệ quả
+## Consequences
 
-Bớt một hop và một codebase. Code Go được commit (`backend/gen`), TS sinh vào `frontend/src/gen`. Bidi-streaming không dùng được trên browser, nên setpoint đi qua unary `SendSetpoint` ở 10–20 Hz.
+One hop and one codebase less. The Go code is committed (`backend/gen`); TypeScript is generated into `frontend/src/gen`. Browsers cannot do bidi streaming, so setpoints go through the unary `SendSetpoint` at 10–20 Hz.
 
-## Ghi chú
+## Notes
 
-Plan ghi 'WebSocket'. Connect streaming đáp ứng cùng mục tiêu (realtime, reconnect, typed).
+The master plan mentions WebSocket. Connect streaming meets the same goals (real time, reconnect, typed).

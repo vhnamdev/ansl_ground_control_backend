@@ -1,0 +1,23 @@
+[Unit]
+Description=Livox MID360 ROS2 Driver
+Wants=network-online.target NetworkManager-wait-online.service
+After=network-online.target NetworkManager.service NetworkManager-wait-online.service
+
+[Service]
+Type=simple
+User=@ROBOT_USER@
+WorkingDirectory=@ROBOT_HOME@
+Environment=HOME=@ROBOT_HOME@
+EnvironmentFile=/etc/orgcs/ros.env
+ExecStartPre=/opt/orgcs/run_livox.sh --wait-interface
+ExecStartPre=/opt/orgcs/run_livox.sh --wait-lidar
+ExecStartPre=/bin/sleep 3
+ExecStart=/bin/bash -lc 'exec /opt/orgcs/run_livox.sh'
+Restart=always
+RestartSec=3
+TimeoutStartSec=135
+TimeoutStopSec=8
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

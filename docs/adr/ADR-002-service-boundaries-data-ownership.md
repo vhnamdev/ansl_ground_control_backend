@@ -1,20 +1,20 @@
-# ADR-002: Ranh giới service và ownership dữ liệu
+# ADR-002: Service boundaries and data ownership
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Cần microservice có ownership rõ ràng nhưng tránh distributed monolith (plan §2.1, §6.2).
+We want microservices with clear ownership without ending up with a distributed monolith.
 
-## Quyết định
+## Decision
 
-6 service: fleet, telemetry, mission, control, media, audit. Mỗi service sở hữu đúng 1 schema Postgres với role riêng (`deploy/postgres/init`). Dữ liệu dùng chéo đi qua read-model trên NATS: KV `fleet_registry` (fleet là writer duy nhất) và stream `AUDIT`/`ROBOT_EVENTS`. Không có RPC đồng bộ giữa các service trên hot path. Mọi module chạy được trong 1 process (`orgcs all`) hoặc tách container.
+Six services: fleet, telemetry, mission, control, media, audit. Each one owns exactly one Postgres schema with its own role (`deploy/postgres/init`). Data used across services travels through read models on NATS: the `fleet_registry` KV bucket (fleet is the only writer) and the `AUDIT`/`ROBOT_EVENTS` streams. There are no synchronous RPCs between services on the hot path. All modules can run in one process (`orgcs all`) or in separate containers.
 
-## Hệ quả
+## Consequences
 
-Kiểm tra quyền robot ở mọi service không phụ thuộc vào việc fleet còn sống. Đổi lại, read-model chỉ eventually consistent: thay đổi access group có hiệu lực sau vài ms đến vài giây.
+Robot permission checks in every service keep working even if fleet is down. The price is eventual consistency: an access change takes effect after a few milliseconds to a few seconds.
 
-## Ghi chú
+## Notes
 
-Khi một service cần dữ liệu mới của service khác, ưu tiên publish read-model thay vì gọi RPC.
+When a service needs new data from another service, prefer publishing a read model over adding an RPC.

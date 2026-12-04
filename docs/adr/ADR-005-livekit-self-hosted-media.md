@@ -1,20 +1,20 @@
-# ADR-005: LiveKit self-host cho media plane
+# ADR-005: Self-hosted LiveKit for the media plane
 
-- **Trạng thái:** Chấp nhận
-- **Ngày:** 2026-11-13
+- **Status:** Accepted
+- **Date:** 2026-11-13
 
-## Bối cảnh
+## Context
 
-Cần WebRTC SFU nhiều viewer, không dùng cloud trả phí (plan P02).
+We need a WebRTC SFU with many viewers and no paid cloud service.
 
-## Quyết định
+## Decision
 
-LiveKit server OSS (`deploy/livekit`), mỗi camera là một room `cam-<robot>-<camera>`. Media service cấp JWT HS256 (tự ký, không kéo SDK) với grant tối thiểu: viewer chỉ subscribe (TTL 10 phút), robot chỉ publish (lấy qua NATS, robot được xác định bằng subject). Edge chạy publisher bên ngoài (GStreamer hoặc `lk`) và truyền `$LIVEKIT_TOKEN`.
+LiveKit server OSS (`deploy/livekit`); each camera is a room named `cam-<robot>-<camera>`. The media service issues HS256 JWTs (signed locally, no SDK) with minimal grants: viewers can only subscribe (10-minute TTL), robots can only publish (fetched over NATS, the robot is identified by the subject). The edge runs an external publisher (GStreamer, `lk` or `orgcs-camera`) and passes it `$LIVEKIT_TOKEN`.
 
-## Hệ quả
+## Consequences
 
-Video không qua backend. Token không cấp quá 1 camera. Camera giả lập dev dùng `lk --publish-demo`.
+Video never goes through the backend. A token never covers more than one camera. The simulated dev cameras use `lk --publish-demo`.
 
-## Ghi chú
+## Notes
 
-TURN/coturn cho Internet: ADR-012.
+TURN/coturn for Internet access: ADR-012.
