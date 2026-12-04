@@ -1,4 +1,4 @@
-// Package users is the admin account-management service (spec §7.3, §7.5).
+// Package users is the admin account-management service.
 // Accounts live in Keycloak; this service is the only path to change them
 // from the GCS, and it never creates or touches admin accounts.
 package users
@@ -40,12 +40,13 @@ const minPassword = 12
 
 type handler struct {
 	apiv1connect.UnimplementedUserServiceHandler
-	dir    Directory
-	audit  auditlog.Logger
-	log    *slog.Logger
-	resets *resetStore // nil without a database
+	dir         Directory
+	audit       auditlog.Logger
+	log         *slog.Logger
+	resets      *resetStore // nil without a database
+	preferences preferenceRepository
 	// onDeleted runs the fleet cascade for a deleted member: grants and
-	// leases revoked, owned robots quarantined and orphaned (spec §7.2).
+	// leases revoked, owned robots quarantined and orphaned.
 	onDeleted func(ctx context.Context, subject string) error
 }
 

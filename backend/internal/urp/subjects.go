@@ -29,17 +29,29 @@ func CheckRobotID(id string) error {
 
 // Subject suffixes under robot.<id>.
 const (
-	SuffixAnnounce       = "announce"
-	SuffixState          = "telemetry.state"
-	SuffixHealth         = "health"
-	SuffixEvent          = "event"
-	SuffixLease          = "control.lease"
-	SuffixSetpoint       = "control.setpoint"
-	SuffixCommand        = "control.command"
-	SuffixAck            = "control.ack"
-	SuffixMissionUpload  = "mission.upload"
-	SuffixPublisherToken = "media.publisher_token"
+	SuffixAnnounce           = "announce"
+	SuffixState              = "telemetry.state"
+	SuffixHealth             = "health"
+	SuffixLidar2D            = "sensor.lidar2d"
+	SuffixLocalMap           = "sensor.localmap"
+	SuffixEvent              = "event"
+	SuffixLease              = "control.lease"
+	SuffixSetpoint           = "control.setpoint"
+	SuffixCommand            = "control.command"
+	SuffixAck                = "control.ack"
+	SuffixMissionUpload      = "mission.upload"
+	SuffixPublisherToken     = "media.publisher_token"
+	SuffixVehicleLogList     = "logs.list"
+	SuffixVehicleLogDownload = "logs.download"
+	SuffixVehicleLogCancel   = "logs.cancel"
+	SuffixConfigApply        = "config.apply" // server -> edge: saved RobotConfiguration revision
+	SuffixConfigAck          = "config.ack"   // edge -> server: RobotConfigAck
 )
+
+// Robot→server vehicle-log streams live outside the denied logs.> space, so a
+// robot may publish them (robot.<id>.>) without a reply-permission limit.
+func SuffixVehicleLogListStream(requestID string) string  { return "vlog.list." + requestID }
+func SuffixVehicleLogDataStream(downloadID string) string { return "vlog.data." + downloadID }
 
 // Subject returns robot.<id>.<suffix>.
 func Subject(robotID, suffix string) string { return "robot." + robotID + "." + suffix }

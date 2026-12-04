@@ -1,3 +1,5 @@
+// Per-robot access levels (none/view/drive) derived from ownership and shares.
+
 package fleetview
 
 import (
@@ -8,7 +10,7 @@ import (
 	"github.com/ansl/ground-control/backend/internal/platform/auth"
 )
 
-// Level is what a principal may do with one robot (spec §7.2).
+// Level is what a principal may do with one robot.
 type Level int
 
 const (

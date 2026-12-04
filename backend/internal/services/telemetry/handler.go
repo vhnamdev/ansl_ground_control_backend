@@ -1,3 +1,5 @@
+// TelemetryService RPCs: latest states, live stream, history.
+
 package telemetry
 
 import (
@@ -86,6 +88,22 @@ func (h *handler) WatchTelemetry(ctx context.Context, req *connect.Request[apiv1
 		_, err := fleetview.Authorize(h.svc.fleet, p, id, fleetview.LevelView)
 		return err == nil
 	}
+	// Recheck again at handoff: permissions may change after a batch drains.
+	sendVisible := func(message *apiv1.WatchTelemetryResponse) error {
+		id := ""
+		switch value := message.GetUpdate().(type) {
+		case *apiv1.WatchTelemetryResponse_State:
+			id = value.State.GetRobotId()
+		case *apiv1.WatchTelemetryResponse_Health:
+			id = value.Health.GetRobotId()
+		case *apiv1.WatchTelemetryResponse_Freshness:
+			id = value.Freshness.GetRobotId()
+		}
+		if !canSee(id) {
+			return nil
+		}
+		return stream.Send(message)
+	}
 	sub := newSubscriber(m.GetRobotIds(), rate, m.GetIncludeHealth(), canSee)
 	h.svc.addSubscriber(sub)
 	defer h.svc.removeSubscriber(sub)
@@ -96,14 +114,14 @@ func (h *handler) WatchTelemetry(ctx context.Context, req *connect.Request[apiv1
 	for _, id := range ids {
 		snap := h.svc.snapshot(id, now)
 		if snap.GetState() == nil {
-			if err := stream.Send(&apiv1.WatchTelemetryResponse{Update: &apiv1.WatchTelemetryResponse_Freshness{
+			if err := sendVisible(&apiv1.WatchTelemetryResponse{Update: &apiv1.WatchTelemetryResponse_Freshness{
 				Freshness: &apiv1.FreshnessChange{RobotId: id, Freshness: apiv1.Freshness_FRESHNESS_OFFLINE},
 			}}); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := stream.Send(&apiv1.WatchTelemetryResponse{Update: &apiv1.WatchTelemetryResponse_State{State: snap}}); err != nil {
+		if err := sendVisible(&apiv1.WatchTelemetryResponse{Update: &apiv1.WatchTelemetryResponse_State{State: snap}}); err != nil {
 			return err
 		}
 	}
@@ -123,7 +141,7 @@ func (h *handler) WatchTelemetry(ctx context.Context, req *connect.Request[apiv1
 			return apierr.Unavailable("telemetry stream lagging; reconnect")
 		}
 		for _, msg := range out {
-			if err := stream.Send(msg); err != nil {
+			if err := sendVisible(msg); err != nil {
 				return err
 			}
 		}

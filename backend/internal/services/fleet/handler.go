@@ -1,3 +1,5 @@
+// FleetService and IdentityService RPCs.
+
 package fleet
 
 import (
@@ -71,7 +73,7 @@ func (h *handler) RegisterRobot(ctx context.Context, req *connect.Request[apiv1.
 	if err := validateRegistration(m.GetRobotId(), m.GetDisplayName(), m.GetVehicleType()); err != nil {
 		return nil, err
 	}
-	// The caller becomes the owner (spec §7.2); access groups are ignored.
+	// The caller becomes the owner; access groups are ignored.
 	r, err := h.svc.store.insertOwned(ctx, &apiv1.Robot{
 		RobotId: m.GetRobotId(), DisplayName: m.GetDisplayName(), VehicleType: m.GetVehicleType(),
 		Model: m.GetModel(), Site: m.GetSite(), Tags: m.GetTags(),
@@ -157,8 +159,9 @@ func (h *handler) WatchFleet(ctx context.Context, _ *connect.Request[apiv1.Watch
 	defer sub.Close()
 
 	visible := map[string]bool{}
-	for _, r := range h.svc.list() {
-		if fleetview.Access(p, r) >= fleetview.LevelView {
+	for _, snapshot := range h.svc.list() {
+		r, ok := h.svc.get(snapshot.GetRobotId())
+		if ok && fleetview.Access(p, r) >= fleetview.LevelView {
 			visible[r.GetRobotId()] = true
 			if err := stream.Send(&apiv1.WatchFleetResponse{Event: &apiv1.WatchFleetResponse_Upsert{Upsert: r}}); err != nil {
 				return err
@@ -178,10 +181,13 @@ func (h *handler) WatchFleet(ctx context.Context, _ *connect.Request[apiv1.Watch
 				continue
 			}
 			id := r.GetRobotId()
+			// Hub entries may predate a revoke/transfer. Authorize and send the
+			// current copy-on-write registry value rather than a queued old grant.
+			current, exists := h.svc.get(id)
 			switch {
-			case fleetview.Access(p, r) >= fleetview.LevelView:
+			case exists && fleetview.Access(p, current) >= fleetview.LevelView:
 				visible[id] = true
-				err = stream.Send(ev)
+				err = stream.Send(&apiv1.WatchFleetResponse{Event: &apiv1.WatchFleetResponse_Upsert{Upsert: current}})
 			case visible[id]: // access revoked
 				delete(visible, id)
 				err = stream.Send(&apiv1.WatchFleetResponse{Event: &apiv1.WatchFleetResponse_RemovedRobotId{RemovedRobotId: id}})

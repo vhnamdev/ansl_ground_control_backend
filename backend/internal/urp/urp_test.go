@@ -33,7 +33,7 @@ func TestValidateState(t *testing.T) {
 		"heading 360":        func(s *urpv1.RobotState) { s.HeadingDeg = 360 },
 		"battery 101":        func(s *urpv1.RobotState) { s.Battery.Percent = 101 },
 		"valid w/o position": func(s *urpv1.RobotState) { s.Position = nil },
-		"negative speed":     func(s *urpv1.RobotState) { s.GroundSpeedMps = -1 },
+		"negative speed":     func(s *urpv1.RobotState) { s.GroundSpeedMps = proto.Float64(-1) },
 	}
 	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {

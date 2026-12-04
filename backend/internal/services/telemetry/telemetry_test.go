@@ -1,8 +1,13 @@
 package telemetry
 
 import (
+	"connectrpc.com/connect"
+	"context"
+	"github.com/ansl/ground-control/backend/internal/platform/auth"
 	"io"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -134,5 +139,72 @@ func TestIngestAndFreshness(t *testing.T) {
 		if st := m.GetState(); st != nil && st.GetFreshness() != apiv1.Freshness_FRESHNESS_OFFLINE {
 			t.Fatalf("old snapshot sent as %v", st.GetFreshness())
 		}
+	}
+}
+
+// A message authorized when queued must not retain that decision after an
+// ownership/share change. Other robots in the same stream remain usable.
+func TestSubscriberReauthorizesQueuedMultiRobotBatch(t *testing.T) {
+	allowed := map[string]bool{"a": true, "b": true}
+	sub := newSubscriber(nil, 10, true, func(id string) bool { return allowed[id] })
+	for _, id := range []string{"a", "b"} {
+		sub.offerState(snap(id, t0))
+		sub.offerHealth(&apiv1.HealthSnapshot{RobotId: id})
+		sub.offerFreshness(&apiv1.FreshnessChange{RobotId: id, Freshness: apiv1.Freshness_FRESHNESS_STALE})
+	}
+	allowed["a"] = false
+	out, _, _ := sub.drain(t0, ageOf(t0))
+	if len(out) != 3 {
+		t.Fatalf("only b's state/health/freshness should remain, got %d", len(out))
+	}
+	for _, m := range out {
+		id := m.GetState().GetRobotId()
+		if id == "" {
+			id = m.GetHealth().GetRobotId()
+		}
+		if id == "" {
+			id = m.GetFreshness().GetRobotId()
+		}
+		if id != "b" {
+			t.Fatalf("revoked payload leaked: %q", id)
+		}
+	}
+	sub.offerState(snap("a", t0.Add(time.Second)))
+	if out, _, _ := sub.drain(t0.Add(time.Second), ageOf(t0)); len(out) != 0 {
+		t.Fatal("revoked robot accepted a new event")
+	}
+}
+
+func TestWatchTelemetryRejectsAnyUnauthorizedExplicitRobot(t *testing.T) {
+	fleet := fleetview.Static{"ugv-001": &apiv1.Robot{RobotId: "ugv-001", OwnerSubject: "member"}, "hidden": &apiv1.Robot{RobotId: "hidden", OwnerSubject: "someone-else"}}
+	svc := newService(slog.New(slog.NewTextHandler(io.Discard, nil)), fleet, time.Second, 2*time.Second)
+	ctx := auth.WithPrincipal(context.Background(), &auth.Principal{Subject: "member", Roles: []string{auth.RoleMember}})
+	err := (&handler{svc: svc}).WatchTelemetry(ctx, connect.NewRequest(&apiv1.WatchTelemetryRequest{RobotIds: []string{"ugv-001", "hidden"}}), nil)
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("unauthorized explicit scope accepted: %v", err)
+	}
+}
+
+func TestSubscriberConcurrentRevocationAndEventOffers(t *testing.T) {
+	var allowed atomic.Bool
+	allowed.Store(true)
+	sub := newSubscriber(nil, 10, true, func(id string) bool { return id == "b" || allowed.Load() })
+	var writers sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		writers.Add(1)
+		go func() {
+			defer writers.Done()
+			for j := 0; j < 100; j++ {
+				sub.offerState(snap("a", t0))
+				sub.offerState(snap("b", t0))
+				sub.offerHealth(&apiv1.HealthSnapshot{RobotId: "a"})
+			}
+		}()
+	}
+	allowed.Store(false)
+	writers.Wait()
+	out, _, _ := sub.drain(t0, ageOf(t0))
+	if len(out) != 1 || out[0].GetState().GetRobotId() != "b" {
+		t.Fatalf("post-revocation drain leaked queued a: %v", out)
 	}
 }

@@ -52,7 +52,7 @@ func passwordLogin(user, pw string) error {
 }
 
 // selfServiceResetAvailable reports whether Keycloak still serves its own
-// "Forgot password?" form (it must not: spec §7.5, 2026-11-21).
+// "Forgot password?" form (it must not).
 func selfServiceResetAvailable(t *testing.T) bool {
 	t.Helper()
 	jar, _ := cookiejar.New(nil)

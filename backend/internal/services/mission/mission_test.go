@@ -114,7 +114,7 @@ func TestUAVRules(t *testing.T) {
 
 func TestRobotCapabilityChecks(t *testing.T) {
 	robot := &apiv1.Robot{RobotId: "usv-001", VehicleType: urpv1.VehicleType_VEHICLE_TYPE_USV,
-		Capabilities: &urpv1.CapabilitySet{Missions: &urpv1.MissionCapability{Supported: true, MaxItems: 2}}}
+		Capabilities: &urpv1.CapabilitySet{Missions: &urpv1.MissionCapability{Supported: true, ItemKinds: []urpv1.MissionItemKind{1}, MaxItems: 2}}}
 	r := Validate(ugvPlan(), robot)
 	for _, c := range []string{"robot.vehicle_type_mismatch", "mission.too_many_items"} {
 		if !strings.Contains(codes(r), c) {
@@ -183,5 +183,50 @@ func TestRouteWKT(t *testing.T) {
 	}
 	if w := routeWKT([]*urpv1.MissionItem{wp(0, 0)}); w != "" {
 		t.Fatal("single point is not a line")
+	}
+}
+
+func TestTargetedMissionRequiresExplicitCapability(t *testing.T) {
+	for _, caps := range []*urpv1.CapabilitySet{nil, {}, {Missions: &urpv1.MissionCapability{Supported: false}}} {
+		r := Validate(ugvPlan(), &apiv1.Robot{RobotId: "contract-only", VehicleType: urpv1.VehicleType_VEHICLE_TYPE_UGV, Capabilities: caps})
+		if r.GetValid() || !strings.Contains(codes(r), "robot.missions_unsupported") {
+			t.Fatalf("missing mission declaration accepted: %s", codes(r))
+		}
+	}
+	robot := &apiv1.Robot{RobotId: "contract-only", VehicleType: urpv1.VehicleType_VEHICLE_TYPE_UGV, Capabilities: &urpv1.CapabilitySet{Missions: &urpv1.MissionCapability{Supported: true, ItemKinds: []urpv1.MissionItemKind{1}, MaxItems: 10, Geofence: true}}}
+	if r := Validate(ugvPlan(), robot); !r.GetValid() {
+		t.Fatalf("declared waypoint mission rejected: %s", codes(r))
+	}
+	robot.Capabilities.Missions.ItemKinds = nil
+	if r := Validate(ugvPlan(), robot); r.GetValid() {
+		t.Fatal("malformed mission declaration accepted")
+	}
+	// Generic drafts can still be validated before selecting a target robot.
+	if r := Validate(ugvPlan(), nil); !r.GetValid() {
+		t.Fatalf("generic draft broken: %s", codes(r))
+	}
+}
+
+func TestUnknownMissionExtensionCannotEnableUnknownItem(t *testing.T) {
+	p := ugvPlan()
+	p.Items[0].Kind = 999
+	robot := &apiv1.Robot{RobotId: "contract-only", VehicleType: 1, Capabilities: &urpv1.CapabilitySet{Missions: &urpv1.MissionCapability{Supported: true, ItemKinds: []urpv1.MissionItemKind{1, 999}, Geofence: true}}}
+	r := Validate(p, robot)
+	if r.GetValid() || !strings.Contains(codes(r), "item.kind_unsupported") {
+		t.Fatalf("unknown extension was executable: %s", codes(r))
+	}
+}
+
+func TestMissionUploadTargetBinding(t *testing.T) {
+	bound := &apiv1.MissionRecord{Plan: &apiv1.MissionPlan{RobotId: "ugv-201"}}
+	if missionBoundToOtherRobot(bound, "ugv-201") {
+		t.Fatal("mission rejected for its bound robot")
+	}
+	if !missionBoundToOtherRobot(bound, "ugv-202") {
+		t.Fatal("mission bound to ugv-201 accepted for ugv-202")
+	}
+	unbound := &apiv1.MissionRecord{Plan: &apiv1.MissionPlan{}}
+	if missionBoundToOtherRobot(unbound, "ugv-202") {
+		t.Fatal("unbound mission cannot be reused on a compatible robot")
 	}
 }

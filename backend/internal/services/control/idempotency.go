@@ -1,3 +1,6 @@
+// Request ids for commands: a retried request returns the original record
+// instead of sending the command again.
+
 package control
 
 import (
@@ -17,7 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// Idempotency (spec §7.4). A request id is chosen by the client, scoped to
+// Idempotency. A request id is chosen by the client, scoped to
 // the operator, and covers exactly one request: the same id with the same
 // request returns the stored command (never re-sent); with a different
 // request it is refused.

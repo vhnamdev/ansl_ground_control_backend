@@ -1,3 +1,5 @@
+// QGroundControl .plan import and export.
+
 package mission
 
 import (
@@ -238,7 +240,7 @@ func ExportQGC(plan *apiv1.MissionPlan) (string, error) {
 		RallyPoints: qgcRallyPoint{Version: 2, Points: []any{}},
 	}
 	switch plan.GetVehicleType() {
-	case urpv1.VehicleType_VEHICLE_TYPE_UGV:
+	case urpv1.VehicleType_VEHICLE_TYPE_UGV, urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED:
 		f.Mission.VehicleType = mavTypeGroundRover
 	case urpv1.VehicleType_VEHICLE_TYPE_USV:
 		f.Mission.VehicleType = mavTypeSurfaceBoat

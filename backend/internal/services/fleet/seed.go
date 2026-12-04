@@ -1,3 +1,5 @@
+// Dev seed: registers the simulated robots and their owners at startup.
+
 package fleet
 
 import (
@@ -21,7 +23,7 @@ type seedFile struct {
 	Robots []struct {
 		RobotID      string   `json:"robot_id"`
 		DisplayName  string   `json:"display_name"`
-		VehicleType  string   `json:"vehicle_type"` // "UGV" | "USV" | "UAV"
+		VehicleType  string   `json:"vehicle_type"` // "UGV" | "USV" | "UAV" | "QUADRUPED"
 		Model        string   `json:"model"`
 		Site         string   `json:"site"`
 		AccessGroups []string `json:"access_groups"` // deprecated, ignored
@@ -38,7 +40,7 @@ type seedFile struct {
 func parseVehicleType(s string) (urpv1.VehicleType, error) {
 	v, ok := urpv1.VehicleType_value["VEHICLE_TYPE_"+strings.ToUpper(strings.TrimSpace(s))]
 	if !ok || v == 0 {
-		return 0, fmt.Errorf("unknown vehicle_type %q (want UGV, USV or UAV)", s)
+		return 0, fmt.Errorf("unknown vehicle_type %q (want UGV, USV, UAV or QUADRUPED)", s)
 	}
 	return urpv1.VehicleType(v), nil
 }

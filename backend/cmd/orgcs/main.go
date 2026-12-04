@@ -33,6 +33,7 @@ import (
 	"github.com/ansl/ground-control/backend/internal/services/fleet"
 	"github.com/ansl/ground-control/backend/internal/services/media"
 	"github.com/ansl/ground-control/backend/internal/services/mission"
+	"github.com/ansl/ground-control/backend/internal/services/team"
 	"github.com/ansl/ground-control/backend/internal/services/telemetry"
 	"github.com/ansl/ground-control/backend/internal/services/users"
 )
@@ -41,7 +42,7 @@ import (
 var version = "dev"
 
 // modules in start order. Fleet first: it publishes the registry others read.
-var modules = []app.Module{fleet.Module, users.Module, telemetry.Module, mission.Module, control.Module, media.Module, audit.Module}
+var modules = []app.Module{fleet.Module, users.Module, telemetry.Module, mission.Module, control.Module, media.Module, audit.Module, team.Module}
 
 func usage() {
 	names := make([]string, 0, len(modules))

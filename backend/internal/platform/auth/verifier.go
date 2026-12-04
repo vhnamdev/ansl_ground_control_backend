@@ -1,3 +1,5 @@
+// Token verification: Keycloak OIDC in normal mode, "dev:<user>" tokens in dev mode.
+
 package auth
 
 import (
@@ -90,6 +92,7 @@ func (v *OIDCVerifier) Verify(ctx context.Context, raw string) (*Principal, erro
 		groups = append(groups, NormalizeGroup(g))
 	}
 	return &Principal{
+		ExpiresAt:   tok.Expiry,
 		Subject:     c.Subject,
 		Username:    c.PreferredUsername,
 		DisplayName: c.Name,

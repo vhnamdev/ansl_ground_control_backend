@@ -1,3 +1,5 @@
+// ControlService RPCs: leases, setpoints and discrete commands.
+
 package control
 
 import (
@@ -18,6 +20,7 @@ import (
 	"github.com/ansl/ground-control/backend/internal/platform/auditlog"
 	"github.com/ansl/ground-control/backend/internal/platform/auth"
 	"github.com/ansl/ground-control/backend/internal/platform/metrics"
+	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
 type handler struct{ svc *Service }
@@ -65,6 +68,8 @@ func (h *handler) AcquireLease(ctx context.Context, req *connect.Request[apiv1.A
 		return nil, deny("robot is quarantined")
 	case r.GetConnectivity() != apiv1.Connectivity_CONNECTIVITY_ONLINE:
 		return nil, deny("robot is " + r.GetConnectivity().String())
+	case urp.ValidateCapabilities(r.GetCapabilities()) != nil:
+		return nil, deny("robot capability contract is unavailable or invalid")
 	case len(r.GetCapabilities().GetControls()) == 0:
 		return nil, deny("robot declares no control capabilities")
 	}
@@ -94,7 +99,7 @@ func (h *handler) AcquireLease(ctx context.Context, req *connect.Request[apiv1.A
 	h.svc.emitLease(r.GetRobotId(), l, reason)
 	h.svc.audit.Record(ctx, auditlog.Entry{Principal: p, Action: "control.lease.acquire", RobotID: r.GetRobotId(),
 		Resource: "lease/" + l.LeaseID, Details: map[string]any{"ttl_s": ttl.Seconds(), "new": inserted}})
-	return connect.NewResponse(&apiv1.AcquireLeaseResponse{Lease: l.toAPI(h.svc.renewEvery())}), nil
+	return connect.NewResponse(&apiv1.AcquireLeaseResponse{Lease: l.toAPI(h.svc.renewEvery()), ServerTimeUnixNs: time.Now().UnixNano()}), nil
 }
 
 func (h *handler) RenewLease(ctx context.Context, req *connect.Request[apiv1.RenewLeaseRequest]) (*connect.Response[apiv1.RenewLeaseResponse], error) {
@@ -115,7 +120,7 @@ func (h *handler) RenewLease(ctx context.Context, req *connect.Request[apiv1.Ren
 	}
 	h.svc.publishLease(l, urpv1.LeaseAction_LEASE_ACTION_RENEW)
 	h.svc.emitLease(l.RobotID, l, "renewed")
-	return connect.NewResponse(&apiv1.RenewLeaseResponse{Lease: l.toAPI(h.svc.renewEvery())}), nil
+	return connect.NewResponse(&apiv1.RenewLeaseResponse{Lease: l.toAPI(h.svc.renewEvery()), ServerTimeUnixNs: time.Now().UnixNano()}), nil
 }
 
 func (h *handler) ReleaseLease(ctx context.Context, req *connect.Request[apiv1.ReleaseLeaseRequest]) (*connect.Response[apiv1.ReleaseLeaseResponse], error) {
@@ -201,6 +206,15 @@ func (h *handler) SendSetpoint(ctx context.Context, req *connect.Request[apiv1.S
 		metrics.Commands.WithLabelValues(kind, "denied").Inc()
 		return nil, apierr.InvalidArgument("%v", err)
 	}
+	if err := h.svc.checkManualState(r, time.Now(), m.GetSetpoint().GetAuthorityEpoch()); err != nil {
+		metrics.Commands.WithLabelValues(kind, "denied").Inc()
+		return nil, apierr.FailedPrecondition("%v", err)
+	}
+	if urp.WebSelectedModes(r.GetCapabilities()) {
+		if err := urp.CheckManualInput(m.GetSetpoint()); err != nil {
+			return nil, apierr.InvalidArgument("%v", err)
+		}
+	}
 	seq, _, err := h.svc.store.nextSequence(ctx, m.GetLeaseId(), r.GetRobotId(), p.Subject)
 	if errors.Is(err, errLeaseInvalid) {
 		metrics.Commands.WithLabelValues(kind, "denied").Inc()
@@ -211,6 +225,18 @@ func (h *handler) SendSetpoint(ctx context.Context, req *connect.Request[apiv1.S
 	}
 	now := time.Now()
 	ttl := h.svc.cfg.SetpointTTL
+	if urp.WebSelectedModes(r.GetCapabilities()) {
+		remaining := time.Unix(0, m.GetSetpoint().GetInputExpiresAtUnixNs()).Sub(now)
+		if remaining <= 0 {
+			return nil, apierr.FailedPrecondition("manual input expired in transit")
+		}
+		if remaining > ttl {
+			return nil, apierr.InvalidArgument("manual input deadline exceeds server lifetime")
+		}
+		if remaining < ttl {
+			ttl = remaining
+		}
+	}
 	env := &urpv1.CommandEnvelope{
 		CommandId: uuid.NewString(), RobotId: r.GetRobotId(), OperatorId: p.Subject, LeaseId: m.GetLeaseId(),
 		Sequence: seq, IssuedAtUnixNs: now.UnixNano(), ExpiresAtUnixNs: now.Add(ttl).UnixNano(), TtlMs: uint32(ttl.Milliseconds()),
@@ -289,11 +315,12 @@ func (h *handler) IssueCommand(ctx context.Context, req *connect.Request[apiv1.I
 
 	// Server-side authorisation. Every denial is persisted and audited.
 	denyReason := ""
+	contractErr := checkCommandContract(r, kind, env)
 	switch {
 	case !r.GetEnabled() && !isStop:
 		denyReason = "robot is quarantined"
-	case findCapability(r, kind) == nil && !isStop:
-		denyReason = "robot does not support " + kind.String()
+	case !isStop && contractErr != nil:
+		denyReason = contractErr.Error()
 	case hazardous[kind] && !m.GetConfirmed():
 		denyReason = kind.String() + " requires confirmed=true"
 	}
@@ -391,32 +418,51 @@ func (h *handler) WatchControl(ctx context.Context, req *connect.Request[apiv1.W
 	if err != nil {
 		return err
 	}
-	sub := h.svc.hub.Subscribe(256)
-	defer sub.Close()
 	// Initial state: current lease (or none).
 	l, err := h.svc.store.current(ctx, r.GetRobotId())
 	if err != nil {
 		return apierr.Internal(ctx, h.svc.log, "watch control", err)
 	}
-	init := &apiv1.LeaseChange{RobotId: r.GetRobotId(), Reason: "snapshot"}
+	return h.watchControl(ctx, p, r.GetRobotId(), l, stream.Send)
+}
+
+// watchControl checks live visibility before each delivery and while idle.
+// The sender seam keeps subscription/revocation checks testable without a database.
+func (h *handler) watchControl(ctx context.Context, p *auth.Principal, robotID string, l *leaseRow, send func(*apiv1.WatchControlResponse) error) error {
+	sub := h.svc.hub.Subscribe(256)
+	defer sub.Close()
+	check := func() error { _, err := h.robotFor(p, robotID, fleetview.LevelView); return err }
+	if err := check(); err != nil {
+		return err
+	}
+	init := &apiv1.LeaseChange{RobotId: robotID, Reason: "snapshot"}
 	if l != nil {
 		init.Lease = l.toAPI(h.svc.renewEvery())
 	}
-	if err := stream.Send(&apiv1.WatchControlResponse{Event: &apiv1.WatchControlResponse_Lease{Lease: init}}); err != nil {
+	if err := send(&apiv1.WatchControlResponse{Event: &apiv1.WatchControlResponse_Lease{Lease: init}}); err != nil {
 		return err
 	}
+	ticker := time.NewTicker(250 * time.Millisecond)
+	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-ticker.C:
+			if err := check(); err != nil {
+				return err
+			}
 		case ev, ok := <-sub.C:
 			if !ok {
 				return apierr.Unavailable("control stream lagging; reconnect")
 			}
-			if ev.robotID != r.GetRobotId() {
+			if ev.robotID != robotID {
 				continue
 			}
-			if err := stream.Send(ev.resp); err != nil {
+			if err := check(); err != nil {
+				return err
+			}
+			if err := send(ev.resp); err != nil {
 				return err
 			}
 		}

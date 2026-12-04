@@ -1,3 +1,6 @@
+// NATS auth callout: admits robots by their registered nkey and kicks them
+// when they are revoked or quarantined.
+
 package fleet
 
 import (
@@ -62,8 +65,8 @@ func (s *Service) startCallout(nc *nats.Conn, seed string, sys *nats.Conn) error
 func robotPermissions(uc *jwt.UserClaims, id string) {
 	p := "robot." + id + "."
 	uc.Pub.Allow.Add(p + ">")
-	uc.Pub.Deny.Add(p+"control.lease", p+"control.setpoint", p+"control.command", p+"mission.upload")
-	uc.Sub.Allow.Add(p+"control.lease", p+"control.setpoint", p+"control.command", p+"mission.upload", "_INBOX."+id+".>")
+	uc.Pub.Deny.Add(p+"control.lease", p+"control.setpoint", p+"control.command", p+"mission.upload", p+"config.apply", p+"logs.>")
+	uc.Sub.Allow.Add(p+"control.lease", p+"control.setpoint", p+"control.command", p+"mission.upload", p+"config.apply", p+"logs.*", "_INBOX."+id+".>")
 	uc.Resp = &jwt.ResponsePermission{MaxMsgs: 1}
 }
 

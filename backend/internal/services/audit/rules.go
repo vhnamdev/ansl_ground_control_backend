@@ -1,3 +1,5 @@
+// Alert rules evaluated on robot state (battery, GPS, link, watchdog...).
+
 package audit
 
 import (

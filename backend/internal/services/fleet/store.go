@@ -1,3 +1,5 @@
+// Postgres access for the robot registry.
+
 package fleet
 
 import (

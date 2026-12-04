@@ -1,3 +1,5 @@
+// MissionService RPCs: drafts, versions, uploads, QGC import/export.
+
 package mission
 
 import (
@@ -73,6 +75,11 @@ func statusFor(v *apiv1.ValidationResult) apiv1.MissionStatus {
 		return apiv1.MissionStatus_MISSION_STATUS_VALIDATED
 	}
 	return apiv1.MissionStatus_MISSION_STATUS_DRAFT
+}
+
+func missionBoundToOtherRobot(rec *apiv1.MissionRecord, robotID string) bool {
+	target := rec.GetPlan().GetRobotId()
+	return target != "" && target != robotID
 }
 
 func (h *handler) CreateMission(ctx context.Context, req *connect.Request[apiv1.CreateMissionRequest]) (*connect.Response[apiv1.CreateMissionResponse], error) {
@@ -340,8 +347,13 @@ func (h *handler) UploadMission(ctx context.Context, req *connect.Request[apiv1.
 	if robot.GetConnectivity() != apiv1.Connectivity_CONNECTIVITY_ONLINE {
 		return nil, apierr.FailedPrecondition("robot %s is %s", robot.GetRobotId(), robot.GetConnectivity())
 	}
-	if _, err := h.load(ctx, p, m.GetMissionId(), fleetview.LevelView); err != nil {
+	rec, err := h.load(ctx, p, m.GetMissionId(), fleetview.LevelView)
+	if err != nil {
 		return nil, err
+	}
+	if missionBoundToOtherRobot(rec, robot.GetRobotId()) {
+		return nil, apierr.FailedPrecondition("mission %s is bound to robot %s, not %s",
+			m.GetMissionId(), rec.GetPlan().GetRobotId(), robot.GetRobotId())
 	}
 	ver, err := h.svc.store.getVersion(ctx, m.GetMissionId(), m.GetVersion())
 	if errors.Is(err, errNotFound) {

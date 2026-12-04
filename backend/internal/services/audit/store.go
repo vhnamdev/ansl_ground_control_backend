@@ -1,3 +1,5 @@
+// Postgres access for audit entries, robot events and alerts.
+
 package audit
 
 import (

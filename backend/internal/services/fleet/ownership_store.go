@@ -1,3 +1,5 @@
+// Postgres access for owners, shares and robot keys.
+
 package fleet
 
 import (
@@ -212,17 +214,26 @@ var errKeyInUse = errors.New("key registered to another robot")
 func (s *store) setKey(ctx context.Context, robotID, pub, by string) (*apiv1.Robot, string, error) {
 	var old string
 	r, err := s.robotTx(ctx, robotID, func(tx pgx.Tx) error {
-		_ = tx.QueryRow(ctx, `SELECT public_nkey FROM fleet.robot_keys WHERE robot_id=$1`, robotID).Scan(&old)
-		var other string
-		if err := tx.QueryRow(ctx, `SELECT robot_id FROM fleet.robot_keys WHERE public_nkey=$1`, pub).Scan(&other); err == nil && other != robotID {
-			return errKeyInUse
-		}
-		_, err := tx.Exec(ctx, `INSERT INTO fleet.robot_keys (robot_id, public_nkey, created_by) VALUES ($1,$2,$3)
-			ON CONFLICT (robot_id) DO UPDATE SET public_nkey=EXCLUDED.public_nkey, created_by=EXCLUDED.created_by, created_at=now()`,
-			robotID, pub, by)
+		var err error
+		old, err = bindKeyTx(ctx, tx, robotID, pub, by)
 		return err
 	})
 	return r, old, err
+}
+
+// bindKeyTx is the single key-binding implementation used by SetRobotKey and
+// one-time enrollment. Its caller owns the transaction and robot lock.
+func bindKeyTx(ctx context.Context, tx pgx.Tx, robotID, pub, by string) (string, error) {
+	var old string
+	_ = tx.QueryRow(ctx, `SELECT public_nkey FROM fleet.robot_keys WHERE robot_id=$1`, robotID).Scan(&old)
+	var other string
+	if err := tx.QueryRow(ctx, `SELECT robot_id FROM fleet.robot_keys WHERE public_nkey=$1`, pub).Scan(&other); err == nil && other != robotID {
+		return "", errKeyInUse
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO fleet.robot_keys (robot_id, public_nkey, created_by) VALUES ($1,$2,$3)
+		ON CONFLICT (robot_id) DO UPDATE SET public_nkey=EXCLUDED.public_nkey, created_by=EXCLUDED.created_by, created_at=now()`,
+		robotID, pub, by)
+	return old, err
 }
 
 // deleteKey removes the robot's key; returns the removed key ("" if none).

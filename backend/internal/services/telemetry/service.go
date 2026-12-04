@@ -9,6 +9,8 @@ import (
 	"embed"
 	"io/fs"
 	"log/slog"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,9 +23,11 @@ import (
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 	"github.com/ansl/ground-control/backend/internal/app"
 	"github.com/ansl/ground-control/backend/internal/fleetview"
+	"github.com/ansl/ground-control/backend/internal/platform/auditlog"
 	"github.com/ansl/ground-control/backend/internal/platform/database"
 	"github.com/ansl/ground-control/backend/internal/platform/metrics"
 	"github.com/ansl/ground-control/backend/internal/platform/natsx"
+	"github.com/ansl/ground-control/backend/internal/platform/objstore"
 	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
@@ -52,13 +56,29 @@ type Service struct {
 	staleAfter   time.Duration
 	offlineAfter time.Duration
 
-	mu      sync.RWMutex
-	latest  map[string]*latest
-	health  map[string]*apiv1.HealthSnapshot
-	seq     *urp.SequenceTracker
-	subs    map[*subscriber]struct{}
-	subsMu  sync.RWMutex
-	nowFunc func() time.Time
+	mu          sync.RWMutex
+	latest      map[string]*latest
+	health      map[string]*apiv1.HealthSnapshot
+	lidar       map[string]*apiv1.WatchLidarResponse
+	seq         *urp.SequenceTracker
+	subs        map[*subscriber]struct{}
+	subsMu      sync.RWMutex
+	lidarSubs   map[*lidarSubscriber]struct{}
+	lidarSubsMu sync.RWMutex
+	mapGrid     map[string]*apiv1.WatchLocalMapResponse // latest full grid
+	mapPose     map[string]*urpv1.Pose2D                // latest pose from any frame
+	mapSubs     map[*localMapSubscriber]struct{}
+	mapSubsMu   sync.RWMutex
+	nowFunc     func() time.Time
+	nc          *nats.Conn
+	objects     *objstore.Store
+	bucket      string
+	audit       auditlog.Logger
+	logMu       sync.Mutex
+	logJobs     map[string]*vehicleLogJob
+	activeLogs  map[string]string
+	coordURL    string // NLU/map-merge coordinator; empty = MergeLocalMaps unavailable
+	coordHTTP   *http.Client
 }
 
 // Register implements app.Module.
@@ -83,8 +103,12 @@ func Register(ctx context.Context, d *app.Deps) error {
 	}
 	log := d.Log.With("component", serviceName)
 	s := newService(log, view, d.Cfg.Telemetry.StaleAfter, d.Cfg.Telemetry.OfflineAfter)
+	s.nc, s.objects, s.bucket = d.NC, d.Store, d.Cfg.ObjectStore.Bucket
+	s.audit = auditlog.NewPublisher(d.JS, serviceName, log)
+	s.coordURL, s.coordHTTP = strings.TrimRight(d.Cfg.Coordinator.URL, "/"), &http.Client{Timeout: d.Cfg.Coordinator.Timeout}
 	s.history = &history{
-		log: log, db: pool, interval: d.Cfg.Telemetry.HistoryInterval, retention: d.Cfg.Telemetry.RetentionDays,
+		fleet: view,
+		log:   log, db: pool, interval: d.Cfg.Telemetry.HistoryInterval, retention: d.Cfg.Telemetry.RetentionDays,
 		lastWritten: map[string]time.Time{},
 	}
 	if err := s.history.maintainPartitions(ctx, time.Now()); err != nil {
@@ -96,6 +120,12 @@ func Register(ctx context.Context, d *app.Deps) error {
 		return err
 	}
 	if _, err := d.NC.Subscribe(urp.Wildcard(urp.SuffixHealth), s.onHealth); err != nil {
+		return err
+	}
+	if _, err := d.NC.Subscribe(urp.Wildcard(urp.SuffixLidar2D), s.onLidar); err != nil {
+		return err
+	}
+	if _, err := d.NC.Subscribe(urp.Wildcard(urp.SuffixLocalMap), s.onLocalMap); err != nil {
 		return err
 	}
 	go s.freshnessLoop(ctx)
@@ -112,9 +142,18 @@ func newService(log *slog.Logger, fleet fleetview.Reader, stale, offline time.Du
 		offlineAfter: offline,
 		latest:       map[string]*latest{},
 		health:       map[string]*apiv1.HealthSnapshot{},
+		lidar:        map[string]*apiv1.WatchLidarResponse{},
 		seq:          urp.NewSequenceTracker(),
 		subs:         map[*subscriber]struct{}{},
+		lidarSubs:    map[*lidarSubscriber]struct{}{},
+		mapGrid:      map[string]*apiv1.WatchLocalMapResponse{},
+		mapPose:      map[string]*urpv1.Pose2D{},
+		mapSubs:      map[*localMapSubscriber]struct{}{},
 		nowFunc:      time.Now,
+		audit:        auditlog.Nop{},
+		logJobs:      map[string]*vehicleLogJob{},
+		activeLogs:   map[string]string{},
+		coordHTTP:    http.DefaultClient,
 	}
 }
 

@@ -1,0 +1,3 @@
+{"text": "drone bay đi tìm người ở khu này", "lang": "vi", "kind": "task", "acts": ["scout_area"], "slots": [["TYPE", "drone"], ["AREA", "khu này"]]}
+{"text": "cho chó robot với xe tới chỗ victim-1", "lang": "vi", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "chó robot"], ["TYPE", "xe"], ["TARGET", "victim-1"]]}
+{"text": "hôm nay ăn gì", "lang": "vi", "kind": "refuse", "acts": [], "slots": []}

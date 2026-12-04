@@ -1,3 +1,6 @@
+// Connect interceptor that authenticates every request and puts the
+// principal in the context.
+
 package auth
 
 import (
@@ -6,19 +9,21 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 )
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
 
-// PublicPasswordResetProcedure is the only RPC callable without a token: a
-// user who forgot the password asks an admin for a reset (it stores a
-// request, nothing more). A token, if sent, is still verified.
+// PublicPasswordResetProcedure is callable without a token so a locked-out
+// user can ask an admin for help. A token, if sent, is still verified.
 const PublicPasswordResetProcedure = "/orgcs.api.v1.UserService/RequestPasswordReset"
 
+const PublicEnrollmentProcedure = "/orgcs.api.v1.EnrollmentService/Enroll"
+
 // Interceptor authenticates every Connect RPC and stores the Principal in the
-// request context. The only anonymous RPC is PublicPasswordResetProcedure;
+// request context. Only the explicitly listed bootstrap RPCs are anonymous;
 // health/metrics endpoints are plain HTTP handlers outside Connect.
 type Interceptor struct {
 	verifier Verifier
@@ -45,7 +50,7 @@ func (i *Interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 		if req.Spec().IsClient {
 			return next(ctx, req)
 		}
-		if req.Spec().Procedure == PublicPasswordResetProcedure && req.Header().Get("Authorization") == "" {
+		if (req.Spec().Procedure == PublicPasswordResetProcedure || req.Spec().Procedure == PublicEnrollmentProcedure) && req.Header().Get("Authorization") == "" {
 			return next(ctx, req)
 		}
 		ctx, err := i.authenticate(ctx, req.Header())
@@ -68,7 +73,20 @@ func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 		if err != nil {
 			return err
 		}
-		return next(ctx, conn)
+		expiry := FromContext(ctx).ExpiresAt
+		if !expiry.IsZero() {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithDeadline(ctx, expiry)
+			defer cancel()
+		}
+		if !expiry.IsZero() {
+			conn = &expiringStream{StreamingHandlerConn: conn, expiry: expiry}
+		}
+		err = next(ctx, conn)
+		if !expiry.IsZero() && !time.Now().Before(expiry) {
+			return connect.NewError(connect.CodeUnauthenticated, errors.New("access token expired; reconnect with a refreshed token"))
+		}
+		return err
 	}
 }
 
@@ -92,4 +110,18 @@ func Require(ctx context.Context, perm Permission) (*Principal, error) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("missing permission "+string(perm)))
 	}
 	return p, nil
+}
+
+// Deadline cancellation also wakes idle handlers; this guard prevents a ready
+// event winning a select race and being handed off after token expiry.
+type expiringStream struct {
+	connect.StreamingHandlerConn
+	expiry time.Time
+}
+
+func (s *expiringStream) Send(message any) error {
+	if !time.Now().Before(s.expiry) {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("access token expired"))
+	}
+	return s.StreamingHandlerConn.Send(message)
 }

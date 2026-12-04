@@ -1,3 +1,5 @@
+// AuditService and AlertService RPCs.
+
 package audit
 
 import (

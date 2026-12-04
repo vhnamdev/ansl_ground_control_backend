@@ -1,3 +1,5 @@
+// Mission checksum shared by the server and the robots.
+
 package urp
 
 import (

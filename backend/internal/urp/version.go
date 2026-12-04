@@ -1,3 +1,5 @@
+// URP protocol version negotiation.
+
 package urp
 
 import (

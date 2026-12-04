@@ -1,3 +1,5 @@
+// 1 Hz telemetry history: batched writes into daily partitions, queries.
+
 package telemetry
 
 import (
@@ -14,10 +16,12 @@ import (
 
 	apiv1 "github.com/ansl/ground-control/backend/gen/orgcs/api/v1"
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
+	"github.com/ansl/ground-control/backend/internal/fleetview"
 )
 
 // history down-samples live state to the database and serves range queries.
 type history struct {
+	fleet     fleetview.Reader
 	log       *slog.Logger
 	db        *pgxpool.Pool
 	interval  time.Duration
@@ -29,7 +33,7 @@ type history struct {
 }
 
 var sampleColumns = []string{"robot_id", "time", "latitude_deg", "longitude_deg", "altitude_m",
-	"heading_deg", "ground_speed_mps", "battery_percent", "mode", "armed", "position_valid"}
+	"heading_deg", "ground_speed_mps", "battery_percent", "mode", "armed", "position_valid", "battery_availability", "quality", "simulated"}
 
 // offer queues s if at least `interval` elapsed since the last sample of the
 // robot. Uses the server receive time so a robot with a skewed clock cannot
@@ -44,10 +48,16 @@ func (h *history) offer(robotID string, s *urpv1.RobotState, receivedAt time.Tim
 	if len(h.buffer) >= 50000 { // DB down for a long time: shed oldest load
 		h.buffer = h.buffer[1:]
 	}
+	simulated := s.GetQuality() == urpv1.DataQuality_DATA_QUALITY_SIMULATED
+	if h.fleet != nil {
+		if robot, ok := h.fleet.Get(robotID); ok {
+			simulated = simulated || robot.GetIdentity().GetSimulated()
+		}
+	}
 	p := s.GetPosition()
 	h.buffer = append(h.buffer, []any{robotID, receivedAt, p.GetLatitudeDeg(), p.GetLongitudeDeg(), p.GetAltitudeM(),
-		s.GetHeadingDeg(), s.GetGroundSpeedMps(), s.GetBattery().GetPercent(), s.GetMode().GetMode(),
-		s.GetMode().GetArmed(), s.GetPositionValid()})
+		s.GetHeadingDeg(), s.GroundSpeedMps, s.GetBattery().GetPercent(), s.GetMode().GetMode(),
+		s.GetMode().GetArmed(), s.GetPositionValid(), int32(s.GetBattery().GetAvailability()), int32(s.GetQuality()), simulated})
 }
 
 func (h *history) flush(ctx context.Context) {
@@ -133,7 +143,7 @@ func (h *history) query(ctx context.Context, robotID string, start, end time.Tim
 			WHERE robot_id = $1 AND time >= $2 AND time <= $3
 		)
 		SELECT time, latitude_deg, longitude_deg, altitude_m, heading_deg, ground_speed_mps,
-		       battery_percent, mode, armed, position_valid, total
+		       battery_percent, mode, armed, position_valid, battery_availability, quality, simulated, total
 		FROM s
 		WHERE (rn - 1) % GREATEST(1, CEIL(total::float8 / $4)::int) = 0
 		ORDER BY time`, robotID, start, end, maxPoints)
@@ -151,7 +161,7 @@ func (h *history) query(ctx context.Context, robotID string, start, end time.Tim
 			s apiv1.HistorySample
 		)
 		if err := rows.Scan(&t, &s.LatitudeDeg, &s.LongitudeDeg, &s.AltitudeM, &s.HeadingDeg, &s.GroundSpeedMps,
-			&s.BatteryPercent, &s.Mode, &s.Armed, &s.PositionValid, &total); err != nil {
+			&s.BatteryPercent, &s.Mode, &s.Armed, &s.PositionValid, &s.BatteryAvailability, &s.Quality, &s.Simulated, &total); err != nil {
 			return nil, false, err
 		}
 		s.Time = timestamppb.New(t)

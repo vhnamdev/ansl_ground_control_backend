@@ -1,8 +1,12 @@
+// Wiring of the users service: Keycloak admin client, database and handler.
+
 package users
 
 import (
 	"context"
+	"embed"
 	"fmt"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -14,6 +18,14 @@ import (
 )
 
 const serviceName = "users"
+
+// The users module is co-deployed with Fleet and already owns password-reset
+// state in this schema. Keeping the same role/schema preserves upgrades for
+// existing least-privilege installations.
+const schema = "fleet"
+
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
 
 // SubjectUserDeleted is the NATS request the fleet service answers with the
 // ownership cascade for a deleted account (payload: the subject).
@@ -34,11 +46,17 @@ func Register(ctx context.Context, d *app.Deps) error {
 	if err != nil {
 		return err
 	}
+	sub, _ := fs.Sub(migrationsFS, "migrations")
+	if err := database.Migrate(ctx, d.Log, pool, schema, sub); err != nil {
+		return err
+	}
+	d.Server.AddReadinessCheck("users-db", database.ReadinessCheck(pool))
 	h := &handler{
-		dir:    keycloak.NewAdmin(kc.AdminURL, kc.Realm, kc.ClientID, kc.ClientSecret, nil),
-		audit:  auditlog.NewPublisher(d.JS, serviceName, d.Log),
-		log:    d.Log.With("component", serviceName),
-		resets: &resetStore{db: pool},
+		dir:         keycloak.NewAdmin(kc.AdminURL, kc.Realm, kc.ClientID, kc.ClientSecret, nil),
+		audit:       auditlog.NewPublisher(d.JS, serviceName, d.Log),
+		log:         d.Log.With("component", serviceName),
+		resets:      &resetStore{db: pool},
+		preferences: &preferenceStore{db: pool},
 		onDeleted: func(ctx context.Context, subject string) error {
 			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 			defer cancel()

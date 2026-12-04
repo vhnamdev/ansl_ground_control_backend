@@ -1,0 +1,6 @@
+numpy
+# optional, only for ORGCS_COORD_NLU_MODEL:
+# openvino
+# tokenizers
+# dev:
+# pytest

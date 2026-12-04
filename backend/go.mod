@@ -2,8 +2,6 @@ module github.com/ansl/ground-control/backend
 
 go 1.26.8
 
-toolchain go1.26.11
-
 require (
 	connectrpc.com/connect v1.19.1
 	connectrpc.com/cors v0.1.0

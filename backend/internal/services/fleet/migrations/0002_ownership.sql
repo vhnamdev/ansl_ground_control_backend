@@ -1,4 +1,4 @@
--- Ownership and per-robot access (spec §7.2). Replaces access_groups.
+-- Ownership and per-robot access. Replaces access_groups.
 
 CREATE TABLE robot_owners (
     robot_id       text        NOT NULL REFERENCES robots (robot_id) ON DELETE CASCADE,

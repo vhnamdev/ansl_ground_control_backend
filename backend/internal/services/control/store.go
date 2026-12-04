@@ -1,3 +1,5 @@
+// Postgres access for leases, sequences and the command log.
+
 package control
 
 import (

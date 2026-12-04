@@ -1,3 +1,6 @@
+// One live stream subscriber: keeps only the latest value per robot and
+// rate-limits what it sends.
+
 package telemetry
 
 import (
@@ -109,13 +112,26 @@ func (s *subscriber) drain(now time.Time, ageOf func(*apiv1.StateSnapshot) (int6
 	if s.overflow {
 		return nil, 0, true
 	}
-	out = append(out, s.events...)
+	for _, event := range s.events {
+		if s.wants(event.GetFreshness().GetRobotId()) {
+			out = append(out, event)
+		}
+	}
 	s.events = s.events[:0]
 	for id, h := range s.pendingHealth {
+		if !s.wants(id) {
+			delete(s.pendingHealth, id)
+			continue
+		}
 		out = append(out, &apiv1.WatchTelemetryResponse{Update: &apiv1.WatchTelemetryResponse_Health{Health: h}})
 		delete(s.pendingHealth, id)
 	}
 	for id, snap := range s.pendingState {
+		if !s.wants(id) {
+			delete(s.pendingState, id)
+			delete(s.lastSent, id)
+			continue
+		}
 		next := s.lastSent[id].Add(s.period)
 		if now.Before(next) {
 			if d := next.Sub(now); wait == 0 || d < wait {

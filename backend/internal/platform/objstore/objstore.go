@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -165,10 +166,22 @@ func (s *Store) Delete(ctx context.Context, bucket, key string) error {
 
 // PresignGet returns a URL that downloads key for ttl (max 7 days).
 func (s *Store) PresignGet(ctx context.Context, bucket, key string, ttl time.Duration) (*url.URL, error) {
+	return s.presignGet(ctx, bucket, key, ttl, nil)
+}
+
+// PresignDownload returns a URL whose signed response asks the browser to
+// download using filename.
+func (s *Store) PresignDownload(ctx context.Context, bucket, key, filename string, ttl time.Duration) (*url.URL, error) {
+	filename = strings.ReplaceAll(filepath.Base(filename), "\"", "")
+	params := url.Values{"response-content-disposition": {`attachment; filename="` + filename + `"`}}
+	return s.presignGet(ctx, bucket, key, ttl, params)
+}
+
+func (s *Store) presignGet(ctx context.Context, bucket, key string, ttl time.Duration, params url.Values) (*url.URL, error) {
 	if ttl <= 0 || ttl > 7*24*time.Hour {
 		return nil, errors.New("objstore: presign ttl must be in (0, 7d]")
 	}
-	u, err := s.public.PresignedGetObject(ctx, bucket, key, ttl, nil)
+	u, err := s.public.PresignedGetObject(ctx, bucket, key, ttl, params)
 	if err != nil {
 		return nil, fmt.Errorf("objstore: presign %s/%s: %w", bucket, key, err)
 	}

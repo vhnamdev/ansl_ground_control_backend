@@ -1,4 +1,4 @@
--- NATS identity of each robot (spec §7.2). The fleet service's
+-- NATS identity of each robot. The fleet service's
 -- auth callout admits a connection only for a registered key whose robot is
 -- enabled and has an active owner. Only public keys are stored.
 CREATE TABLE robot_keys (

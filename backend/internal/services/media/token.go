@@ -1,3 +1,5 @@
+// LiveKit access tokens (HS256 JWTs) for camera viewers and publishers.
+
 package media
 
 import (

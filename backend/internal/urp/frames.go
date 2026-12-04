@@ -1,3 +1,5 @@
+// Frame conversions: ENU/NED, FLU/FRD, heading/yaw, quaternions.
+
 package urp
 
 import (

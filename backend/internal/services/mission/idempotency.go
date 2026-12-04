@@ -1,3 +1,5 @@
+// Request ids for uploads, same rules as control commands.
+
 package mission
 
 import (
@@ -11,7 +13,7 @@ import (
 	apiv1 "github.com/ansl/ground-control/backend/gen/orgcs/api/v1"
 )
 
-// Idempotent uploads (spec §7.4): same rules as control commands. The same
+// Idempotent uploads: same rules as control commands. The same
 // request id from the same user with the same (mission, version, robot)
 // returns the first upload; anything else with that id is refused.
 

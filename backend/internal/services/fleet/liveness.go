@@ -1,3 +1,5 @@
+// Robot connectivity (ONLINE/STALE/OFFLINE) from heartbeats on the server clock.
+
 package fleet
 
 import (

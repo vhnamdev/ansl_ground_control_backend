@@ -49,13 +49,14 @@ type controlEvent struct {
 
 // Service is the control service.
 type Service struct {
-	log   *slog.Logger
-	cfg   config.ControlConfig
-	store *store
-	fleet fleetview.Reader
-	nc    *nats.Conn
-	audit auditlog.Logger
-	hub   *pubsub.Hub[controlEvent]
+	log          *slog.Logger
+	cfg          config.ControlConfig
+	store        *store
+	fleet        fleetview.Reader
+	nc           *nats.Conn
+	audit        auditlog.Logger
+	hub          *pubsub.Hub[controlEvent]
+	manualStates manualStateCache
 }
 
 // Register implements app.Module.
@@ -87,6 +88,9 @@ func Register(ctx context.Context, d *app.Deps) error {
 		hub:   pubsub.New[controlEvent](),
 	}
 	if _, err := d.NC.Subscribe(urp.Wildcard(urp.SuffixAck), s.onAck); err != nil {
+		return err
+	}
+	if _, err := d.NC.Subscribe(urp.Wildcard(urp.SuffixState), s.onManualState); err != nil {
 		return err
 	}
 	go s.sweepLoop(ctx)
@@ -150,7 +154,7 @@ func (s *Service) sweepLoop(ctx context.Context) {
 }
 
 // revokeLostAccess ends leases whose holder may no longer drive the robot
-// (share revoked, account deleted, robot transferred): spec §7.2.
+// (share revoked, account deleted, robot transferred).
 func (s *Service) revokeLostAccess(ctx context.Context) {
 	live, err := s.store.live(ctx)
 	if err != nil {

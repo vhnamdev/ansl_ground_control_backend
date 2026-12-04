@@ -14,7 +14,7 @@
 //	           then 20 Hz setpoints on every held robot
 //	mission    concurrent uploads to one robot: one active version, rest superseded;
 //	           duplicate MISSION_START is not executed twice
-//	isolation  ownership under load (spec §7.2): viewer1 sees exactly the robots
+//	isolation  ownership under load: viewer1 sees exactly the robots
 //	           shared with it, member2 never sees member1's unshared robots
 //	           (polling + streams), member2 can lease a DRIVE-shared robot,
 //	           admin sees every robot and cannot lease

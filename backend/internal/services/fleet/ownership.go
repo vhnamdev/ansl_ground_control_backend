@@ -1,3 +1,6 @@
+// Robot ownership: sharing, transfer, robot keys, and cleanup when an
+// owner's account is deleted.
+
 package fleet
 
 import (
@@ -173,7 +176,7 @@ func (h *handler) TransferRobot(ctx context.Context, req *connect.Request[apiv1.
 }
 
 // onUserDeleted answers fleet.user.deleted (payload: subject) after the
-// account was removed from Keycloak (spec §7.2).
+// account was removed from Keycloak.
 func (s *Service) onUserDeleted(msg *nats.Msg) {
 	subject := strings.TrimSpace(string(msg.Data))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestRoleMatrix pins every role x permission cell (spec §7.1, amendment 1).
+// TestRoleMatrix pins every role x permission cell.
 func TestRoleMatrix(t *testing.T) {
 	all := []Permission{PermRobotView, PermRobotCreate, PermRobotShare, PermFleetMaintain, PermUserManage,
 		PermMissionView, PermMissionEdit, PermMissionPublish, PermMissionUpload,

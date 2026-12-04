@@ -1,11 +1,15 @@
+// Server-side command policy: API request to URP envelope, limits, ack mapping.
+
 package control
 
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	apiv1 "github.com/ansl/ground-control/backend/gen/orgcs/api/v1"
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
+	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
 // Server-side command policy. Pure functions so they can be tested
@@ -23,6 +27,10 @@ var hazardous = map[urpv1.CommandKind]bool{
 	urpv1.CommandKind_COMMAND_KIND_SET_OPERATING_MODE: true,
 	// Changes how the vehicle drives (speed, turn rate).
 	urpv1.CommandKind_COMMAND_KIND_SET_PARAMETER: true,
+	// Needs the vehicle rotated by hand; never fired by accident.
+	urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION: true,
+	// Moves the robot's navigation frame; disarmed only on the edge.
+	urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT: true,
 }
 
 // commandFromRequest maps the API oneof onto the URP envelope oneof.
@@ -76,10 +84,7 @@ func commandFromRequest(req *apiv1.IssueCommandRequest, env *urpv1.CommandEnvelo
 		return urpv1.CommandKind_COMMAND_KIND_LAND, nil
 	case *apiv1.IssueCommandRequest_SetOperatingMode:
 		switch c.SetOperatingMode.GetMode() {
-		case urpv1.OperatingMode_OPERATING_MODE_IDLE, urpv1.OperatingMode_OPERATING_MODE_MISSION, urpv1.OperatingMode_OPERATING_MODE_AI:
-		case urpv1.OperatingMode_OPERATING_MODE_MANUAL:
-			// Spec §8.1: only the person at the transmitter selects MANUAL.
-			return 0, fmt.Errorf("manual mode is selected on the RC")
+		case urpv1.OperatingMode_OPERATING_MODE_IDLE, urpv1.OperatingMode_OPERATING_MODE_MANUAL, urpv1.OperatingMode_OPERATING_MODE_MISSION, urpv1.OperatingMode_OPERATING_MODE_AI:
 		default:
 			return 0, fmt.Errorf("set_operating_mode.mode is required")
 		}
@@ -94,6 +99,32 @@ func commandFromRequest(req *apiv1.IssueCommandRequest, env *urpv1.CommandEnvelo
 		}
 		env.Command = &urpv1.CommandEnvelope_SetParameter{SetParameter: c.SetParameter}
 		return urpv1.CommandKind_COMMAND_KIND_SET_PARAMETER, nil
+	case *apiv1.IssueCommandRequest_CompassCalibration:
+		env.Command = &urpv1.CommandEnvelope_CompassCalibration{CompassCalibration: c.CompassCalibration}
+		return urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION, nil
+	case *apiv1.IssueCommandRequest_ResetLocalMap:
+		if c.ResetLocalMap == nil {
+			return 0, fmt.Errorf("reset_local_map is required")
+		}
+		env.Command = &urpv1.CommandEnvelope_ResetLocalMap{ResetLocalMap: c.ResetLocalMap}
+		return urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP, nil
+	case *apiv1.IssueCommandRequest_SetFrameAlignment:
+		a := c.SetFrameAlignment
+		if !a.GetClear() {
+			for _, v := range []float64{a.GetXM(), a.GetYM(), a.GetYawRad()} {
+				if math.IsNaN(v) || math.IsInf(v, 0) {
+					return 0, fmt.Errorf("set_frame_alignment needs finite x_m, y_m and yaw_rad")
+				}
+			}
+			if math.Abs(a.GetXM()) > 10000 || math.Abs(a.GetYM()) > 10000 {
+				return 0, fmt.Errorf("set_frame_alignment x_m and y_m must be within +/-10000 m")
+			}
+			if a.GetReferenceRobotId() == "" || len(a.GetReferenceRobotId()) > 128 || a.GetSlamSession() == 0 {
+				return 0, fmt.Errorf("set_frame_alignment needs a reference_robot_id of 1-128 characters and a nonzero slam_session")
+			}
+		}
+		env.Command = &urpv1.CommandEnvelope_SetFrameAlignment{SetFrameAlignment: a}
+		return urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT, nil
 	default:
 		return 0, fmt.Errorf("command is required")
 	}
@@ -101,6 +132,9 @@ func commandFromRequest(req *apiv1.IssueCommandRequest, env *urpv1.CommandEnvelo
 
 // findCapability returns the robot's declaration for kind, if any.
 func findCapability(r *apiv1.Robot, kind urpv1.CommandKind) *urpv1.ControlCapability {
+	if urp.ValidateCapabilities(r.GetCapabilities()) != nil {
+		return nil
+	}
 	for _, c := range r.GetCapabilities().GetControls() {
 		if c.GetKind() == kind {
 			return c
@@ -118,6 +152,9 @@ func checkSetpoint(sp *urpv1.VelocitySetpoint, capability *urpv1.ControlCapabili
 	}
 	if capability == nil {
 		return urpv1.RejectReason_REJECT_REASON_NOT_SUPPORTED, fmt.Errorf("robot does not accept velocity setpoints")
+	}
+	if err := urp.ValidateControlCapability(capability); err != nil {
+		return urpv1.RejectReason_REJECT_REASON_NOT_SUPPORTED, err
 	}
 	if sp.GetFrame() != capability.GetFrame() {
 		return urpv1.RejectReason_REJECT_REASON_INVALID, fmt.Errorf("setpoint frame %s, robot expects %s", sp.GetFrame(), capability.GetFrame())
@@ -148,6 +185,9 @@ func checkSetpoint(sp *urpv1.VelocitySetpoint, capability *urpv1.ControlCapabili
 			return urpv1.RejectReason_REJECT_REASON_OUT_OF_BOUNDS, err
 		}
 	}
+	if err := urp.CheckVelocityDirection(sp, capability); err != nil {
+		return urpv1.RejectReason_REJECT_REASON_OUT_OF_BOUNDS, err
+	}
 	return urpv1.RejectReason_REJECT_REASON_UNSPECIFIED, nil
 }
 
@@ -163,4 +203,19 @@ func statusFromAck(a *urpv1.CommandAck) apiv1.CommandStatus {
 	default:
 		return apiv1.CommandStatus_COMMAND_STATUS_REJECTED
 	}
+}
+
+// checkCommandContract validates payload selections against the latest declaration.
+// Actual autopilot/RC state is still independently checked by the Edge.
+func checkCommandContract(r *apiv1.Robot, kind urpv1.CommandKind, env *urpv1.CommandEnvelope) error {
+	if findCapability(r, kind) == nil {
+		return fmt.Errorf("robot does not support %s", kind)
+	}
+	if kind == urpv1.CommandKind_COMMAND_KIND_SET_OPERATING_MODE && env.GetSetOperatingMode().GetMode() == urpv1.OperatingMode_OPERATING_MODE_MANUAL && !urp.WebSelectedModes(r.GetCapabilities()) {
+		return fmt.Errorf("robot does not declare web-selected MANUAL mode")
+	}
+	if kind == urpv1.CommandKind_COMMAND_KIND_SET_MODE && !slices.Contains(r.GetCapabilities().GetModes(), env.GetSetMode().GetMode()) {
+		return fmt.Errorf("mode %q is not declared by robot", env.GetSetMode().GetMode())
+	}
+	return nil
 }

@@ -57,6 +57,8 @@ type env struct {
 	db *pgxpool.Pool
 }
 
+func (e *env) httpClient() *http.Client { return http.DefaultClient }
+
 func repoRoot() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
@@ -88,6 +90,7 @@ func setup(t *testing.T) *env {
 	t.Setenv("ORGCS_FLEET_BUCKET", bucket)
 	t.Setenv("ORGCS_AUTH_MODE", config.AuthModeDev)
 	t.Setenv("ORGCS_ENV", config.EnvDevelopment)
+	t.Setenv("ORGCS_ROBOT_NATS_URLS", "tls://robot-nats.test:4222")
 	t.Setenv("ORGCS_FLEET_SEED_FILE", filepath.Join(repoRoot(), "deploy", "seed", "robots.json"))
 	t.Setenv("ORGCS_LIVEKIT_API_KEY", "testkey")
 	t.Setenv("ORGCS_LIVEKIT_API_SECRET", "test-secret-test-secret-test-secret")
@@ -231,7 +234,7 @@ func issue(t *testing.T, c clients, req *apiv1.IssueCommandRequest) *apiv1.Comma
 func TestEndToEnd(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	// Roles (spec §7.1): members plan and drive, the admin stops and audits,
+	// Roles: members plan and drive, the admin stops and audits,
 	// the viewer only looks. "outsider" is a member outside lab-a.
 	viewer, operator, operator2, maintainer, outsider, researcher :=
 		e.as("viewer1"), e.as("member1"), e.as("member2"), e.as("admin"), e.as("outsider"), e.as("member1")
@@ -447,7 +450,7 @@ func TestEndToEnd(t *testing.T) {
 		lid := lr.Msg.GetLease().GetLeaseId()
 		defer operator.control.ReleaseLease(ctx, connect.NewRequest(&apiv1.ReleaseLeaseRequest{LeaseId: lid}))
 		issue(t, operator, &apiv1.IssueCommandRequest{RobotId: "usv-001", LeaseId: lid, Confirmed: true, Command: &apiv1.IssueCommandRequest_Arm{Arm: &urpv1.ArmCommand{}}})
-		// A mission runs only in Mission mode (spec §8.2).
+		// A mission runs only in Mission mode.
 		if m := issue(t, operator, &apiv1.IssueCommandRequest{RobotId: "usv-001", LeaseId: lid, Confirmed: true,
 			Command: &apiv1.IssueCommandRequest_SetOperatingMode{SetOperatingMode: &urpv1.SetOperatingModeCommand{Mode: urpv1.OperatingMode_OPERATING_MODE_MISSION}}}); m.GetStatus() != apiv1.CommandStatus_COMMAND_STATUS_APPLIED {
 			t.Fatalf("Mission mode: %v %s", m.GetStatus(), m.GetMessage())

@@ -8,10 +8,11 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Role names as configured in Keycloak (realm roles).
-// Three roles (spec §7.1): admin manages people and the fleet, members own
+// Three roles: admin manages people and the fleet, members own
 // and drive their robots, viewers only look.
 const (
 	RoleAdmin  = "admin"
@@ -42,7 +43,7 @@ const (
 	PermAlertAck       Permission = "alert.ack"
 )
 
-// rolePermissions is the role matrix (spec §7.1). Admin never gets lease,
+// rolePermissions is the role matrix. Admin never gets lease,
 // command or mission editing: moving hardware is a member's job, on robots
 // they own or were granted (fleetview.Access).
 var rolePermissions = map[string][]Permission{
@@ -62,6 +63,8 @@ var rolePermissions = map[string][]Permission{
 
 // Principal is an authenticated human user.
 type Principal struct {
+	// ExpiresAt bounds authenticated streams. Zero is reserved for development identities.
+	ExpiresAt   time.Time
 	Subject     string
 	Username    string
 	DisplayName string

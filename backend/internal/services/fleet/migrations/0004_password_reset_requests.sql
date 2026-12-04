@@ -1,4 +1,4 @@
--- "Forgot password" requests waiting for an admin (spec §7.5, 2026-11-21).
+-- "Forgot password" requests waiting for an admin.
 -- Owned by the users module, kept in the fleet schema because both run as
 -- the fleet service role. No password is ever stored here.
 CREATE TABLE password_reset_requests (

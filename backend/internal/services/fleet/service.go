@@ -46,6 +46,9 @@ var Module = app.Module{Name: serviceName, Register: Register}
 // Service holds fleet state. The in-memory map mirrors the database and is
 // what API reads are served from.
 type Service struct {
+	configurations configurationRepository
+	robotNATSURLs  []string
+
 	log   *slog.Logger
 	store *store
 	kv    jetstream.KeyValue
@@ -75,6 +78,13 @@ type Service struct {
 	onOrphaned func(ctx context.Context, robotID string)
 	// callout answers NATS auth for robots enrolled with SetRobotKey.
 	callout *callout
+
+	// Saved-configuration delivery (see configdelivery.go).
+	nc           interface{ Publish(string, []byte) error }
+	cfgMu        sync.Mutex
+	cfgApplied   map[string]appliedConfig
+	cfgPushed    map[string]time.Time
+	latestConfig func(ctx context.Context, robotID string) (*apiv1.RobotConfiguration, error)
 }
 
 // Register implements app.Module.
@@ -103,7 +113,9 @@ func Register(ctx context.Context, d *app.Deps) error {
 		live:          newLiveness(d.Cfg.Fleet.StaleAfter, d.Cfg.Fleet.OfflineAfter),
 		dirtySeen:     map[string]time.Time{},
 		unknownLogged: map[string]time.Time{},
+		nc:            d.NC,
 	}
+	s.latestConfig = s.store.latestConfiguration
 	if d.Cfg.Auth.Mode == config.AuthModeDev {
 		s.dir = devDirectory{}
 	} else {
@@ -151,6 +163,12 @@ func Register(ctx context.Context, d *app.Deps) error {
 
 	h := &handler{svc: s}
 	d.Server.Handle(apiv1connect.NewFleetServiceHandler(h, d.HandlerOptions()))
+	urls, caPEM, err := loadEnrollmentConfig(d.Cfg.RobotNATS.URLs, d.Cfg.RobotNATS.CAFile)
+	if err != nil {
+		return fmt.Errorf("enrollment config: %w", err)
+	}
+	s.robotNATSURLs = urls
+	d.Server.Handle(apiv1connect.NewEnrollmentServiceHandler(&enrollmentHandler{svc: s, natsURLs: urls, caPEM: caPEM}, d.HandlerOptions()))
 	d.Server.Handle(apiv1connect.NewIdentityServiceHandler(&identityHandler{}, d.HandlerOptions()))
 	return nil
 }
@@ -277,6 +295,9 @@ func (s *Service) subscribe(nc *nats.Conn) error {
 	if _, err := nc.Subscribe(urp.Wildcard(urp.SuffixHealth), s.onHealth); err != nil {
 		return err
 	}
+	if _, err := nc.Subscribe(urp.Wildcard(urp.SuffixConfigAck), s.onConfigAck); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -353,6 +374,7 @@ func (s *Service) onAnnounce(msg *nats.Msg) {
 	s.mu.Unlock()
 
 	metrics.NATSMessages.WithLabelValues(serviceName, "announce", "accepted").Inc()
+	s.configCatchUp(robotID, a.GetAppliedConfigRevision(), now)
 	if changed {
 		if err := s.store.saveAnnounce(ctx, robotID, a.GetIdentity(), a.GetCapabilities(), now); err != nil {
 			s.log.Error("persist announce failed", "robot_id", robotID, "err", err)

@@ -13,7 +13,7 @@ import (
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 )
 
-// Operating modes (spec §8): MISSION / AI are chosen on the web, MANUAL only
+// Operating modes: MISSION / AI are chosen on the web, MANUAL only
 // on the RC transmitter; a mission starts only in MISSION mode.
 func TestOperatingModeFlow(t *testing.T) {
 	e := setup(t)

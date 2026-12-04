@@ -1,3 +1,5 @@
+// Mission validation: positions, speeds, geofences and per-vehicle rules.
+
 package mission
 
 import (
@@ -9,6 +11,7 @@ import (
 	apiv1 "github.com/ansl/ground-control/backend/gen/orgcs/api/v1"
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 	"github.com/ansl/ground-control/backend/internal/geo"
+	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
 // vehicleProfile holds conservative planning limits used when the robot does
@@ -34,6 +37,10 @@ var profiles = map[urpv1.VehicleType]vehicleProfile{
 		maxSpeedMps: 15, defaultSpeedMps: 5, defaultAcceptM: 2, requiresAltitude: true,
 		allowedKinds: []urpv1.MissionItemKind{urpv1.MissionItemKind_MISSION_ITEM_KIND_WAYPOINT, urpv1.MissionItemKind_MISSION_ITEM_KIND_LOITER,
 			urpv1.MissionItemKind_MISSION_ITEM_KIND_TAKEOFF, urpv1.MissionItemKind_MISSION_ITEM_KIND_LAND, urpv1.MissionItemKind_MISSION_ITEM_KIND_RETURN_HOME},
+	},
+	urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED: {
+		maxSpeedMps: 1, defaultSpeedMps: 0.6, defaultAcceptM: 1,
+		allowedKinds: []urpv1.MissionItemKind{urpv1.MissionItemKind_MISSION_ITEM_KIND_WAYPOINT, urpv1.MissionItemKind_MISSION_ITEM_KIND_LOITER, urpv1.MissionItemKind_MISSION_ITEM_KIND_RETURN_HOME},
 	},
 }
 
@@ -96,7 +103,7 @@ func Validate(plan *apiv1.MissionPlan, robot *apiv1.Robot) *apiv1.ValidationResu
 	}
 	prof, ok := profiles[plan.GetVehicleType()]
 	if !ok {
-		v.err(-1, "mission.vehicle_type_required", "vehicle_type must be UGV, USV or UAV")
+		v.err(-1, "mission.vehicle_type_required", "vehicle_type must be UGV, USV, UAV or QUADRUPED")
 		return v.finish()
 	}
 
@@ -108,19 +115,20 @@ func Validate(plan *apiv1.MissionPlan, robot *apiv1.Robot) *apiv1.ValidationResu
 			v.err(-1, "robot.vehicle_type_mismatch", "robot %s is a %s, mission is for %s",
 				robot.GetRobotId(), robot.GetVehicleType(), plan.GetVehicleType())
 		}
-		if mc := robot.GetCapabilities().GetMissions(); mc != nil {
-			if !mc.GetSupported() {
-				v.err(-1, "robot.missions_unsupported", "robot %s does not support missions", robot.GetRobotId())
-			}
+		if err := urp.ValidateCapabilities(robot.GetCapabilities()); err != nil {
+			v.err(-1, "robot.capabilities_invalid", "robot capability contract unavailable or invalid: %v", err)
+		}
+		mc := robot.GetCapabilities().GetMissions()
+		if !mc.GetSupported() {
+			v.err(-1, "robot.missions_unsupported", "robot %s does not declare mission support", robot.GetRobotId())
+		} else {
 			if mc.GetMaxItems() > 0 {
 				maxItems = int(mc.GetMaxItems())
 			}
-			if len(mc.GetItemKinds()) > 0 {
-				allowed = mc.GetItemKinds()
+			allowed = mc.GetItemKinds()
+			if plan.GetGeofence() != nil && !mc.GetGeofence() {
+				v.err(-1, "robot.geofence_unsupported", "robot does not declare mission geofence support")
 			}
-		} else if robot.GetCapabilities() == nil {
-			v.warn(-1, "robot.capabilities_unknown", "robot %s has not announced capabilities yet; checked against %s defaults",
-				robot.GetRobotId(), plan.GetVehicleType())
 		}
 		for _, c := range robot.GetCapabilities().GetControls() {
 			if c.GetKind() == urpv1.CommandKind_COMMAND_KIND_VELOCITY_SETPOINT && c.GetLimits().GetMaxLinearXMps() > 0 {
@@ -173,7 +181,7 @@ func Validate(plan *apiv1.MissionPlan, robot *apiv1.Robot) *apiv1.ValidationResu
 		duration float64
 	)
 	for i, it := range items {
-		if !slices.Contains(allowed, it.GetKind()) {
+		if _, known := urpv1.MissionItemKind_name[int32(it.GetKind())]; !known || it.GetKind() == urpv1.MissionItemKind_MISSION_ITEM_KIND_UNSPECIFIED || !slices.Contains(allowed, it.GetKind()) {
 			v.err(i, "item.kind_unsupported", "item kind %s is not supported for this vehicle/robot", it.GetKind())
 			continue
 		}

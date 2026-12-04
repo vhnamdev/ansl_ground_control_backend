@@ -1,3 +1,5 @@
+// Validation of frames coming from robots (ranges, NaN/Inf, header, sequence).
+
 package urp
 
 import (
@@ -129,6 +131,52 @@ func ValidateHealth(h *urpv1.HealthReport, subjectRobotID string) error {
 	return CheckFinite(h)
 }
 
+// ValidateLidarScan2D checks a compact top-down LiDAR scan.
+func ValidateLidarScan2D(scan *urpv1.LidarScan2D, subjectRobotID string) error {
+	if err := CheckHeader(scan.GetHeader(), subjectRobotID); err != nil {
+		return err
+	}
+	if err := CheckFinite(scan); err != nil {
+		return err
+	}
+	if n := len(scan.GetPointsXyCm()); n%4 != 0 {
+		return invalid("points_xy_cm length %d is not a whole number of x/y pairs", n)
+	} else if n/4 > 4096 {
+		return invalid("points_xy_cm contains %d points; max is 4096", n/4)
+	}
+	return nil
+}
+
+// ValidateLocalMap2D checks a SLAM occupancy grid or pose-only frame (width = height = 0).
+func ValidateLocalMap2D(m *urpv1.LocalMap2D, subjectRobotID string) error {
+	if err := CheckHeader(m.GetHeader(), subjectRobotID); err != nil {
+		return err
+	}
+	if err := CheckFinite(m); err != nil {
+		return err
+	}
+	if m.GetPose() == nil {
+		return invalid("pose is required")
+	}
+	w, h := uint64(m.GetWidth()), uint64(m.GetHeight())
+	if (w == 0) != (h == 0) {
+		return invalid("width %d and height %d must both be zero or both be non-zero", w, h)
+	}
+	if w*h > 4_000_000 {
+		return invalid("grid %dx%d exceeds 4000000 cells", w, h)
+	}
+	if n := len(m.GetCellsZlib()); w == 0 && n != 0 {
+		return invalid("pose-only frame must not carry cells_zlib")
+	} else if w > 0 && (n == 0 || n > 64<<10) {
+		return invalid("cells_zlib length %d must be 1..65536", n)
+	}
+	// shortcut: resolution is checked only for full grids; pose-only frames do not use it.
+	if w > 0 && (m.GetResolutionM() < 0.02 || m.GetResolutionM() > 5) {
+		return invalid("resolution_m %.3f outside 0.02..5", m.GetResolutionM())
+	}
+	return nil
+}
+
 // ValidateAnnounce checks an Announce message.
 func ValidateAnnounce(a *urpv1.Announce, subjectRobotID string) error {
 	if err := CheckHeader(a.GetHeader(), subjectRobotID); err != nil {
@@ -137,13 +185,18 @@ func ValidateAnnounce(a *urpv1.Announce, subjectRobotID string) error {
 	if a.GetIdentity().GetRobotId() != subjectRobotID {
 		return invalid("identity.robot_id %q does not match subject", a.GetIdentity().GetRobotId())
 	}
-	if a.GetIdentity().GetVehicleType() == urpv1.VehicleType_VEHICLE_TYPE_UNSPECIFIED {
-		return invalid("identity.vehicle_type must be set")
+	switch a.GetIdentity().GetVehicleType() {
+	case urpv1.VehicleType_VEHICLE_TYPE_UGV, urpv1.VehicleType_VEHICLE_TYPE_USV, urpv1.VehicleType_VEHICLE_TYPE_UAV, urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED:
+	default:
+		return invalid("identity.vehicle_type must be UGV, USV, UAV or QUADRUPED")
 	}
 	if _, err := NegotiateProtocol(a.GetIdentity().GetMinProtocol(), a.GetIdentity().GetMaxProtocol()); err != nil {
 		return err
 	}
-	return CheckFinite(a)
+	if err := CheckFinite(a); err != nil {
+		return err
+	}
+	return ValidateCapabilities(a.GetCapabilities())
 }
 
 // ValidateEvent checks a RobotEvent.

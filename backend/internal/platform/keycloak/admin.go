@@ -1,5 +1,5 @@
 // Package keycloak is a minimal Keycloak Admin REST client for account
-// management (spec §7.3). It authenticates as a confidential service-account
+// management. It authenticates as a confidential service-account
 // client that holds only manage-users / view-users / query-users.
 package keycloak
 
@@ -167,7 +167,7 @@ func (a *Admin) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 // CreateUser creates an enabled account with a permanent password (handed
-// over in person, spec §7.5) and maps the realm role.
+// over in person) and maps the realm role.
 func (a *Admin) CreateUser(ctx context.Context, username, role, password, email string) (User, error) {
 	rep := map[string]any{
 		"username": username, "email": email, "emailVerified": true, "enabled": true,

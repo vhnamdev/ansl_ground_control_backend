@@ -39,23 +39,25 @@ type Config struct {
 	CORSAllowedOrigins []string
 	RateLimit          RateLimitConfig
 
-	NATS     NATSConfig
-	Auth     AuthConfig
-	Database DatabaseConfig
+	NATS      NATSConfig
+	RobotNATS RobotNATSConfig
+	Auth      AuthConfig
+	Database  DatabaseConfig
 
-	Fleet     FleetConfig
-	Telemetry TelemetryConfig
-	Control   ControlConfig
-	Mission   MissionConfig
-	Media     MediaConfig
-	Audit     AuditConfig
+	Fleet       FleetConfig
+	Telemetry   TelemetryConfig
+	Control     ControlConfig
+	Mission     MissionConfig
+	Media       MediaConfig
+	Audit       AuditConfig
+	Coordinator CoordinatorConfig
 
 	ObjectStore ObjectStoreConfig
 	Keycloak    KeycloakAdminConfig
 }
 
 // KeycloakAdminConfig reaches the Keycloak Admin API for account management
-// (service account client with manage-users only, spec §7.3).
+// (service account client with manage-users only).
 type KeycloakAdminConfig struct {
 	AdminURL     string
 	Realm        string
@@ -100,6 +102,14 @@ type NATSConfig struct {
 	// robot whose key was revoked ($SYS.REQ.SERVER.<id>.KICK).
 	SysUser     string
 	SysPassword string
+}
+
+// RobotNATSConfig is the externally reachable NATS configuration returned
+// during enrollment. It is intentionally separate from the backend's own
+// NATS URL, which is commonly localhost or a Compose-only hostname.
+type RobotNATSConfig struct {
+	URLs   []string
+	CAFile string
 }
 
 type AuthConfig struct {
@@ -160,12 +170,19 @@ type MediaConfig struct {
 	PublisherTTL     time.Duration
 }
 
+// CoordinatorConfig points at the NLU coordinator (empty URL = disabled).
+type CoordinatorConfig struct {
+	URL     string
+	Timeout time.Duration
+}
+
 type AuditConfig struct {
 	RetentionDays int
 }
 
 // Load reads the configuration from the environment and validates it.
 func Load() (*Config, error) {
+	natsCAFile := String("ORGCS_NATS_CA_FILE", "")
 	c := &Config{
 		Env:                String("ORGCS_ENV", EnvDevelopment),
 		LogLevel:           String("ORGCS_LOG_LEVEL", "info"),
@@ -185,10 +202,14 @@ func Load() (*Config, error) {
 			Password:     String("ORGCS_NATS_PASSWORD", ""),
 			CredsFile:    String("ORGCS_NATS_CREDS_FILE", ""),
 			NkeySeedFile: String("ORGCS_NATS_NKEY_FILE", ""),
-			CAFile:       String("ORGCS_NATS_CA_FILE", ""),
+			CAFile:       natsCAFile,
 			CalloutSeed:  String("ORGCS_NATS_CALLOUT_SEED", ""),
 			SysUser:      String("ORGCS_NATS_SYS_USER", "orgcs-sys"),
 			SysPassword:  String("ORGCS_NATS_SYS_PASSWORD", ""),
+		},
+		RobotNATS: RobotNATSConfig{
+			URLs:   Strings("ORGCS_ROBOT_NATS_URLS", nil),
+			CAFile: String("ORGCS_ROBOT_NATS_CA_FILE", natsCAFile),
 		},
 		Auth: AuthConfig{
 			Mode:         String("ORGCS_AUTH_MODE", AuthModeOIDC),
@@ -233,6 +254,10 @@ func Load() (*Config, error) {
 			LiveKitAPISecret: String("ORGCS_LIVEKIT_API_SECRET", ""),
 			ViewerTokenTTL:   Duration("ORGCS_MEDIA_VIEWER_TOKEN_TTL", 10*time.Minute),
 			PublisherTTL:     Duration("ORGCS_MEDIA_PUBLISHER_TOKEN_TTL", 6*time.Hour),
+		},
+		Coordinator: CoordinatorConfig{
+			URL:     String("ORGCS_COORDINATOR_URL", ""),
+			Timeout: Duration("ORGCS_COORDINATOR_TIMEOUT", 10*time.Second),
 		},
 		Audit: AuditConfig{
 			RetentionDays: Int("ORGCS_AUDIT_RETENTION_DAYS", 365),
@@ -329,6 +354,11 @@ func (c *Config) productionChecks() []error {
 	var errs []error
 	if !strings.HasPrefix(c.NATS.URL, "tls://") {
 		errs = append(errs, errors.New("production: ORGCS_NATS_URL must use tls:// (scripts/gen-certs.sh)"))
+	}
+	for _, u := range c.RobotNATS.URLs {
+		if !strings.HasPrefix(u, "tls://") {
+			errs = append(errs, fmt.Errorf("production: ORGCS_ROBOT_NATS_URLS entries must use tls://, got %q", u))
+		}
 	}
 	secrets := map[string]string{
 		"ORGCS_NATS_PASSWORD":                c.NATS.Password,

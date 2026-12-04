@@ -1,3 +1,5 @@
+// "Forgot password" requests that wait for an admin's approval.
+
 package users
 
 import (
@@ -20,7 +22,7 @@ import (
 	"github.com/ansl/ground-control/backend/internal/platform/keycloak"
 )
 
-// "Forgot password" through an admin (spec §7.5, user decision 2026-11-21):
+// "Forgot password" through an admin:
 // the user asks without signing in, an admin approves, and only then does
 // Keycloak email a link to set a new password. Rejecting changes nothing.
 // The GCS never handles the new password.
