@@ -41,9 +41,30 @@ const (
 	// TelemetryServiceWatchTelemetryProcedure is the fully-qualified name of the TelemetryService's
 	// WatchTelemetry RPC.
 	TelemetryServiceWatchTelemetryProcedure = "/orgcs.api.v1.TelemetryService/WatchTelemetry"
+	// TelemetryServiceWatchLidarProcedure is the fully-qualified name of the TelemetryService's
+	// WatchLidar RPC.
+	TelemetryServiceWatchLidarProcedure = "/orgcs.api.v1.TelemetryService/WatchLidar"
+	// TelemetryServiceWatchLocalMapProcedure is the fully-qualified name of the TelemetryService's
+	// WatchLocalMap RPC.
+	TelemetryServiceWatchLocalMapProcedure = "/orgcs.api.v1.TelemetryService/WatchLocalMap"
+	// TelemetryServiceMergeLocalMapsProcedure is the fully-qualified name of the TelemetryService's
+	// MergeLocalMaps RPC.
+	TelemetryServiceMergeLocalMapsProcedure = "/orgcs.api.v1.TelemetryService/MergeLocalMaps"
 	// TelemetryServiceGetStateHistoryProcedure is the fully-qualified name of the TelemetryService's
 	// GetStateHistory RPC.
 	TelemetryServiceGetStateHistoryProcedure = "/orgcs.api.v1.TelemetryService/GetStateHistory"
+	// TelemetryServiceListVehicleLogsProcedure is the fully-qualified name of the TelemetryService's
+	// ListVehicleLogs RPC.
+	TelemetryServiceListVehicleLogsProcedure = "/orgcs.api.v1.TelemetryService/ListVehicleLogs"
+	// TelemetryServiceStartVehicleLogDownloadProcedure is the fully-qualified name of the
+	// TelemetryService's StartVehicleLogDownload RPC.
+	TelemetryServiceStartVehicleLogDownloadProcedure = "/orgcs.api.v1.TelemetryService/StartVehicleLogDownload"
+	// TelemetryServiceWatchVehicleLogDownloadProcedure is the fully-qualified name of the
+	// TelemetryService's WatchVehicleLogDownload RPC.
+	TelemetryServiceWatchVehicleLogDownloadProcedure = "/orgcs.api.v1.TelemetryService/WatchVehicleLogDownload"
+	// TelemetryServiceGetVehicleLogUrlProcedure is the fully-qualified name of the TelemetryService's
+	// GetVehicleLogUrl RPC.
+	TelemetryServiceGetVehicleLogUrlProcedure = "/orgcs.api.v1.TelemetryService/GetVehicleLogUrl"
 )
 
 // TelemetryServiceClient is a client for the orgcs.api.v1.TelemetryService service.
@@ -53,7 +74,17 @@ type TelemetryServiceClient interface {
 	// throttled to max_rate_hz per robot, plus freshness transitions even when
 	// no new data arrives (so the UI can show STALE without guessing).
 	WatchTelemetry(context.Context, *connect.Request[v1.WatchTelemetryRequest]) (*connect.ServerStreamForClient[v1.WatchTelemetryResponse], error)
+	WatchLidar(context.Context, *connect.Request[v1.WatchLidarRequest]) (*connect.ServerStreamForClient[v1.WatchLidarResponse], error)
+	// The robot's SLAM occupancy grid and pose (indoor / no-GPS map). Starts with the latest grid.
+	WatchLocalMap(context.Context, *connect.Request[v1.WatchLocalMapRequest]) (*connect.ServerStreamForClient[v1.WatchLocalMapResponse], error)
+	// Merges the latest SLAM grids of several robots into robot_ids[0]'s map frame by matching
+	// the parts both have seen (occupancy-grid registration). Read-only: nothing is sent to robots.
+	MergeLocalMaps(context.Context, *connect.Request[v1.MergeLocalMapsRequest]) (*connect.Response[v1.MergeLocalMapsResponse], error)
 	GetStateHistory(context.Context, *connect.Request[v1.GetStateHistoryRequest]) (*connect.Response[v1.GetStateHistoryResponse], error)
+	ListVehicleLogs(context.Context, *connect.Request[v1.ListVehicleLogsRequest]) (*connect.ServerStreamForClient[v1.ListVehicleLogsResponse], error)
+	StartVehicleLogDownload(context.Context, *connect.Request[v1.StartVehicleLogDownloadRequest]) (*connect.Response[v1.StartVehicleLogDownloadResponse], error)
+	WatchVehicleLogDownload(context.Context, *connect.Request[v1.WatchVehicleLogDownloadRequest]) (*connect.ServerStreamForClient[v1.WatchVehicleLogDownloadResponse], error)
+	GetVehicleLogUrl(context.Context, *connect.Request[v1.GetVehicleLogUrlRequest]) (*connect.Response[v1.GetVehicleLogUrlResponse], error)
 }
 
 // NewTelemetryServiceClient constructs a client for the orgcs.api.v1.TelemetryService service. By
@@ -79,10 +110,52 @@ func NewTelemetryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(telemetryServiceMethods.ByName("WatchTelemetry")),
 			connect.WithClientOptions(opts...),
 		),
+		watchLidar: connect.NewClient[v1.WatchLidarRequest, v1.WatchLidarResponse](
+			httpClient,
+			baseURL+TelemetryServiceWatchLidarProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("WatchLidar")),
+			connect.WithClientOptions(opts...),
+		),
+		watchLocalMap: connect.NewClient[v1.WatchLocalMapRequest, v1.WatchLocalMapResponse](
+			httpClient,
+			baseURL+TelemetryServiceWatchLocalMapProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("WatchLocalMap")),
+			connect.WithClientOptions(opts...),
+		),
+		mergeLocalMaps: connect.NewClient[v1.MergeLocalMapsRequest, v1.MergeLocalMapsResponse](
+			httpClient,
+			baseURL+TelemetryServiceMergeLocalMapsProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("MergeLocalMaps")),
+			connect.WithClientOptions(opts...),
+		),
 		getStateHistory: connect.NewClient[v1.GetStateHistoryRequest, v1.GetStateHistoryResponse](
 			httpClient,
 			baseURL+TelemetryServiceGetStateHistoryProcedure,
 			connect.WithSchema(telemetryServiceMethods.ByName("GetStateHistory")),
+			connect.WithClientOptions(opts...),
+		),
+		listVehicleLogs: connect.NewClient[v1.ListVehicleLogsRequest, v1.ListVehicleLogsResponse](
+			httpClient,
+			baseURL+TelemetryServiceListVehicleLogsProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("ListVehicleLogs")),
+			connect.WithClientOptions(opts...),
+		),
+		startVehicleLogDownload: connect.NewClient[v1.StartVehicleLogDownloadRequest, v1.StartVehicleLogDownloadResponse](
+			httpClient,
+			baseURL+TelemetryServiceStartVehicleLogDownloadProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("StartVehicleLogDownload")),
+			connect.WithClientOptions(opts...),
+		),
+		watchVehicleLogDownload: connect.NewClient[v1.WatchVehicleLogDownloadRequest, v1.WatchVehicleLogDownloadResponse](
+			httpClient,
+			baseURL+TelemetryServiceWatchVehicleLogDownloadProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("WatchVehicleLogDownload")),
+			connect.WithClientOptions(opts...),
+		),
+		getVehicleLogUrl: connect.NewClient[v1.GetVehicleLogUrlRequest, v1.GetVehicleLogUrlResponse](
+			httpClient,
+			baseURL+TelemetryServiceGetVehicleLogUrlProcedure,
+			connect.WithSchema(telemetryServiceMethods.ByName("GetVehicleLogUrl")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -90,9 +163,16 @@ func NewTelemetryServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // telemetryServiceClient implements TelemetryServiceClient.
 type telemetryServiceClient struct {
-	getLatestStates *connect.Client[v1.GetLatestStatesRequest, v1.GetLatestStatesResponse]
-	watchTelemetry  *connect.Client[v1.WatchTelemetryRequest, v1.WatchTelemetryResponse]
-	getStateHistory *connect.Client[v1.GetStateHistoryRequest, v1.GetStateHistoryResponse]
+	getLatestStates         *connect.Client[v1.GetLatestStatesRequest, v1.GetLatestStatesResponse]
+	watchTelemetry          *connect.Client[v1.WatchTelemetryRequest, v1.WatchTelemetryResponse]
+	watchLidar              *connect.Client[v1.WatchLidarRequest, v1.WatchLidarResponse]
+	watchLocalMap           *connect.Client[v1.WatchLocalMapRequest, v1.WatchLocalMapResponse]
+	mergeLocalMaps          *connect.Client[v1.MergeLocalMapsRequest, v1.MergeLocalMapsResponse]
+	getStateHistory         *connect.Client[v1.GetStateHistoryRequest, v1.GetStateHistoryResponse]
+	listVehicleLogs         *connect.Client[v1.ListVehicleLogsRequest, v1.ListVehicleLogsResponse]
+	startVehicleLogDownload *connect.Client[v1.StartVehicleLogDownloadRequest, v1.StartVehicleLogDownloadResponse]
+	watchVehicleLogDownload *connect.Client[v1.WatchVehicleLogDownloadRequest, v1.WatchVehicleLogDownloadResponse]
+	getVehicleLogUrl        *connect.Client[v1.GetVehicleLogUrlRequest, v1.GetVehicleLogUrlResponse]
 }
 
 // GetLatestStates calls orgcs.api.v1.TelemetryService.GetLatestStates.
@@ -105,9 +185,44 @@ func (c *telemetryServiceClient) WatchTelemetry(ctx context.Context, req *connec
 	return c.watchTelemetry.CallServerStream(ctx, req)
 }
 
+// WatchLidar calls orgcs.api.v1.TelemetryService.WatchLidar.
+func (c *telemetryServiceClient) WatchLidar(ctx context.Context, req *connect.Request[v1.WatchLidarRequest]) (*connect.ServerStreamForClient[v1.WatchLidarResponse], error) {
+	return c.watchLidar.CallServerStream(ctx, req)
+}
+
+// WatchLocalMap calls orgcs.api.v1.TelemetryService.WatchLocalMap.
+func (c *telemetryServiceClient) WatchLocalMap(ctx context.Context, req *connect.Request[v1.WatchLocalMapRequest]) (*connect.ServerStreamForClient[v1.WatchLocalMapResponse], error) {
+	return c.watchLocalMap.CallServerStream(ctx, req)
+}
+
+// MergeLocalMaps calls orgcs.api.v1.TelemetryService.MergeLocalMaps.
+func (c *telemetryServiceClient) MergeLocalMaps(ctx context.Context, req *connect.Request[v1.MergeLocalMapsRequest]) (*connect.Response[v1.MergeLocalMapsResponse], error) {
+	return c.mergeLocalMaps.CallUnary(ctx, req)
+}
+
 // GetStateHistory calls orgcs.api.v1.TelemetryService.GetStateHistory.
 func (c *telemetryServiceClient) GetStateHistory(ctx context.Context, req *connect.Request[v1.GetStateHistoryRequest]) (*connect.Response[v1.GetStateHistoryResponse], error) {
 	return c.getStateHistory.CallUnary(ctx, req)
+}
+
+// ListVehicleLogs calls orgcs.api.v1.TelemetryService.ListVehicleLogs.
+func (c *telemetryServiceClient) ListVehicleLogs(ctx context.Context, req *connect.Request[v1.ListVehicleLogsRequest]) (*connect.ServerStreamForClient[v1.ListVehicleLogsResponse], error) {
+	return c.listVehicleLogs.CallServerStream(ctx, req)
+}
+
+// StartVehicleLogDownload calls orgcs.api.v1.TelemetryService.StartVehicleLogDownload.
+func (c *telemetryServiceClient) StartVehicleLogDownload(ctx context.Context, req *connect.Request[v1.StartVehicleLogDownloadRequest]) (*connect.Response[v1.StartVehicleLogDownloadResponse], error) {
+	return c.startVehicleLogDownload.CallUnary(ctx, req)
+}
+
+// WatchVehicleLogDownload calls orgcs.api.v1.TelemetryService.WatchVehicleLogDownload.
+func (c *telemetryServiceClient) WatchVehicleLogDownload(ctx context.Context, req *connect.Request[v1.WatchVehicleLogDownloadRequest]) (*connect.ServerStreamForClient[v1.WatchVehicleLogDownloadResponse], error) {
+	return c.watchVehicleLogDownload.CallServerStream(ctx, req)
+}
+
+// GetVehicleLogUrl calls orgcs.api.v1.TelemetryService.GetVehicleLogUrl.
+func (c *telemetryServiceClient) GetVehicleLogUrl(ctx context.Context, req *connect.Request[v1.GetVehicleLogUrlRequest]) (*connect.Response[v1.GetVehicleLogUrlResponse], error) {
+	return c.getVehicleLogUrl.CallUnary(ctx, req)
 }
 
 // TelemetryServiceHandler is an implementation of the orgcs.api.v1.TelemetryService service.
@@ -117,7 +232,17 @@ type TelemetryServiceHandler interface {
 	// throttled to max_rate_hz per robot, plus freshness transitions even when
 	// no new data arrives (so the UI can show STALE without guessing).
 	WatchTelemetry(context.Context, *connect.Request[v1.WatchTelemetryRequest], *connect.ServerStream[v1.WatchTelemetryResponse]) error
+	WatchLidar(context.Context, *connect.Request[v1.WatchLidarRequest], *connect.ServerStream[v1.WatchLidarResponse]) error
+	// The robot's SLAM occupancy grid and pose (indoor / no-GPS map). Starts with the latest grid.
+	WatchLocalMap(context.Context, *connect.Request[v1.WatchLocalMapRequest], *connect.ServerStream[v1.WatchLocalMapResponse]) error
+	// Merges the latest SLAM grids of several robots into robot_ids[0]'s map frame by matching
+	// the parts both have seen (occupancy-grid registration). Read-only: nothing is sent to robots.
+	MergeLocalMaps(context.Context, *connect.Request[v1.MergeLocalMapsRequest]) (*connect.Response[v1.MergeLocalMapsResponse], error)
 	GetStateHistory(context.Context, *connect.Request[v1.GetStateHistoryRequest]) (*connect.Response[v1.GetStateHistoryResponse], error)
+	ListVehicleLogs(context.Context, *connect.Request[v1.ListVehicleLogsRequest], *connect.ServerStream[v1.ListVehicleLogsResponse]) error
+	StartVehicleLogDownload(context.Context, *connect.Request[v1.StartVehicleLogDownloadRequest]) (*connect.Response[v1.StartVehicleLogDownloadResponse], error)
+	WatchVehicleLogDownload(context.Context, *connect.Request[v1.WatchVehicleLogDownloadRequest], *connect.ServerStream[v1.WatchVehicleLogDownloadResponse]) error
+	GetVehicleLogUrl(context.Context, *connect.Request[v1.GetVehicleLogUrlRequest]) (*connect.Response[v1.GetVehicleLogUrlResponse], error)
 }
 
 // NewTelemetryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -139,10 +264,52 @@ func NewTelemetryServiceHandler(svc TelemetryServiceHandler, opts ...connect.Han
 		connect.WithSchema(telemetryServiceMethods.ByName("WatchTelemetry")),
 		connect.WithHandlerOptions(opts...),
 	)
+	telemetryServiceWatchLidarHandler := connect.NewServerStreamHandler(
+		TelemetryServiceWatchLidarProcedure,
+		svc.WatchLidar,
+		connect.WithSchema(telemetryServiceMethods.ByName("WatchLidar")),
+		connect.WithHandlerOptions(opts...),
+	)
+	telemetryServiceWatchLocalMapHandler := connect.NewServerStreamHandler(
+		TelemetryServiceWatchLocalMapProcedure,
+		svc.WatchLocalMap,
+		connect.WithSchema(telemetryServiceMethods.ByName("WatchLocalMap")),
+		connect.WithHandlerOptions(opts...),
+	)
+	telemetryServiceMergeLocalMapsHandler := connect.NewUnaryHandler(
+		TelemetryServiceMergeLocalMapsProcedure,
+		svc.MergeLocalMaps,
+		connect.WithSchema(telemetryServiceMethods.ByName("MergeLocalMaps")),
+		connect.WithHandlerOptions(opts...),
+	)
 	telemetryServiceGetStateHistoryHandler := connect.NewUnaryHandler(
 		TelemetryServiceGetStateHistoryProcedure,
 		svc.GetStateHistory,
 		connect.WithSchema(telemetryServiceMethods.ByName("GetStateHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	telemetryServiceListVehicleLogsHandler := connect.NewServerStreamHandler(
+		TelemetryServiceListVehicleLogsProcedure,
+		svc.ListVehicleLogs,
+		connect.WithSchema(telemetryServiceMethods.ByName("ListVehicleLogs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	telemetryServiceStartVehicleLogDownloadHandler := connect.NewUnaryHandler(
+		TelemetryServiceStartVehicleLogDownloadProcedure,
+		svc.StartVehicleLogDownload,
+		connect.WithSchema(telemetryServiceMethods.ByName("StartVehicleLogDownload")),
+		connect.WithHandlerOptions(opts...),
+	)
+	telemetryServiceWatchVehicleLogDownloadHandler := connect.NewServerStreamHandler(
+		TelemetryServiceWatchVehicleLogDownloadProcedure,
+		svc.WatchVehicleLogDownload,
+		connect.WithSchema(telemetryServiceMethods.ByName("WatchVehicleLogDownload")),
+		connect.WithHandlerOptions(opts...),
+	)
+	telemetryServiceGetVehicleLogUrlHandler := connect.NewUnaryHandler(
+		TelemetryServiceGetVehicleLogUrlProcedure,
+		svc.GetVehicleLogUrl,
+		connect.WithSchema(telemetryServiceMethods.ByName("GetVehicleLogUrl")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/orgcs.api.v1.TelemetryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -151,8 +318,22 @@ func NewTelemetryServiceHandler(svc TelemetryServiceHandler, opts ...connect.Han
 			telemetryServiceGetLatestStatesHandler.ServeHTTP(w, r)
 		case TelemetryServiceWatchTelemetryProcedure:
 			telemetryServiceWatchTelemetryHandler.ServeHTTP(w, r)
+		case TelemetryServiceWatchLidarProcedure:
+			telemetryServiceWatchLidarHandler.ServeHTTP(w, r)
+		case TelemetryServiceWatchLocalMapProcedure:
+			telemetryServiceWatchLocalMapHandler.ServeHTTP(w, r)
+		case TelemetryServiceMergeLocalMapsProcedure:
+			telemetryServiceMergeLocalMapsHandler.ServeHTTP(w, r)
 		case TelemetryServiceGetStateHistoryProcedure:
 			telemetryServiceGetStateHistoryHandler.ServeHTTP(w, r)
+		case TelemetryServiceListVehicleLogsProcedure:
+			telemetryServiceListVehicleLogsHandler.ServeHTTP(w, r)
+		case TelemetryServiceStartVehicleLogDownloadProcedure:
+			telemetryServiceStartVehicleLogDownloadHandler.ServeHTTP(w, r)
+		case TelemetryServiceWatchVehicleLogDownloadProcedure:
+			telemetryServiceWatchVehicleLogDownloadHandler.ServeHTTP(w, r)
+		case TelemetryServiceGetVehicleLogUrlProcedure:
+			telemetryServiceGetVehicleLogUrlHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -170,6 +351,34 @@ func (UnimplementedTelemetryServiceHandler) WatchTelemetry(context.Context, *con
 	return connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.WatchTelemetry is not implemented"))
 }
 
+func (UnimplementedTelemetryServiceHandler) WatchLidar(context.Context, *connect.Request[v1.WatchLidarRequest], *connect.ServerStream[v1.WatchLidarResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.WatchLidar is not implemented"))
+}
+
+func (UnimplementedTelemetryServiceHandler) WatchLocalMap(context.Context, *connect.Request[v1.WatchLocalMapRequest], *connect.ServerStream[v1.WatchLocalMapResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.WatchLocalMap is not implemented"))
+}
+
+func (UnimplementedTelemetryServiceHandler) MergeLocalMaps(context.Context, *connect.Request[v1.MergeLocalMapsRequest]) (*connect.Response[v1.MergeLocalMapsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.MergeLocalMaps is not implemented"))
+}
+
 func (UnimplementedTelemetryServiceHandler) GetStateHistory(context.Context, *connect.Request[v1.GetStateHistoryRequest]) (*connect.Response[v1.GetStateHistoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.GetStateHistory is not implemented"))
+}
+
+func (UnimplementedTelemetryServiceHandler) ListVehicleLogs(context.Context, *connect.Request[v1.ListVehicleLogsRequest], *connect.ServerStream[v1.ListVehicleLogsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.ListVehicleLogs is not implemented"))
+}
+
+func (UnimplementedTelemetryServiceHandler) StartVehicleLogDownload(context.Context, *connect.Request[v1.StartVehicleLogDownloadRequest]) (*connect.Response[v1.StartVehicleLogDownloadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.StartVehicleLogDownload is not implemented"))
+}
+
+func (UnimplementedTelemetryServiceHandler) WatchVehicleLogDownload(context.Context, *connect.Request[v1.WatchVehicleLogDownloadRequest], *connect.ServerStream[v1.WatchVehicleLogDownloadResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.WatchVehicleLogDownload is not implemented"))
+}
+
+func (UnimplementedTelemetryServiceHandler) GetVehicleLogUrl(context.Context, *connect.Request[v1.GetVehicleLogUrlRequest]) (*connect.Response[v1.GetVehicleLogUrlResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TelemetryService.GetVehicleLogUrl is not implemented"))
 }

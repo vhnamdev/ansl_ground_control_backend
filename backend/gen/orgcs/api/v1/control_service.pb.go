@@ -373,10 +373,12 @@ func (x *AcquireLeaseRequest) GetTtlS() uint32 {
 }
 
 type AcquireLeaseResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Lease         *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Lease *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	// Server clock at response production; clients bind it at monotonic receipt.
+	ServerTimeUnixNs int64 `protobuf:"varint,2,opt,name=server_time_unix_ns,json=serverTimeUnixNs,proto3" json:"server_time_unix_ns,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AcquireLeaseResponse) Reset() {
@@ -414,6 +416,13 @@ func (x *AcquireLeaseResponse) GetLease() *Lease {
 		return x.Lease
 	}
 	return nil
+}
+
+func (x *AcquireLeaseResponse) GetServerTimeUnixNs() int64 {
+	if x != nil {
+		return x.ServerTimeUnixNs
+	}
+	return 0
 }
 
 type RenewLeaseRequest struct {
@@ -469,10 +478,11 @@ func (x *RenewLeaseRequest) GetTtlS() uint32 {
 }
 
 type RenewLeaseResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Lease         *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Lease            *Lease                 `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	ServerTimeUnixNs int64                  `protobuf:"varint,2,opt,name=server_time_unix_ns,json=serverTimeUnixNs,proto3" json:"server_time_unix_ns,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RenewLeaseResponse) Reset() {
@@ -510,6 +520,13 @@ func (x *RenewLeaseResponse) GetLease() *Lease {
 		return x.Lease
 	}
 	return nil
+}
+
+func (x *RenewLeaseResponse) GetServerTimeUnixNs() int64 {
+	if x != nil {
+		return x.ServerTimeUnixNs
+	}
+	return 0
 }
 
 type ReleaseLeaseRequest struct {
@@ -917,6 +934,9 @@ type IssueCommandRequest struct {
 	//	*IssueCommandRequest_Land
 	//	*IssueCommandRequest_SetOperatingMode
 	//	*IssueCommandRequest_SetParameter
+	//	*IssueCommandRequest_CompassCalibration
+	//	*IssueCommandRequest_SetFrameAlignment
+	//	*IssueCommandRequest_ResetLocalMap
 	Command       isIssueCommandRequest_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1120,6 +1140,33 @@ func (x *IssueCommandRequest) GetSetParameter() *v1.SetParameterCommand {
 	return nil
 }
 
+func (x *IssueCommandRequest) GetCompassCalibration() *v1.CompassCalibrationCommand {
+	if x != nil {
+		if x, ok := x.Command.(*IssueCommandRequest_CompassCalibration); ok {
+			return x.CompassCalibration
+		}
+	}
+	return nil
+}
+
+func (x *IssueCommandRequest) GetSetFrameAlignment() *v1.SetFrameAlignmentCommand {
+	if x != nil {
+		if x, ok := x.Command.(*IssueCommandRequest_SetFrameAlignment); ok {
+			return x.SetFrameAlignment
+		}
+	}
+	return nil
+}
+
+func (x *IssueCommandRequest) GetResetLocalMap() *v1.ResetLocalMapCommand {
+	if x != nil {
+		if x, ok := x.Command.(*IssueCommandRequest_ResetLocalMap); ok {
+			return x.ResetLocalMap
+		}
+	}
+	return nil
+}
+
 type isIssueCommandRequest_Command interface {
 	isIssueCommandRequest_Command()
 }
@@ -1180,6 +1227,18 @@ type IssueCommandRequest_SetParameter struct {
 	SetParameter *v1.SetParameterCommand `protobuf:"bytes,33,opt,name=set_parameter,json=setParameter,proto3,oneof"`
 }
 
+type IssueCommandRequest_CompassCalibration struct {
+	CompassCalibration *v1.CompassCalibrationCommand `protobuf:"bytes,34,opt,name=compass_calibration,json=compassCalibration,proto3,oneof"`
+}
+
+type IssueCommandRequest_SetFrameAlignment struct {
+	SetFrameAlignment *v1.SetFrameAlignmentCommand `protobuf:"bytes,35,opt,name=set_frame_alignment,json=setFrameAlignment,proto3,oneof"`
+}
+
+type IssueCommandRequest_ResetLocalMap struct {
+	ResetLocalMap *v1.ResetLocalMapCommand `protobuf:"bytes,36,opt,name=reset_local_map,json=resetLocalMap,proto3,oneof"`
+}
+
 func (*IssueCommandRequest_Hold) isIssueCommandRequest_Command() {}
 
 func (*IssueCommandRequest_StopMotion) isIssueCommandRequest_Command() {}
@@ -1207,6 +1266,12 @@ func (*IssueCommandRequest_Land) isIssueCommandRequest_Command() {}
 func (*IssueCommandRequest_SetOperatingMode) isIssueCommandRequest_Command() {}
 
 func (*IssueCommandRequest_SetParameter) isIssueCommandRequest_Command() {}
+
+func (*IssueCommandRequest_CompassCalibration) isIssueCommandRequest_Command() {}
+
+func (*IssueCommandRequest_SetFrameAlignment) isIssueCommandRequest_Command() {}
+
+func (*IssueCommandRequest_ResetLocalMap) isIssueCommandRequest_Command() {}
 
 type IssueCommandResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1588,14 +1653,16 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"\fpayload_json\x18\f \x01(\tR\vpayloadJson\"E\n" +
 	"\x13AcquireLeaseRequest\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x13\n" +
-	"\x05ttl_s\x18\x02 \x01(\rR\x04ttlS\"A\n" +
+	"\x05ttl_s\x18\x02 \x01(\rR\x04ttlS\"p\n" +
 	"\x14AcquireLeaseResponse\x12)\n" +
-	"\x05lease\x18\x01 \x01(\v2\x13.orgcs.api.v1.LeaseR\x05lease\"C\n" +
+	"\x05lease\x18\x01 \x01(\v2\x13.orgcs.api.v1.LeaseR\x05lease\x12-\n" +
+	"\x13server_time_unix_ns\x18\x02 \x01(\x03R\x10serverTimeUnixNs\"C\n" +
 	"\x11RenewLeaseRequest\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x13\n" +
-	"\x05ttl_s\x18\x02 \x01(\rR\x04ttlS\"?\n" +
+	"\x05ttl_s\x18\x02 \x01(\rR\x04ttlS\"n\n" +
 	"\x12RenewLeaseResponse\x12)\n" +
-	"\x05lease\x18\x01 \x01(\v2\x13.orgcs.api.v1.LeaseR\x05lease\"0\n" +
+	"\x05lease\x18\x01 \x01(\v2\x13.orgcs.api.v1.LeaseR\x05lease\x12-\n" +
+	"\x13server_time_unix_ns\x18\x02 \x01(\x03R\x10serverTimeUnixNs\"0\n" +
 	"\x13ReleaseLeaseRequest\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\"\x16\n" +
 	"\x14ReleaseLeaseResponse\"G\n" +
@@ -1616,7 +1683,8 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x04R\bsequence\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xc8\b\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xcc\n" +
+	"\n" +
 	"\x13IssueCommandRequest\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x19\n" +
 	"\blease_id\x18\x02 \x01(\tR\aleaseId\x12#\n" +
@@ -1639,7 +1707,10 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"\atakeoff\x18\x1e \x01(\v2\x1c.orgcs.urp.v1.TakeoffCommandH\x00R\atakeoff\x12/\n" +
 	"\x04land\x18\x1f \x01(\v2\x19.orgcs.urp.v1.LandCommandH\x00R\x04land\x12U\n" +
 	"\x12set_operating_mode\x18  \x01(\v2%.orgcs.urp.v1.SetOperatingModeCommandH\x00R\x10setOperatingMode\x12H\n" +
-	"\rset_parameter\x18! \x01(\v2!.orgcs.urp.v1.SetParameterCommandH\x00R\fsetParameterB\t\n" +
+	"\rset_parameter\x18! \x01(\v2!.orgcs.urp.v1.SetParameterCommandH\x00R\fsetParameter\x12Z\n" +
+	"\x13compass_calibration\x18\" \x01(\v2'.orgcs.urp.v1.CompassCalibrationCommandH\x00R\x12compassCalibration\x12X\n" +
+	"\x13set_frame_alignment\x18# \x01(\v2&.orgcs.urp.v1.SetFrameAlignmentCommandH\x00R\x11setFrameAlignment\x12L\n" +
+	"\x0freset_local_map\x18$ \x01(\v2\".orgcs.urp.v1.ResetLocalMapCommandH\x00R\rresetLocalMapB\t\n" +
 	"\acommand\"M\n" +
 	"\x14IssueCommandResponse\x125\n" +
 	"\acommand\x18\x01 \x01(\v2\x1b.orgcs.api.v1.CommandRecordR\acommand\"F\n" +
@@ -1696,47 +1767,50 @@ func file_orgcs_api_v1_control_service_proto_rawDescGZIP() []byte {
 var file_orgcs_api_v1_control_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_orgcs_api_v1_control_service_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_orgcs_api_v1_control_service_proto_goTypes = []any{
-	(CommandStatus)(0),                 // 0: orgcs.api.v1.CommandStatus
-	(*Lease)(nil),                      // 1: orgcs.api.v1.Lease
-	(*CommandRecord)(nil),              // 2: orgcs.api.v1.CommandRecord
-	(*AcquireLeaseRequest)(nil),        // 3: orgcs.api.v1.AcquireLeaseRequest
-	(*AcquireLeaseResponse)(nil),       // 4: orgcs.api.v1.AcquireLeaseResponse
-	(*RenewLeaseRequest)(nil),          // 5: orgcs.api.v1.RenewLeaseRequest
-	(*RenewLeaseResponse)(nil),         // 6: orgcs.api.v1.RenewLeaseResponse
-	(*ReleaseLeaseRequest)(nil),        // 7: orgcs.api.v1.ReleaseLeaseRequest
-	(*ReleaseLeaseResponse)(nil),       // 8: orgcs.api.v1.ReleaseLeaseResponse
-	(*RevokeLeaseRequest)(nil),         // 9: orgcs.api.v1.RevokeLeaseRequest
-	(*RevokeLeaseResponse)(nil),        // 10: orgcs.api.v1.RevokeLeaseResponse
-	(*GetLeaseRequest)(nil),            // 11: orgcs.api.v1.GetLeaseRequest
-	(*GetLeaseResponse)(nil),           // 12: orgcs.api.v1.GetLeaseResponse
-	(*SendSetpointRequest)(nil),        // 13: orgcs.api.v1.SendSetpointRequest
-	(*SendSetpointResponse)(nil),       // 14: orgcs.api.v1.SendSetpointResponse
-	(*IssueCommandRequest)(nil),        // 15: orgcs.api.v1.IssueCommandRequest
-	(*IssueCommandResponse)(nil),       // 16: orgcs.api.v1.IssueCommandResponse
-	(*ListCommandsRequest)(nil),        // 17: orgcs.api.v1.ListCommandsRequest
-	(*ListCommandsResponse)(nil),       // 18: orgcs.api.v1.ListCommandsResponse
-	(*WatchControlRequest)(nil),        // 19: orgcs.api.v1.WatchControlRequest
-	(*LeaseChange)(nil),                // 20: orgcs.api.v1.LeaseChange
-	(*WatchControlResponse)(nil),       // 21: orgcs.api.v1.WatchControlResponse
-	(*timestamppb.Timestamp)(nil),      // 22: google.protobuf.Timestamp
-	(v1.CommandKind)(0),                // 23: orgcs.urp.v1.CommandKind
-	(v1.RejectReason)(0),               // 24: orgcs.urp.v1.RejectReason
-	(*v1.VelocitySetpoint)(nil),        // 25: orgcs.urp.v1.VelocitySetpoint
-	(*v1.HoldCommand)(nil),             // 26: orgcs.urp.v1.HoldCommand
-	(*v1.StopMotionCommand)(nil),       // 27: orgcs.urp.v1.StopMotionCommand
-	(*v1.SetModeCommand)(nil),          // 28: orgcs.urp.v1.SetModeCommand
-	(*v1.ArmCommand)(nil),              // 29: orgcs.urp.v1.ArmCommand
-	(*v1.DisarmCommand)(nil),           // 30: orgcs.urp.v1.DisarmCommand
-	(*v1.MissionStartCommand)(nil),     // 31: orgcs.urp.v1.MissionStartCommand
-	(*v1.MissionPauseCommand)(nil),     // 32: orgcs.urp.v1.MissionPauseCommand
-	(*v1.MissionResumeCommand)(nil),    // 33: orgcs.urp.v1.MissionResumeCommand
-	(*v1.MissionAbortCommand)(nil),     // 34: orgcs.urp.v1.MissionAbortCommand
-	(*v1.ReturnHomeCommand)(nil),       // 35: orgcs.urp.v1.ReturnHomeCommand
-	(*v1.TakeoffCommand)(nil),          // 36: orgcs.urp.v1.TakeoffCommand
-	(*v1.LandCommand)(nil),             // 37: orgcs.urp.v1.LandCommand
-	(*v1.SetOperatingModeCommand)(nil), // 38: orgcs.urp.v1.SetOperatingModeCommand
-	(*v1.SetParameterCommand)(nil),     // 39: orgcs.urp.v1.SetParameterCommand
-	(*v1.CommandAck)(nil),              // 40: orgcs.urp.v1.CommandAck
+	(CommandStatus)(0),                   // 0: orgcs.api.v1.CommandStatus
+	(*Lease)(nil),                        // 1: orgcs.api.v1.Lease
+	(*CommandRecord)(nil),                // 2: orgcs.api.v1.CommandRecord
+	(*AcquireLeaseRequest)(nil),          // 3: orgcs.api.v1.AcquireLeaseRequest
+	(*AcquireLeaseResponse)(nil),         // 4: orgcs.api.v1.AcquireLeaseResponse
+	(*RenewLeaseRequest)(nil),            // 5: orgcs.api.v1.RenewLeaseRequest
+	(*RenewLeaseResponse)(nil),           // 6: orgcs.api.v1.RenewLeaseResponse
+	(*ReleaseLeaseRequest)(nil),          // 7: orgcs.api.v1.ReleaseLeaseRequest
+	(*ReleaseLeaseResponse)(nil),         // 8: orgcs.api.v1.ReleaseLeaseResponse
+	(*RevokeLeaseRequest)(nil),           // 9: orgcs.api.v1.RevokeLeaseRequest
+	(*RevokeLeaseResponse)(nil),          // 10: orgcs.api.v1.RevokeLeaseResponse
+	(*GetLeaseRequest)(nil),              // 11: orgcs.api.v1.GetLeaseRequest
+	(*GetLeaseResponse)(nil),             // 12: orgcs.api.v1.GetLeaseResponse
+	(*SendSetpointRequest)(nil),          // 13: orgcs.api.v1.SendSetpointRequest
+	(*SendSetpointResponse)(nil),         // 14: orgcs.api.v1.SendSetpointResponse
+	(*IssueCommandRequest)(nil),          // 15: orgcs.api.v1.IssueCommandRequest
+	(*IssueCommandResponse)(nil),         // 16: orgcs.api.v1.IssueCommandResponse
+	(*ListCommandsRequest)(nil),          // 17: orgcs.api.v1.ListCommandsRequest
+	(*ListCommandsResponse)(nil),         // 18: orgcs.api.v1.ListCommandsResponse
+	(*WatchControlRequest)(nil),          // 19: orgcs.api.v1.WatchControlRequest
+	(*LeaseChange)(nil),                  // 20: orgcs.api.v1.LeaseChange
+	(*WatchControlResponse)(nil),         // 21: orgcs.api.v1.WatchControlResponse
+	(*timestamppb.Timestamp)(nil),        // 22: google.protobuf.Timestamp
+	(v1.CommandKind)(0),                  // 23: orgcs.urp.v1.CommandKind
+	(v1.RejectReason)(0),                 // 24: orgcs.urp.v1.RejectReason
+	(*v1.VelocitySetpoint)(nil),          // 25: orgcs.urp.v1.VelocitySetpoint
+	(*v1.HoldCommand)(nil),               // 26: orgcs.urp.v1.HoldCommand
+	(*v1.StopMotionCommand)(nil),         // 27: orgcs.urp.v1.StopMotionCommand
+	(*v1.SetModeCommand)(nil),            // 28: orgcs.urp.v1.SetModeCommand
+	(*v1.ArmCommand)(nil),                // 29: orgcs.urp.v1.ArmCommand
+	(*v1.DisarmCommand)(nil),             // 30: orgcs.urp.v1.DisarmCommand
+	(*v1.MissionStartCommand)(nil),       // 31: orgcs.urp.v1.MissionStartCommand
+	(*v1.MissionPauseCommand)(nil),       // 32: orgcs.urp.v1.MissionPauseCommand
+	(*v1.MissionResumeCommand)(nil),      // 33: orgcs.urp.v1.MissionResumeCommand
+	(*v1.MissionAbortCommand)(nil),       // 34: orgcs.urp.v1.MissionAbortCommand
+	(*v1.ReturnHomeCommand)(nil),         // 35: orgcs.urp.v1.ReturnHomeCommand
+	(*v1.TakeoffCommand)(nil),            // 36: orgcs.urp.v1.TakeoffCommand
+	(*v1.LandCommand)(nil),               // 37: orgcs.urp.v1.LandCommand
+	(*v1.SetOperatingModeCommand)(nil),   // 38: orgcs.urp.v1.SetOperatingModeCommand
+	(*v1.SetParameterCommand)(nil),       // 39: orgcs.urp.v1.SetParameterCommand
+	(*v1.CompassCalibrationCommand)(nil), // 40: orgcs.urp.v1.CompassCalibrationCommand
+	(*v1.SetFrameAlignmentCommand)(nil),  // 41: orgcs.urp.v1.SetFrameAlignmentCommand
+	(*v1.ResetLocalMapCommand)(nil),      // 42: orgcs.urp.v1.ResetLocalMapCommand
+	(*v1.CommandAck)(nil),                // 43: orgcs.urp.v1.CommandAck
 }
 var file_orgcs_api_v1_control_service_proto_depIdxs = []int32{
 	22, // 0: orgcs.api.v1.Lease.acquired_at:type_name -> google.protobuf.Timestamp
@@ -1766,35 +1840,38 @@ var file_orgcs_api_v1_control_service_proto_depIdxs = []int32{
 	37, // 24: orgcs.api.v1.IssueCommandRequest.land:type_name -> orgcs.urp.v1.LandCommand
 	38, // 25: orgcs.api.v1.IssueCommandRequest.set_operating_mode:type_name -> orgcs.urp.v1.SetOperatingModeCommand
 	39, // 26: orgcs.api.v1.IssueCommandRequest.set_parameter:type_name -> orgcs.urp.v1.SetParameterCommand
-	2,  // 27: orgcs.api.v1.IssueCommandResponse.command:type_name -> orgcs.api.v1.CommandRecord
-	2,  // 28: orgcs.api.v1.ListCommandsResponse.commands:type_name -> orgcs.api.v1.CommandRecord
-	1,  // 29: orgcs.api.v1.LeaseChange.lease:type_name -> orgcs.api.v1.Lease
-	20, // 30: orgcs.api.v1.WatchControlResponse.lease:type_name -> orgcs.api.v1.LeaseChange
-	2,  // 31: orgcs.api.v1.WatchControlResponse.command:type_name -> orgcs.api.v1.CommandRecord
-	40, // 32: orgcs.api.v1.WatchControlResponse.setpoint_rejected:type_name -> orgcs.urp.v1.CommandAck
-	3,  // 33: orgcs.api.v1.ControlService.AcquireLease:input_type -> orgcs.api.v1.AcquireLeaseRequest
-	5,  // 34: orgcs.api.v1.ControlService.RenewLease:input_type -> orgcs.api.v1.RenewLeaseRequest
-	7,  // 35: orgcs.api.v1.ControlService.ReleaseLease:input_type -> orgcs.api.v1.ReleaseLeaseRequest
-	9,  // 36: orgcs.api.v1.ControlService.RevokeLease:input_type -> orgcs.api.v1.RevokeLeaseRequest
-	11, // 37: orgcs.api.v1.ControlService.GetLease:input_type -> orgcs.api.v1.GetLeaseRequest
-	13, // 38: orgcs.api.v1.ControlService.SendSetpoint:input_type -> orgcs.api.v1.SendSetpointRequest
-	15, // 39: orgcs.api.v1.ControlService.IssueCommand:input_type -> orgcs.api.v1.IssueCommandRequest
-	17, // 40: orgcs.api.v1.ControlService.ListCommands:input_type -> orgcs.api.v1.ListCommandsRequest
-	19, // 41: orgcs.api.v1.ControlService.WatchControl:input_type -> orgcs.api.v1.WatchControlRequest
-	4,  // 42: orgcs.api.v1.ControlService.AcquireLease:output_type -> orgcs.api.v1.AcquireLeaseResponse
-	6,  // 43: orgcs.api.v1.ControlService.RenewLease:output_type -> orgcs.api.v1.RenewLeaseResponse
-	8,  // 44: orgcs.api.v1.ControlService.ReleaseLease:output_type -> orgcs.api.v1.ReleaseLeaseResponse
-	10, // 45: orgcs.api.v1.ControlService.RevokeLease:output_type -> orgcs.api.v1.RevokeLeaseResponse
-	12, // 46: orgcs.api.v1.ControlService.GetLease:output_type -> orgcs.api.v1.GetLeaseResponse
-	14, // 47: orgcs.api.v1.ControlService.SendSetpoint:output_type -> orgcs.api.v1.SendSetpointResponse
-	16, // 48: orgcs.api.v1.ControlService.IssueCommand:output_type -> orgcs.api.v1.IssueCommandResponse
-	18, // 49: orgcs.api.v1.ControlService.ListCommands:output_type -> orgcs.api.v1.ListCommandsResponse
-	21, // 50: orgcs.api.v1.ControlService.WatchControl:output_type -> orgcs.api.v1.WatchControlResponse
-	42, // [42:51] is the sub-list for method output_type
-	33, // [33:42] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	40, // 27: orgcs.api.v1.IssueCommandRequest.compass_calibration:type_name -> orgcs.urp.v1.CompassCalibrationCommand
+	41, // 28: orgcs.api.v1.IssueCommandRequest.set_frame_alignment:type_name -> orgcs.urp.v1.SetFrameAlignmentCommand
+	42, // 29: orgcs.api.v1.IssueCommandRequest.reset_local_map:type_name -> orgcs.urp.v1.ResetLocalMapCommand
+	2,  // 30: orgcs.api.v1.IssueCommandResponse.command:type_name -> orgcs.api.v1.CommandRecord
+	2,  // 31: orgcs.api.v1.ListCommandsResponse.commands:type_name -> orgcs.api.v1.CommandRecord
+	1,  // 32: orgcs.api.v1.LeaseChange.lease:type_name -> orgcs.api.v1.Lease
+	20, // 33: orgcs.api.v1.WatchControlResponse.lease:type_name -> orgcs.api.v1.LeaseChange
+	2,  // 34: orgcs.api.v1.WatchControlResponse.command:type_name -> orgcs.api.v1.CommandRecord
+	43, // 35: orgcs.api.v1.WatchControlResponse.setpoint_rejected:type_name -> orgcs.urp.v1.CommandAck
+	3,  // 36: orgcs.api.v1.ControlService.AcquireLease:input_type -> orgcs.api.v1.AcquireLeaseRequest
+	5,  // 37: orgcs.api.v1.ControlService.RenewLease:input_type -> orgcs.api.v1.RenewLeaseRequest
+	7,  // 38: orgcs.api.v1.ControlService.ReleaseLease:input_type -> orgcs.api.v1.ReleaseLeaseRequest
+	9,  // 39: orgcs.api.v1.ControlService.RevokeLease:input_type -> orgcs.api.v1.RevokeLeaseRequest
+	11, // 40: orgcs.api.v1.ControlService.GetLease:input_type -> orgcs.api.v1.GetLeaseRequest
+	13, // 41: orgcs.api.v1.ControlService.SendSetpoint:input_type -> orgcs.api.v1.SendSetpointRequest
+	15, // 42: orgcs.api.v1.ControlService.IssueCommand:input_type -> orgcs.api.v1.IssueCommandRequest
+	17, // 43: orgcs.api.v1.ControlService.ListCommands:input_type -> orgcs.api.v1.ListCommandsRequest
+	19, // 44: orgcs.api.v1.ControlService.WatchControl:input_type -> orgcs.api.v1.WatchControlRequest
+	4,  // 45: orgcs.api.v1.ControlService.AcquireLease:output_type -> orgcs.api.v1.AcquireLeaseResponse
+	6,  // 46: orgcs.api.v1.ControlService.RenewLease:output_type -> orgcs.api.v1.RenewLeaseResponse
+	8,  // 47: orgcs.api.v1.ControlService.ReleaseLease:output_type -> orgcs.api.v1.ReleaseLeaseResponse
+	10, // 48: orgcs.api.v1.ControlService.RevokeLease:output_type -> orgcs.api.v1.RevokeLeaseResponse
+	12, // 49: orgcs.api.v1.ControlService.GetLease:output_type -> orgcs.api.v1.GetLeaseResponse
+	14, // 50: orgcs.api.v1.ControlService.SendSetpoint:output_type -> orgcs.api.v1.SendSetpointResponse
+	16, // 51: orgcs.api.v1.ControlService.IssueCommand:output_type -> orgcs.api.v1.IssueCommandResponse
+	18, // 52: orgcs.api.v1.ControlService.ListCommands:output_type -> orgcs.api.v1.ListCommandsResponse
+	21, // 53: orgcs.api.v1.ControlService.WatchControl:output_type -> orgcs.api.v1.WatchControlResponse
+	45, // [45:54] is the sub-list for method output_type
+	36, // [36:45] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_api_v1_control_service_proto_init() }
@@ -1817,6 +1894,9 @@ func file_orgcs_api_v1_control_service_proto_init() {
 		(*IssueCommandRequest_Land)(nil),
 		(*IssueCommandRequest_SetOperatingMode)(nil),
 		(*IssueCommandRequest_SetParameter)(nil),
+		(*IssueCommandRequest_CompassCalibration)(nil),
+		(*IssueCommandRequest_SetFrameAlignment)(nil),
+		(*IssueCommandRequest_ResetLocalMap)(nil),
 	}
 	file_orgcs_api_v1_control_service_proto_msgTypes[20].OneofWrappers = []any{
 		(*WatchControlResponse_Lease)(nil),

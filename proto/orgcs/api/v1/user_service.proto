@@ -6,6 +6,10 @@ package orgcs.api.v1;
 import "google/protobuf/timestamp.proto";
 
 service UserService {
+  // Preferences are always scoped to the authenticated subject. Requests
+  // intentionally contain no user id.
+  rpc GetMyPreferences(GetMyPreferencesRequest) returns (GetMyPreferencesResponse);
+  rpc UpdateMyPreferences(UpdateMyPreferencesRequest) returns (UpdateMyPreferencesResponse);
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
   // Creates a member or viewer with the password the admin sets (handed over
   // in person; no forced change). Admin accounts cannot be created here.
@@ -17,7 +21,7 @@ service UserService {
   rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
   rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
 
-  // "Forgot password" (spec §7.5, 2026-11-21): the ONLY unauthenticated RPC.
+  // "Forgot password": the ONLY unauthenticated RPC.
   // Records a request for an admin; always answers the same way, whether or
   // not the username exists (no account enumeration).
   rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
@@ -26,6 +30,28 @@ service UserService {
   // Admin: approve (the user gets an email link to set a new password) or
   // reject (nothing changes). The GCS never sees the new password.
   rpc DecidePasswordReset(DecidePasswordResetRequest) returns (DecidePasswordResetResponse);
+}
+
+message UserPreferences {
+  string language = 1;
+  google.protobuf.Timestamp onboarding_completed_at = 2;
+}
+
+message GetMyPreferencesRequest {}
+
+message GetMyPreferencesResponse {
+  UserPreferences preferences = 1;
+}
+
+message UpdateMyPreferencesRequest {
+  optional string language = 1;
+  // Set this when the welcome flow is finished or skipped. It cannot be
+  // cleared through this API.
+  google.protobuf.Timestamp onboarding_completed_at = 2;
+}
+
+message UpdateMyPreferencesResponse {
+  UserPreferences preferences = 1;
 }
 
 enum PasswordResetStatus {

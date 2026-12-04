@@ -1,4 +1,4 @@
-// URP v1 — missions as exchanged with the robot.
+// URP v1: missions as exchanged with the robot.
 syntax = "proto3";
 
 package orgcs.urp.v1;

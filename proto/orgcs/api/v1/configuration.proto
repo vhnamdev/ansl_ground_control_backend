@@ -1,0 +1,106 @@
+// Versioned desired configuration. Saving pushes the revision to the robot's edge (config.apply); the edge acknowledges (config.ack).
+syntax = "proto3";
+package orgcs.api.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message TelemetryModuleConfiguration {
+  double max_rate_hz = 1;
+  uint32 history_window_minutes = 2;
+}
+
+message MissionModuleConfiguration {
+  double default_speed_mps = 1;
+  double acceptance_radius_m = 2;
+}
+
+message CameraModuleConfiguration {
+  string preferred_camera_id = 1;
+  bool show_overlay = 2;
+}
+
+// Missing modules are unconfigured. Values are desired configuration only.
+message ConfigurationModules {
+  uint32 schema_version = 1;
+  TelemetryModuleConfiguration telemetry = 2;
+  MissionModuleConfiguration mission = 3;
+  CameraModuleConfiguration camera = 4;
+}
+
+message RobotConfiguration {
+  string robot_id = 1;
+  // Zero means no saved configuration. Saved revisions start at 1.
+  uint64 revision = 2;
+  ConfigurationModules modules = 3;
+  google.protobuf.Timestamp created_at = 4;
+  string created_by = 5;
+  string note = 6;
+  // Nonzero for a restore, which always creates a new revision.
+  uint64 restored_from_revision = 7;
+}
+
+message ConfigurationIssue {
+  string field_path = 1;
+  string message = 2;
+}
+
+message GetRobotConfigurationRequest {
+  string robot_id = 1;
+  // Zero = latest; positive = a specific immutable revision.
+  uint64 revision = 2;
+}
+message GetRobotConfigurationResponse {
+  RobotConfiguration configuration = 1;
+  // Last revision the robot's edge acknowledged (0 = none known). Compare with
+  // configuration.revision: lower means saved but not yet applied (offline).
+  uint64 applied_revision = 2;
+  google.protobuf.Timestamp applied_at = 3;
+  // Per-field notes from the edge (e.g. a value clamped to the edge's own limit).
+  repeated ConfigurationIssue applied_issues = 4;
+  // Field paths stored on the robot that only take effect after a restart.
+  repeated string pending_restart = 5;
+}
+message ValidateRobotConfigurationRequest {
+  string robot_id = 1;
+  ConfigurationModules modules = 2;
+}
+message ValidateRobotConfigurationResponse {
+  bool valid = 1;
+  repeated ConfigurationIssue issues = 2;
+}
+message SaveRobotConfigurationRequest {
+  string robot_id = 1;
+  uint64 expected_revision = 2;
+  ConfigurationModules modules = 3;
+  string note = 4;
+}
+message SaveRobotConfigurationResponse {
+  RobotConfiguration configuration = 1;
+}
+message ListRobotConfigurationRevisionsRequest {
+  string robot_id = 1;
+  uint32 page_size = 2;
+  uint64 before_revision = 3;
+}
+message ListRobotConfigurationRevisionsResponse {
+  repeated RobotConfiguration configurations = 1;
+  uint64 next_before_revision = 2;
+}
+message RestoreRobotConfigurationRequest {
+  string robot_id = 1;
+  uint64 expected_revision = 2;
+  uint64 source_revision = 3;
+  string note = 4;
+}
+message RestoreRobotConfigurationResponse {
+  RobotConfiguration configuration = 1;
+}
+
+// Server to edge on robot.<id>.config.apply: carries the saved revision as is.
+// Edge to server on robot.<id>.config.ack after persisting and applying it.
+message RobotConfigAck {
+  string robot_id = 1;
+  uint64 revision = 2;
+  repeated ConfigurationIssue issues = 3;
+  repeated string pending_restart = 4;
+}

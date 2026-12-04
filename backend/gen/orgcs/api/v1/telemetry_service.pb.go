@@ -25,6 +25,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type VehicleLogDownloadState int32
+
+const (
+	VehicleLogDownloadState_VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED VehicleLogDownloadState = 0
+	VehicleLogDownloadState_VEHICLE_LOG_DOWNLOAD_STATE_DOWNLOADING VehicleLogDownloadState = 1
+	VehicleLogDownloadState_VEHICLE_LOG_DOWNLOAD_STATE_COMPLETE    VehicleLogDownloadState = 2
+	VehicleLogDownloadState_VEHICLE_LOG_DOWNLOAD_STATE_FAILED      VehicleLogDownloadState = 3
+	VehicleLogDownloadState_VEHICLE_LOG_DOWNLOAD_STATE_CANCELLED   VehicleLogDownloadState = 4
+)
+
+// Enum value maps for VehicleLogDownloadState.
+var (
+	VehicleLogDownloadState_name = map[int32]string{
+		0: "VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED",
+		1: "VEHICLE_LOG_DOWNLOAD_STATE_DOWNLOADING",
+		2: "VEHICLE_LOG_DOWNLOAD_STATE_COMPLETE",
+		3: "VEHICLE_LOG_DOWNLOAD_STATE_FAILED",
+		4: "VEHICLE_LOG_DOWNLOAD_STATE_CANCELLED",
+	}
+	VehicleLogDownloadState_value = map[string]int32{
+		"VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED": 0,
+		"VEHICLE_LOG_DOWNLOAD_STATE_DOWNLOADING": 1,
+		"VEHICLE_LOG_DOWNLOAD_STATE_COMPLETE":    2,
+		"VEHICLE_LOG_DOWNLOAD_STATE_FAILED":      3,
+		"VEHICLE_LOG_DOWNLOAD_STATE_CANCELLED":   4,
+	}
+)
+
+func (x VehicleLogDownloadState) Enum() *VehicleLogDownloadState {
+	p := new(VehicleLogDownloadState)
+	*p = x
+	return p
+}
+
+func (x VehicleLogDownloadState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VehicleLogDownloadState) Descriptor() protoreflect.EnumDescriptor {
+	return file_orgcs_api_v1_telemetry_service_proto_enumTypes[0].Descriptor()
+}
+
+func (VehicleLogDownloadState) Type() protoreflect.EnumType {
+	return &file_orgcs_api_v1_telemetry_service_proto_enumTypes[0]
+}
+
+func (x VehicleLogDownloadState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VehicleLogDownloadState.Descriptor instead.
+func (VehicleLogDownloadState) EnumDescriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{0}
+}
+
 type Freshness int32
 
 const (
@@ -62,11 +117,11 @@ func (x Freshness) String() string {
 }
 
 func (Freshness) Descriptor() protoreflect.EnumDescriptor {
-	return file_orgcs_api_v1_telemetry_service_proto_enumTypes[0].Descriptor()
+	return file_orgcs_api_v1_telemetry_service_proto_enumTypes[1].Descriptor()
 }
 
 func (Freshness) Type() protoreflect.EnumType {
-	return &file_orgcs_api_v1_telemetry_service_proto_enumTypes[0]
+	return &file_orgcs_api_v1_telemetry_service_proto_enumTypes[1]
 }
 
 func (x Freshness) Number() protoreflect.EnumNumber {
@@ -75,7 +130,508 @@ func (x Freshness) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Freshness.Descriptor instead.
 func (Freshness) EnumDescriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{1}
+}
+
+type VehicleLog struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LogId         uint32                 `protobuf:"varint,1,opt,name=log_id,json=logId,proto3" json:"log_id,omitempty"`
+	SizeBytes     uint64                 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Time          *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VehicleLog) Reset() {
+	*x = VehicleLog{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VehicleLog) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VehicleLog) ProtoMessage() {}
+
+func (x *VehicleLog) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VehicleLog.ProtoReflect.Descriptor instead.
+func (*VehicleLog) Descriptor() ([]byte, []int) {
 	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *VehicleLog) GetLogId() uint32 {
+	if x != nil {
+		return x.LogId
+	}
+	return 0
+}
+
+func (x *VehicleLog) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *VehicleLog) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+type ListVehicleLogsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVehicleLogsRequest) Reset() {
+	*x = ListVehicleLogsRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVehicleLogsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVehicleLogsRequest) ProtoMessage() {}
+
+func (x *ListVehicleLogsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVehicleLogsRequest.ProtoReflect.Descriptor instead.
+func (*ListVehicleLogsRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListVehicleLogsRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+// One streamed message: an entry, or none on the final done message.
+type ListVehicleLogsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Log           *VehicleLog            `protobuf:"bytes,2,opt,name=log,proto3" json:"log,omitempty"`
+	NumLogs       uint32                 `protobuf:"varint,3,opt,name=num_logs,json=numLogs,proto3" json:"num_logs,omitempty"`
+	Done          bool                   `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVehicleLogsResponse) Reset() {
+	*x = ListVehicleLogsResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVehicleLogsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVehicleLogsResponse) ProtoMessage() {}
+
+func (x *ListVehicleLogsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVehicleLogsResponse.ProtoReflect.Descriptor instead.
+func (*ListVehicleLogsResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListVehicleLogsResponse) GetLog() *VehicleLog {
+	if x != nil {
+		return x.Log
+	}
+	return nil
+}
+
+func (x *ListVehicleLogsResponse) GetNumLogs() uint32 {
+	if x != nil {
+		return x.NumLogs
+	}
+	return 0
+}
+
+func (x *ListVehicleLogsResponse) GetDone() bool {
+	if x != nil {
+		return x.Done
+	}
+	return false
+}
+
+type StartVehicleLogDownloadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	Log           *VehicleLog            `protobuf:"bytes,2,opt,name=log,proto3" json:"log,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartVehicleLogDownloadRequest) Reset() {
+	*x = StartVehicleLogDownloadRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartVehicleLogDownloadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartVehicleLogDownloadRequest) ProtoMessage() {}
+
+func (x *StartVehicleLogDownloadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartVehicleLogDownloadRequest.ProtoReflect.Descriptor instead.
+func (*StartVehicleLogDownloadRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *StartVehicleLogDownloadRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *StartVehicleLogDownloadRequest) GetLog() *VehicleLog {
+	if x != nil {
+		return x.Log
+	}
+	return nil
+}
+
+type StartVehicleLogDownloadResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DownloadId    string                 `protobuf:"bytes,1,opt,name=download_id,json=downloadId,proto3" json:"download_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartVehicleLogDownloadResponse) Reset() {
+	*x = StartVehicleLogDownloadResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartVehicleLogDownloadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartVehicleLogDownloadResponse) ProtoMessage() {}
+
+func (x *StartVehicleLogDownloadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartVehicleLogDownloadResponse.ProtoReflect.Descriptor instead.
+func (*StartVehicleLogDownloadResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StartVehicleLogDownloadResponse) GetDownloadId() string {
+	if x != nil {
+		return x.DownloadId
+	}
+	return ""
+}
+
+type WatchVehicleLogDownloadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	DownloadId    string                 `protobuf:"bytes,2,opt,name=download_id,json=downloadId,proto3" json:"download_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchVehicleLogDownloadRequest) Reset() {
+	*x = WatchVehicleLogDownloadRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchVehicleLogDownloadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchVehicleLogDownloadRequest) ProtoMessage() {}
+
+func (x *WatchVehicleLogDownloadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchVehicleLogDownloadRequest.ProtoReflect.Descriptor instead.
+func (*WatchVehicleLogDownloadRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *WatchVehicleLogDownloadRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *WatchVehicleLogDownloadRequest) GetDownloadId() string {
+	if x != nil {
+		return x.DownloadId
+	}
+	return ""
+}
+
+type WatchVehicleLogDownloadResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	DownloadId    string                  `protobuf:"bytes,1,opt,name=download_id,json=downloadId,proto3" json:"download_id,omitempty"`
+	State         VehicleLogDownloadState `protobuf:"varint,2,opt,name=state,proto3,enum=orgcs.api.v1.VehicleLogDownloadState" json:"state,omitempty"`
+	ReceivedBytes uint64                  `protobuf:"varint,3,opt,name=received_bytes,json=receivedBytes,proto3" json:"received_bytes,omitempty"`
+	TotalBytes    uint64                  `protobuf:"varint,4,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	Error         string                  `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchVehicleLogDownloadResponse) Reset() {
+	*x = WatchVehicleLogDownloadResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchVehicleLogDownloadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchVehicleLogDownloadResponse) ProtoMessage() {}
+
+func (x *WatchVehicleLogDownloadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchVehicleLogDownloadResponse.ProtoReflect.Descriptor instead.
+func (*WatchVehicleLogDownloadResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *WatchVehicleLogDownloadResponse) GetDownloadId() string {
+	if x != nil {
+		return x.DownloadId
+	}
+	return ""
+}
+
+func (x *WatchVehicleLogDownloadResponse) GetState() VehicleLogDownloadState {
+	if x != nil {
+		return x.State
+	}
+	return VehicleLogDownloadState_VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED
+}
+
+func (x *WatchVehicleLogDownloadResponse) GetReceivedBytes() uint64 {
+	if x != nil {
+		return x.ReceivedBytes
+	}
+	return 0
+}
+
+func (x *WatchVehicleLogDownloadResponse) GetTotalBytes() uint64 {
+	if x != nil {
+		return x.TotalBytes
+	}
+	return 0
+}
+
+func (x *WatchVehicleLogDownloadResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type GetVehicleLogUrlRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	DownloadId    string                 `protobuf:"bytes,2,opt,name=download_id,json=downloadId,proto3" json:"download_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVehicleLogUrlRequest) Reset() {
+	*x = GetVehicleLogUrlRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVehicleLogUrlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVehicleLogUrlRequest) ProtoMessage() {}
+
+func (x *GetVehicleLogUrlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVehicleLogUrlRequest.ProtoReflect.Descriptor instead.
+func (*GetVehicleLogUrlRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetVehicleLogUrlRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *GetVehicleLogUrlRequest) GetDownloadId() string {
+	if x != nil {
+		return x.DownloadId
+	}
+	return ""
+}
+
+type GetVehicleLogUrlResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Filename      string                 `protobuf:"bytes,3,opt,name=filename,proto3" json:"filename,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVehicleLogUrlResponse) Reset() {
+	*x = GetVehicleLogUrlResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVehicleLogUrlResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVehicleLogUrlResponse) ProtoMessage() {}
+
+func (x *GetVehicleLogUrlResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVehicleLogUrlResponse.ProtoReflect.Descriptor instead.
+func (*GetVehicleLogUrlResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetVehicleLogUrlResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *GetVehicleLogUrlResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *GetVehicleLogUrlResponse) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
 }
 
 type StateSnapshot struct {
@@ -92,7 +648,7 @@ type StateSnapshot struct {
 
 func (x *StateSnapshot) Reset() {
 	*x = StateSnapshot{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[0]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -104,7 +660,7 @@ func (x *StateSnapshot) String() string {
 func (*StateSnapshot) ProtoMessage() {}
 
 func (x *StateSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[0]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -117,7 +673,7 @@ func (x *StateSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateSnapshot.ProtoReflect.Descriptor instead.
 func (*StateSnapshot) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{0}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *StateSnapshot) GetRobotId() string {
@@ -166,7 +722,7 @@ type HealthSnapshot struct {
 
 func (x *HealthSnapshot) Reset() {
 	*x = HealthSnapshot{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[1]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -178,7 +734,7 @@ func (x *HealthSnapshot) String() string {
 func (*HealthSnapshot) ProtoMessage() {}
 
 func (x *HealthSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[1]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -191,7 +747,7 @@ func (x *HealthSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HealthSnapshot.ProtoReflect.Descriptor instead.
 func (*HealthSnapshot) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{1}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *HealthSnapshot) GetRobotId() string {
@@ -226,7 +782,7 @@ type FreshnessChange struct {
 
 func (x *FreshnessChange) Reset() {
 	*x = FreshnessChange{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[2]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -238,7 +794,7 @@ func (x *FreshnessChange) String() string {
 func (*FreshnessChange) ProtoMessage() {}
 
 func (x *FreshnessChange) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[2]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -251,7 +807,7 @@ func (x *FreshnessChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FreshnessChange.ProtoReflect.Descriptor instead.
 func (*FreshnessChange) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{2}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FreshnessChange) GetRobotId() string {
@@ -285,7 +841,7 @@ type GetLatestStatesRequest struct {
 
 func (x *GetLatestStatesRequest) Reset() {
 	*x = GetLatestStatesRequest{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[3]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -297,7 +853,7 @@ func (x *GetLatestStatesRequest) String() string {
 func (*GetLatestStatesRequest) ProtoMessage() {}
 
 func (x *GetLatestStatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[3]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -310,7 +866,7 @@ func (x *GetLatestStatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLatestStatesRequest.ProtoReflect.Descriptor instead.
 func (*GetLatestStatesRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{3}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetLatestStatesRequest) GetRobotIds() []string {
@@ -329,7 +885,7 @@ type GetLatestStatesResponse struct {
 
 func (x *GetLatestStatesResponse) Reset() {
 	*x = GetLatestStatesResponse{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[4]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -341,7 +897,7 @@ func (x *GetLatestStatesResponse) String() string {
 func (*GetLatestStatesResponse) ProtoMessage() {}
 
 func (x *GetLatestStatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[4]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -354,7 +910,7 @@ func (x *GetLatestStatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLatestStatesResponse.ProtoReflect.Descriptor instead.
 func (*GetLatestStatesResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{4}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetLatestStatesResponse) GetStates() []*StateSnapshot {
@@ -376,7 +932,7 @@ type WatchTelemetryRequest struct {
 
 func (x *WatchTelemetryRequest) Reset() {
 	*x = WatchTelemetryRequest{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[5]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -388,7 +944,7 @@ func (x *WatchTelemetryRequest) String() string {
 func (*WatchTelemetryRequest) ProtoMessage() {}
 
 func (x *WatchTelemetryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[5]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -401,7 +957,7 @@ func (x *WatchTelemetryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchTelemetryRequest.ProtoReflect.Descriptor instead.
 func (*WatchTelemetryRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{5}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WatchTelemetryRequest) GetRobotIds() []string {
@@ -439,7 +995,7 @@ type WatchTelemetryResponse struct {
 
 func (x *WatchTelemetryResponse) Reset() {
 	*x = WatchTelemetryResponse{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[6]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -451,7 +1007,7 @@ func (x *WatchTelemetryResponse) String() string {
 func (*WatchTelemetryResponse) ProtoMessage() {}
 
 func (x *WatchTelemetryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[6]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -464,7 +1020,7 @@ func (x *WatchTelemetryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchTelemetryResponse.ProtoReflect.Descriptor instead.
 func (*WatchTelemetryResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{6}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WatchTelemetryResponse) GetUpdate() isWatchTelemetryResponse_Update {
@@ -523,6 +1079,214 @@ func (*WatchTelemetryResponse_Health) isWatchTelemetryResponse_Update() {}
 
 func (*WatchTelemetryResponse_Freshness) isWatchTelemetryResponse_Update() {}
 
+type WatchLidarRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchLidarRequest) Reset() {
+	*x = WatchLidarRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchLidarRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchLidarRequest) ProtoMessage() {}
+
+func (x *WatchLidarRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchLidarRequest.ProtoReflect.Descriptor instead.
+func (*WatchLidarRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *WatchLidarRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+type WatchLocalMapRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchLocalMapRequest) Reset() {
+	*x = WatchLocalMapRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchLocalMapRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchLocalMapRequest) ProtoMessage() {}
+
+func (x *WatchLocalMapRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchLocalMapRequest.ProtoReflect.Descriptor instead.
+func (*WatchLocalMapRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *WatchLocalMapRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+type WatchLocalMapResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	Map           *v1.LocalMap2D         `protobuf:"bytes,2,opt,name=map,proto3" json:"map,omitempty"`
+	ReceivedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchLocalMapResponse) Reset() {
+	*x = WatchLocalMapResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchLocalMapResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchLocalMapResponse) ProtoMessage() {}
+
+func (x *WatchLocalMapResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchLocalMapResponse.ProtoReflect.Descriptor instead.
+func (*WatchLocalMapResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *WatchLocalMapResponse) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *WatchLocalMapResponse) GetMap() *v1.LocalMap2D {
+	if x != nil {
+		return x.Map
+	}
+	return nil
+}
+
+func (x *WatchLocalMapResponse) GetReceivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceivedAt
+	}
+	return nil
+}
+
+type WatchLidarResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	Scan          *v1.LidarScan2D        `protobuf:"bytes,2,opt,name=scan,proto3" json:"scan,omitempty"`
+	ReceivedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchLidarResponse) Reset() {
+	*x = WatchLidarResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchLidarResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchLidarResponse) ProtoMessage() {}
+
+func (x *WatchLidarResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchLidarResponse.ProtoReflect.Descriptor instead.
+func (*WatchLidarResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *WatchLidarResponse) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *WatchLidarResponse) GetScan() *v1.LidarScan2D {
+	if x != nil {
+		return x.Scan
+	}
+	return nil
+}
+
+func (x *WatchLidarResponse) GetReceivedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceivedAt
+	}
+	return nil
+}
+
 type HistorySample struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Time           *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
@@ -530,18 +1294,22 @@ type HistorySample struct {
 	LongitudeDeg   float64                `protobuf:"fixed64,3,opt,name=longitude_deg,json=longitudeDeg,proto3" json:"longitude_deg,omitempty"`
 	AltitudeM      float64                `protobuf:"fixed64,4,opt,name=altitude_m,json=altitudeM,proto3" json:"altitude_m,omitempty"`
 	HeadingDeg     float64                `protobuf:"fixed64,5,opt,name=heading_deg,json=headingDeg,proto3" json:"heading_deg,omitempty"`
-	GroundSpeedMps float64                `protobuf:"fixed64,6,opt,name=ground_speed_mps,json=groundSpeedMps,proto3" json:"ground_speed_mps,omitempty"`
+	GroundSpeedMps *float64               `protobuf:"fixed64,6,opt,name=ground_speed_mps,json=groundSpeedMps,proto3,oneof" json:"ground_speed_mps,omitempty"`
 	BatteryPercent float64                `protobuf:"fixed64,7,opt,name=battery_percent,json=batteryPercent,proto3" json:"battery_percent,omitempty"`
 	Mode           string                 `protobuf:"bytes,8,opt,name=mode,proto3" json:"mode,omitempty"`
 	Armed          bool                   `protobuf:"varint,9,opt,name=armed,proto3" json:"armed,omitempty"`
 	PositionValid  bool                   `protobuf:"varint,10,opt,name=position_valid,json=positionValid,proto3" json:"position_valid,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Older samples have UNSPECIFIED metadata; never treat their defaults as measured.
+	BatteryAvailability v1.Availability `protobuf:"varint,11,opt,name=battery_availability,json=batteryAvailability,proto3,enum=orgcs.urp.v1.Availability" json:"battery_availability,omitempty"`
+	Quality             v1.DataQuality  `protobuf:"varint,12,opt,name=quality,proto3,enum=orgcs.urp.v1.DataQuality" json:"quality,omitempty"`
+	Simulated           bool            `protobuf:"varint,13,opt,name=simulated,proto3" json:"simulated,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *HistorySample) Reset() {
 	*x = HistorySample{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[7]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +1321,7 @@ func (x *HistorySample) String() string {
 func (*HistorySample) ProtoMessage() {}
 
 func (x *HistorySample) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[7]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +1334,7 @@ func (x *HistorySample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistorySample.ProtoReflect.Descriptor instead.
 func (*HistorySample) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{7}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *HistorySample) GetTime() *timestamppb.Timestamp {
@@ -605,8 +1373,8 @@ func (x *HistorySample) GetHeadingDeg() float64 {
 }
 
 func (x *HistorySample) GetGroundSpeedMps() float64 {
-	if x != nil {
-		return x.GroundSpeedMps
+	if x != nil && x.GroundSpeedMps != nil {
+		return *x.GroundSpeedMps
 	}
 	return 0
 }
@@ -639,6 +1407,27 @@ func (x *HistorySample) GetPositionValid() bool {
 	return false
 }
 
+func (x *HistorySample) GetBatteryAvailability() v1.Availability {
+	if x != nil {
+		return x.BatteryAvailability
+	}
+	return v1.Availability(0)
+}
+
+func (x *HistorySample) GetQuality() v1.DataQuality {
+	if x != nil {
+		return x.Quality
+	}
+	return v1.DataQuality(0)
+}
+
+func (x *HistorySample) GetSimulated() bool {
+	if x != nil {
+		return x.Simulated
+	}
+	return false
+}
+
 type GetStateHistoryRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	RobotId string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
@@ -652,7 +1441,7 @@ type GetStateHistoryRequest struct {
 
 func (x *GetStateHistoryRequest) Reset() {
 	*x = GetStateHistoryRequest{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[8]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -664,7 +1453,7 @@ func (x *GetStateHistoryRequest) String() string {
 func (*GetStateHistoryRequest) ProtoMessage() {}
 
 func (x *GetStateHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[8]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -677,7 +1466,7 @@ func (x *GetStateHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStateHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetStateHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{8}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetStateHistoryRequest) GetRobotId() string {
@@ -719,7 +1508,7 @@ type GetStateHistoryResponse struct {
 
 func (x *GetStateHistoryResponse) Reset() {
 	*x = GetStateHistoryResponse{}
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[9]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -731,7 +1520,7 @@ func (x *GetStateHistoryResponse) String() string {
 func (*GetStateHistoryResponse) ProtoMessage() {}
 
 func (x *GetStateHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[9]
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -744,7 +1533,7 @@ func (x *GetStateHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStateHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetStateHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{9}
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetStateHistoryResponse) GetSamples() []*HistorySample {
@@ -761,11 +1550,333 @@ func (x *GetStateHistoryResponse) GetDownsampled() bool {
 	return false
 }
 
+type Transform2D struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	XM            float64                `protobuf:"fixed64,1,opt,name=x_m,json=xM,proto3" json:"x_m,omitempty"`
+	YM            float64                `protobuf:"fixed64,2,opt,name=y_m,json=yM,proto3" json:"y_m,omitempty"`
+	YawRad        float64                `protobuf:"fixed64,3,opt,name=yaw_rad,json=yawRad,proto3" json:"yaw_rad,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Transform2D) Reset() {
+	*x = Transform2D{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Transform2D) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Transform2D) ProtoMessage() {}
+
+func (x *Transform2D) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Transform2D.ProtoReflect.Descriptor instead.
+func (*Transform2D) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *Transform2D) GetXM() float64 {
+	if x != nil {
+		return x.XM
+	}
+	return 0
+}
+
+func (x *Transform2D) GetYM() float64 {
+	if x != nil {
+		return x.YM
+	}
+	return 0
+}
+
+func (x *Transform2D) GetYawRad() float64 {
+	if x != nil {
+		return x.YawRad
+	}
+	return 0
+}
+
+type MergeLocalMapsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Two robots for now; the first one's map frame is the merged frame.
+	RobotIds []string `protobuf:"bytes,1,rep,name=robot_ids,json=robotIds,proto3" json:"robot_ids,omitempty"`
+	// Optional operator guess (or a previously accepted result) for robot_ids[1]'s map frame
+	// expressed in robot_ids[0]'s map frame.
+	Hint *Transform2D `protobuf:"bytes,2,opt,name=hint,proto3,oneof" json:"hint,omitempty"`
+	// Search only near the hint (refinement as the maps grow), not the whole space.
+	RefineOnly    bool `protobuf:"varint,3,opt,name=refine_only,json=refineOnly,proto3" json:"refine_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MergeLocalMapsRequest) Reset() {
+	*x = MergeLocalMapsRequest{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MergeLocalMapsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MergeLocalMapsRequest) ProtoMessage() {}
+
+func (x *MergeLocalMapsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MergeLocalMapsRequest.ProtoReflect.Descriptor instead.
+func (*MergeLocalMapsRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *MergeLocalMapsRequest) GetRobotIds() []string {
+	if x != nil {
+		return x.RobotIds
+	}
+	return nil
+}
+
+func (x *MergeLocalMapsRequest) GetHint() *Transform2D {
+	if x != nil {
+		return x.Hint
+	}
+	return nil
+}
+
+func (x *MergeLocalMapsRequest) GetRefineOnly() bool {
+	if x != nil {
+		return x.RefineOnly
+	}
+	return false
+}
+
+type RobotInMergedMap struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	RobotId string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	// This robot's map frame in the merged frame (identity for the first robot).
+	Transform *Transform2D `protobuf:"bytes,2,opt,name=transform,proto3" json:"transform,omitempty"`
+	// Its latest pose in the merged frame.
+	Pose *v1.Pose2D `protobuf:"bytes,3,opt,name=pose,proto3" json:"pose,omitempty"`
+	// SLAM session of the grid used (LocalMap2D.slam_session), for SetFrameAlignmentCommand.
+	SlamSession   uint32 `protobuf:"varint,4,opt,name=slam_session,json=slamSession,proto3" json:"slam_session,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RobotInMergedMap) Reset() {
+	*x = RobotInMergedMap{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RobotInMergedMap) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RobotInMergedMap) ProtoMessage() {}
+
+func (x *RobotInMergedMap) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RobotInMergedMap.ProtoReflect.Descriptor instead.
+func (*RobotInMergedMap) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *RobotInMergedMap) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *RobotInMergedMap) GetTransform() *Transform2D {
+	if x != nil {
+		return x.Transform
+	}
+	return nil
+}
+
+func (x *RobotInMergedMap) GetPose() *v1.Pose2D {
+	if x != nil {
+		return x.Pose
+	}
+	return nil
+}
+
+func (x *RobotInMergedMap) GetSlamSession() uint32 {
+	if x != nil {
+		return x.SlamSession
+	}
+	return 0
+}
+
+type MergeLocalMapsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In robot_ids[0]'s map frame; pose and map_seq unset.
+	Merged *v1.LocalMap2D      `protobuf:"bytes,1,opt,name=merged,proto3" json:"merged,omitempty"`
+	Robots []*RobotInMergedMap `protobuf:"bytes,2,rep,name=robots,proto3" json:"robots,omitempty"`
+	// 0..1: how well the overlapping walls agree.
+	Score float64 `protobuf:"fixed64,3,opt,name=score,proto3" json:"score,omitempty"`
+	// 0..1: share of the smaller map's known cells that fall on the other map's known cells.
+	Overlap float64 `protobuf:"fixed64,4,opt,name=overlap,proto3" json:"overlap,omitempty"`
+	// score and overlap above the acceptance thresholds; otherwise show it as a suggestion only.
+	Accepted      bool   `protobuf:"varint,5,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	Message       string `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MergeLocalMapsResponse) Reset() {
+	*x = MergeLocalMapsResponse{}
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MergeLocalMapsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MergeLocalMapsResponse) ProtoMessage() {}
+
+func (x *MergeLocalMapsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_telemetry_service_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MergeLocalMapsResponse.ProtoReflect.Descriptor instead.
+func (*MergeLocalMapsResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *MergeLocalMapsResponse) GetMerged() *v1.LocalMap2D {
+	if x != nil {
+		return x.Merged
+	}
+	return nil
+}
+
+func (x *MergeLocalMapsResponse) GetRobots() []*RobotInMergedMap {
+	if x != nil {
+		return x.Robots
+	}
+	return nil
+}
+
+func (x *MergeLocalMapsResponse) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *MergeLocalMapsResponse) GetOverlap() float64 {
+	if x != nil {
+		return x.Overlap
+	}
+	return 0
+}
+
+func (x *MergeLocalMapsResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *MergeLocalMapsResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 var File_orgcs_api_v1_telemetry_service_proto protoreflect.FileDescriptor
 
 const file_orgcs_api_v1_telemetry_service_proto_rawDesc = "" +
 	"\n" +
-	"$orgcs/api/v1/telemetry_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19orgcs/urp/v1/health.proto\x1a\x18orgcs/urp/v1/state.proto\"\xe5\x01\n" +
+	"$orgcs/api/v1/telemetry_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19orgcs/urp/v1/common.proto\x1a\x19orgcs/urp/v1/health.proto\x1a\x19orgcs/urp/v1/sensor.proto\x1a\x18orgcs/urp/v1/state.proto\"r\n" +
+	"\n" +
+	"VehicleLog\x12\x15\n" +
+	"\x06log_id\x18\x01 \x01(\rR\x05logId\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\x12.\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\"3\n" +
+	"\x16ListVehicleLogsRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\"z\n" +
+	"\x17ListVehicleLogsResponse\x12*\n" +
+	"\x03log\x18\x02 \x01(\v2\x18.orgcs.api.v1.VehicleLogR\x03log\x12\x19\n" +
+	"\bnum_logs\x18\x03 \x01(\rR\anumLogs\x12\x12\n" +
+	"\x04done\x18\x04 \x01(\bR\x04doneJ\x04\b\x01\x10\x02\"g\n" +
+	"\x1eStartVehicleLogDownloadRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12*\n" +
+	"\x03log\x18\x02 \x01(\v2\x18.orgcs.api.v1.VehicleLogR\x03log\"B\n" +
+	"\x1fStartVehicleLogDownloadResponse\x12\x1f\n" +
+	"\vdownload_id\x18\x01 \x01(\tR\n" +
+	"downloadId\"\\\n" +
+	"\x1eWatchVehicleLogDownloadRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x1f\n" +
+	"\vdownload_id\x18\x02 \x01(\tR\n" +
+	"downloadId\"\xdd\x01\n" +
+	"\x1fWatchVehicleLogDownloadResponse\x12\x1f\n" +
+	"\vdownload_id\x18\x01 \x01(\tR\n" +
+	"downloadId\x12;\n" +
+	"\x05state\x18\x02 \x01(\x0e2%.orgcs.api.v1.VehicleLogDownloadStateR\x05state\x12%\n" +
+	"\x0ereceived_bytes\x18\x03 \x01(\x04R\rreceivedBytes\x12\x1f\n" +
+	"\vtotal_bytes\x18\x04 \x01(\x04R\n" +
+	"totalBytes\x12\x14\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"U\n" +
+	"\x17GetVehicleLogUrlRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x1f\n" +
+	"\vdownload_id\x18\x02 \x01(\tR\n" +
+	"downloadId\"\x83\x01\n" +
+	"\x18GetVehicleLogUrlResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x1a\n" +
+	"\bfilename\x18\x03 \x01(\tR\bfilename\"\xe5\x01\n" +
 	"\rStateSnapshot\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12.\n" +
 	"\x05state\x18\x02 \x01(\v2\x18.orgcs.urp.v1.RobotStateR\x05state\x125\n" +
@@ -794,7 +1905,21 @@ const file_orgcs_api_v1_telemetry_service_proto_rawDesc = "" +
 	"\x05state\x18\x01 \x01(\v2\x1b.orgcs.api.v1.StateSnapshotH\x00R\x05state\x126\n" +
 	"\x06health\x18\x02 \x01(\v2\x1c.orgcs.api.v1.HealthSnapshotH\x00R\x06health\x12=\n" +
 	"\tfreshness\x18\x03 \x01(\v2\x1d.orgcs.api.v1.FreshnessChangeH\x00R\tfreshnessB\b\n" +
-	"\x06update\"\xeb\x02\n" +
+	"\x06update\".\n" +
+	"\x11WatchLidarRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\"1\n" +
+	"\x14WatchLocalMapRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\"\x9b\x01\n" +
+	"\x15WatchLocalMapResponse\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12*\n" +
+	"\x03map\x18\x02 \x01(\v2\x18.orgcs.urp.v1.LocalMap2DR\x03map\x12;\n" +
+	"\vreceived_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"receivedAt\"\x9b\x01\n" +
+	"\x12WatchLidarResponse\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12-\n" +
+	"\x04scan\x18\x02 \x01(\v2\x19.orgcs.urp.v1.LidarScan2DR\x04scan\x12;\n" +
+	"\vreceived_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"receivedAt\"\xa7\x04\n" +
 	"\rHistorySample\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12!\n" +
 	"\flatitude_deg\x18\x02 \x01(\x01R\vlatitudeDeg\x12#\n" +
@@ -802,13 +1927,17 @@ const file_orgcs_api_v1_telemetry_service_proto_rawDesc = "" +
 	"\n" +
 	"altitude_m\x18\x04 \x01(\x01R\taltitudeM\x12\x1f\n" +
 	"\vheading_deg\x18\x05 \x01(\x01R\n" +
-	"headingDeg\x12(\n" +
-	"\x10ground_speed_mps\x18\x06 \x01(\x01R\x0egroundSpeedMps\x12'\n" +
+	"headingDeg\x12-\n" +
+	"\x10ground_speed_mps\x18\x06 \x01(\x01H\x00R\x0egroundSpeedMps\x88\x01\x01\x12'\n" +
 	"\x0fbattery_percent\x18\a \x01(\x01R\x0ebatteryPercent\x12\x12\n" +
 	"\x04mode\x18\b \x01(\tR\x04mode\x12\x14\n" +
 	"\x05armed\x18\t \x01(\bR\x05armed\x12%\n" +
 	"\x0eposition_valid\x18\n" +
-	" \x01(\bR\rpositionValid\"\xb2\x01\n" +
+	" \x01(\bR\rpositionValid\x12M\n" +
+	"\x14battery_availability\x18\v \x01(\x0e2\x1a.orgcs.urp.v1.AvailabilityR\x13batteryAvailability\x123\n" +
+	"\aquality\x18\f \x01(\x0e2\x19.orgcs.urp.v1.DataQualityR\aquality\x12\x1c\n" +
+	"\tsimulated\x18\r \x01(\bR\tsimulatedB\x13\n" +
+	"\x11_ground_speed_mps\"\xb2\x01\n" +
 	"\x16GetStateHistoryRequest\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x120\n" +
 	"\x05start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
@@ -817,16 +1946,52 @@ const file_orgcs_api_v1_telemetry_service_proto_rawDesc = "" +
 	"max_points\x18\x04 \x01(\rR\tmaxPoints\"r\n" +
 	"\x17GetStateHistoryResponse\x125\n" +
 	"\asamples\x18\x01 \x03(\v2\x1b.orgcs.api.v1.HistorySampleR\asamples\x12 \n" +
-	"\vdownsampled\x18\x02 \x01(\bR\vdownsampled*g\n" +
+	"\vdownsampled\x18\x02 \x01(\bR\vdownsampled\"H\n" +
+	"\vTransform2D\x12\x0f\n" +
+	"\x03x_m\x18\x01 \x01(\x01R\x02xM\x12\x0f\n" +
+	"\x03y_m\x18\x02 \x01(\x01R\x02yM\x12\x17\n" +
+	"\ayaw_rad\x18\x03 \x01(\x01R\x06yawRad\"\x92\x01\n" +
+	"\x15MergeLocalMapsRequest\x12\x1b\n" +
+	"\trobot_ids\x18\x01 \x03(\tR\brobotIds\x122\n" +
+	"\x04hint\x18\x02 \x01(\v2\x19.orgcs.api.v1.Transform2DH\x00R\x04hint\x88\x01\x01\x12\x1f\n" +
+	"\vrefine_only\x18\x03 \x01(\bR\n" +
+	"refineOnlyB\a\n" +
+	"\x05_hint\"\xb3\x01\n" +
+	"\x10RobotInMergedMap\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x127\n" +
+	"\ttransform\x18\x02 \x01(\v2\x19.orgcs.api.v1.Transform2DR\ttransform\x12(\n" +
+	"\x04pose\x18\x03 \x01(\v2\x14.orgcs.urp.v1.Pose2DR\x04pose\x12!\n" +
+	"\fslam_session\x18\x04 \x01(\rR\vslamSession\"\xe8\x01\n" +
+	"\x16MergeLocalMapsResponse\x120\n" +
+	"\x06merged\x18\x01 \x01(\v2\x18.orgcs.urp.v1.LocalMap2DR\x06merged\x126\n" +
+	"\x06robots\x18\x02 \x03(\v2\x1e.orgcs.api.v1.RobotInMergedMapR\x06robots\x12\x14\n" +
+	"\x05score\x18\x03 \x01(\x01R\x05score\x12\x18\n" +
+	"\aoverlap\x18\x04 \x01(\x01R\aoverlap\x12\x1a\n" +
+	"\baccepted\x18\x05 \x01(\bR\baccepted\x12\x18\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage*\xeb\x01\n" +
+	"\x17VehicleLogDownloadState\x12*\n" +
+	"&VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED\x10\x00\x12*\n" +
+	"&VEHICLE_LOG_DOWNLOAD_STATE_DOWNLOADING\x10\x01\x12'\n" +
+	"#VEHICLE_LOG_DOWNLOAD_STATE_COMPLETE\x10\x02\x12%\n" +
+	"!VEHICLE_LOG_DOWNLOAD_STATE_FAILED\x10\x03\x12(\n" +
+	"$VEHICLE_LOG_DOWNLOAD_STATE_CANCELLED\x10\x04*g\n" +
 	"\tFreshness\x12\x19\n" +
 	"\x15FRESHNESS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fFRESHNESS_FRESH\x10\x01\x12\x13\n" +
 	"\x0fFRESHNESS_STALE\x10\x02\x12\x15\n" +
-	"\x11FRESHNESS_OFFLINE\x10\x032\xb1\x02\n" +
+	"\x11FRESHNESS_OFFLINE\x10\x032\xf4\a\n" +
 	"\x10TelemetryService\x12^\n" +
 	"\x0fGetLatestStates\x12$.orgcs.api.v1.GetLatestStatesRequest\x1a%.orgcs.api.v1.GetLatestStatesResponse\x12]\n" +
-	"\x0eWatchTelemetry\x12#.orgcs.api.v1.WatchTelemetryRequest\x1a$.orgcs.api.v1.WatchTelemetryResponse0\x01\x12^\n" +
-	"\x0fGetStateHistory\x12$.orgcs.api.v1.GetStateHistoryRequest\x1a%.orgcs.api.v1.GetStateHistoryResponseB\xba\x01\n" +
+	"\x0eWatchTelemetry\x12#.orgcs.api.v1.WatchTelemetryRequest\x1a$.orgcs.api.v1.WatchTelemetryResponse0\x01\x12Q\n" +
+	"\n" +
+	"WatchLidar\x12\x1f.orgcs.api.v1.WatchLidarRequest\x1a .orgcs.api.v1.WatchLidarResponse0\x01\x12Z\n" +
+	"\rWatchLocalMap\x12\".orgcs.api.v1.WatchLocalMapRequest\x1a#.orgcs.api.v1.WatchLocalMapResponse0\x01\x12[\n" +
+	"\x0eMergeLocalMaps\x12#.orgcs.api.v1.MergeLocalMapsRequest\x1a$.orgcs.api.v1.MergeLocalMapsResponse\x12^\n" +
+	"\x0fGetStateHistory\x12$.orgcs.api.v1.GetStateHistoryRequest\x1a%.orgcs.api.v1.GetStateHistoryResponse\x12`\n" +
+	"\x0fListVehicleLogs\x12$.orgcs.api.v1.ListVehicleLogsRequest\x1a%.orgcs.api.v1.ListVehicleLogsResponse0\x01\x12v\n" +
+	"\x17StartVehicleLogDownload\x12,.orgcs.api.v1.StartVehicleLogDownloadRequest\x1a-.orgcs.api.v1.StartVehicleLogDownloadResponse\x12x\n" +
+	"\x17WatchVehicleLogDownload\x12,.orgcs.api.v1.WatchVehicleLogDownloadRequest\x1a-.orgcs.api.v1.WatchVehicleLogDownloadResponse0\x01\x12a\n" +
+	"\x10GetVehicleLogUrl\x12%.orgcs.api.v1.GetVehicleLogUrlRequest\x1a&.orgcs.api.v1.GetVehicleLogUrlResponseB\xba\x01\n" +
 	"\x10com.orgcs.api.v1B\x15TelemetryServiceProtoP\x01Z=github.com/ansl/ground-control/backend/gen/orgcs/api/v1;apiv1\xa2\x02\x03OAX\xaa\x02\fOrgcs.Api.V1\xca\x02\fOrgcs\\Api\\V1\xe2\x02\x18Orgcs\\Api\\V1\\GPBMetadata\xea\x02\x0eOrgcs::Api::V1b\x06proto3"
 
 var (
@@ -841,51 +2006,104 @@ func file_orgcs_api_v1_telemetry_service_proto_rawDescGZIP() []byte {
 	return file_orgcs_api_v1_telemetry_service_proto_rawDescData
 }
 
-var file_orgcs_api_v1_telemetry_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_orgcs_api_v1_telemetry_service_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_orgcs_api_v1_telemetry_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_orgcs_api_v1_telemetry_service_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_orgcs_api_v1_telemetry_service_proto_goTypes = []any{
-	(Freshness)(0),                  // 0: orgcs.api.v1.Freshness
-	(*StateSnapshot)(nil),           // 1: orgcs.api.v1.StateSnapshot
-	(*HealthSnapshot)(nil),          // 2: orgcs.api.v1.HealthSnapshot
-	(*FreshnessChange)(nil),         // 3: orgcs.api.v1.FreshnessChange
-	(*GetLatestStatesRequest)(nil),  // 4: orgcs.api.v1.GetLatestStatesRequest
-	(*GetLatestStatesResponse)(nil), // 5: orgcs.api.v1.GetLatestStatesResponse
-	(*WatchTelemetryRequest)(nil),   // 6: orgcs.api.v1.WatchTelemetryRequest
-	(*WatchTelemetryResponse)(nil),  // 7: orgcs.api.v1.WatchTelemetryResponse
-	(*HistorySample)(nil),           // 8: orgcs.api.v1.HistorySample
-	(*GetStateHistoryRequest)(nil),  // 9: orgcs.api.v1.GetStateHistoryRequest
-	(*GetStateHistoryResponse)(nil), // 10: orgcs.api.v1.GetStateHistoryResponse
-	(*v1.RobotState)(nil),           // 11: orgcs.urp.v1.RobotState
-	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
-	(*v1.HealthReport)(nil),         // 13: orgcs.urp.v1.HealthReport
+	(VehicleLogDownloadState)(0),            // 0: orgcs.api.v1.VehicleLogDownloadState
+	(Freshness)(0),                          // 1: orgcs.api.v1.Freshness
+	(*VehicleLog)(nil),                      // 2: orgcs.api.v1.VehicleLog
+	(*ListVehicleLogsRequest)(nil),          // 3: orgcs.api.v1.ListVehicleLogsRequest
+	(*ListVehicleLogsResponse)(nil),         // 4: orgcs.api.v1.ListVehicleLogsResponse
+	(*StartVehicleLogDownloadRequest)(nil),  // 5: orgcs.api.v1.StartVehicleLogDownloadRequest
+	(*StartVehicleLogDownloadResponse)(nil), // 6: orgcs.api.v1.StartVehicleLogDownloadResponse
+	(*WatchVehicleLogDownloadRequest)(nil),  // 7: orgcs.api.v1.WatchVehicleLogDownloadRequest
+	(*WatchVehicleLogDownloadResponse)(nil), // 8: orgcs.api.v1.WatchVehicleLogDownloadResponse
+	(*GetVehicleLogUrlRequest)(nil),         // 9: orgcs.api.v1.GetVehicleLogUrlRequest
+	(*GetVehicleLogUrlResponse)(nil),        // 10: orgcs.api.v1.GetVehicleLogUrlResponse
+	(*StateSnapshot)(nil),                   // 11: orgcs.api.v1.StateSnapshot
+	(*HealthSnapshot)(nil),                  // 12: orgcs.api.v1.HealthSnapshot
+	(*FreshnessChange)(nil),                 // 13: orgcs.api.v1.FreshnessChange
+	(*GetLatestStatesRequest)(nil),          // 14: orgcs.api.v1.GetLatestStatesRequest
+	(*GetLatestStatesResponse)(nil),         // 15: orgcs.api.v1.GetLatestStatesResponse
+	(*WatchTelemetryRequest)(nil),           // 16: orgcs.api.v1.WatchTelemetryRequest
+	(*WatchTelemetryResponse)(nil),          // 17: orgcs.api.v1.WatchTelemetryResponse
+	(*WatchLidarRequest)(nil),               // 18: orgcs.api.v1.WatchLidarRequest
+	(*WatchLocalMapRequest)(nil),            // 19: orgcs.api.v1.WatchLocalMapRequest
+	(*WatchLocalMapResponse)(nil),           // 20: orgcs.api.v1.WatchLocalMapResponse
+	(*WatchLidarResponse)(nil),              // 21: orgcs.api.v1.WatchLidarResponse
+	(*HistorySample)(nil),                   // 22: orgcs.api.v1.HistorySample
+	(*GetStateHistoryRequest)(nil),          // 23: orgcs.api.v1.GetStateHistoryRequest
+	(*GetStateHistoryResponse)(nil),         // 24: orgcs.api.v1.GetStateHistoryResponse
+	(*Transform2D)(nil),                     // 25: orgcs.api.v1.Transform2D
+	(*MergeLocalMapsRequest)(nil),           // 26: orgcs.api.v1.MergeLocalMapsRequest
+	(*RobotInMergedMap)(nil),                // 27: orgcs.api.v1.RobotInMergedMap
+	(*MergeLocalMapsResponse)(nil),          // 28: orgcs.api.v1.MergeLocalMapsResponse
+	(*timestamppb.Timestamp)(nil),           // 29: google.protobuf.Timestamp
+	(*v1.RobotState)(nil),                   // 30: orgcs.urp.v1.RobotState
+	(*v1.HealthReport)(nil),                 // 31: orgcs.urp.v1.HealthReport
+	(*v1.LocalMap2D)(nil),                   // 32: orgcs.urp.v1.LocalMap2D
+	(*v1.LidarScan2D)(nil),                  // 33: orgcs.urp.v1.LidarScan2D
+	(v1.Availability)(0),                    // 34: orgcs.urp.v1.Availability
+	(v1.DataQuality)(0),                     // 35: orgcs.urp.v1.DataQuality
+	(*v1.Pose2D)(nil),                       // 36: orgcs.urp.v1.Pose2D
 }
 var file_orgcs_api_v1_telemetry_service_proto_depIdxs = []int32{
-	11, // 0: orgcs.api.v1.StateSnapshot.state:type_name -> orgcs.urp.v1.RobotState
-	0,  // 1: orgcs.api.v1.StateSnapshot.freshness:type_name -> orgcs.api.v1.Freshness
-	12, // 2: orgcs.api.v1.StateSnapshot.received_at:type_name -> google.protobuf.Timestamp
-	13, // 3: orgcs.api.v1.HealthSnapshot.health:type_name -> orgcs.urp.v1.HealthReport
-	12, // 4: orgcs.api.v1.HealthSnapshot.received_at:type_name -> google.protobuf.Timestamp
-	0,  // 5: orgcs.api.v1.FreshnessChange.freshness:type_name -> orgcs.api.v1.Freshness
-	12, // 6: orgcs.api.v1.FreshnessChange.last_received_at:type_name -> google.protobuf.Timestamp
-	1,  // 7: orgcs.api.v1.GetLatestStatesResponse.states:type_name -> orgcs.api.v1.StateSnapshot
-	1,  // 8: orgcs.api.v1.WatchTelemetryResponse.state:type_name -> orgcs.api.v1.StateSnapshot
-	2,  // 9: orgcs.api.v1.WatchTelemetryResponse.health:type_name -> orgcs.api.v1.HealthSnapshot
-	3,  // 10: orgcs.api.v1.WatchTelemetryResponse.freshness:type_name -> orgcs.api.v1.FreshnessChange
-	12, // 11: orgcs.api.v1.HistorySample.time:type_name -> google.protobuf.Timestamp
-	12, // 12: orgcs.api.v1.GetStateHistoryRequest.start:type_name -> google.protobuf.Timestamp
-	12, // 13: orgcs.api.v1.GetStateHistoryRequest.end:type_name -> google.protobuf.Timestamp
-	8,  // 14: orgcs.api.v1.GetStateHistoryResponse.samples:type_name -> orgcs.api.v1.HistorySample
-	4,  // 15: orgcs.api.v1.TelemetryService.GetLatestStates:input_type -> orgcs.api.v1.GetLatestStatesRequest
-	6,  // 16: orgcs.api.v1.TelemetryService.WatchTelemetry:input_type -> orgcs.api.v1.WatchTelemetryRequest
-	9,  // 17: orgcs.api.v1.TelemetryService.GetStateHistory:input_type -> orgcs.api.v1.GetStateHistoryRequest
-	5,  // 18: orgcs.api.v1.TelemetryService.GetLatestStates:output_type -> orgcs.api.v1.GetLatestStatesResponse
-	7,  // 19: orgcs.api.v1.TelemetryService.WatchTelemetry:output_type -> orgcs.api.v1.WatchTelemetryResponse
-	10, // 20: orgcs.api.v1.TelemetryService.GetStateHistory:output_type -> orgcs.api.v1.GetStateHistoryResponse
-	18, // [18:21] is the sub-list for method output_type
-	15, // [15:18] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	29, // 0: orgcs.api.v1.VehicleLog.time:type_name -> google.protobuf.Timestamp
+	2,  // 1: orgcs.api.v1.ListVehicleLogsResponse.log:type_name -> orgcs.api.v1.VehicleLog
+	2,  // 2: orgcs.api.v1.StartVehicleLogDownloadRequest.log:type_name -> orgcs.api.v1.VehicleLog
+	0,  // 3: orgcs.api.v1.WatchVehicleLogDownloadResponse.state:type_name -> orgcs.api.v1.VehicleLogDownloadState
+	29, // 4: orgcs.api.v1.GetVehicleLogUrlResponse.expires_at:type_name -> google.protobuf.Timestamp
+	30, // 5: orgcs.api.v1.StateSnapshot.state:type_name -> orgcs.urp.v1.RobotState
+	1,  // 6: orgcs.api.v1.StateSnapshot.freshness:type_name -> orgcs.api.v1.Freshness
+	29, // 7: orgcs.api.v1.StateSnapshot.received_at:type_name -> google.protobuf.Timestamp
+	31, // 8: orgcs.api.v1.HealthSnapshot.health:type_name -> orgcs.urp.v1.HealthReport
+	29, // 9: orgcs.api.v1.HealthSnapshot.received_at:type_name -> google.protobuf.Timestamp
+	1,  // 10: orgcs.api.v1.FreshnessChange.freshness:type_name -> orgcs.api.v1.Freshness
+	29, // 11: orgcs.api.v1.FreshnessChange.last_received_at:type_name -> google.protobuf.Timestamp
+	11, // 12: orgcs.api.v1.GetLatestStatesResponse.states:type_name -> orgcs.api.v1.StateSnapshot
+	11, // 13: orgcs.api.v1.WatchTelemetryResponse.state:type_name -> orgcs.api.v1.StateSnapshot
+	12, // 14: orgcs.api.v1.WatchTelemetryResponse.health:type_name -> orgcs.api.v1.HealthSnapshot
+	13, // 15: orgcs.api.v1.WatchTelemetryResponse.freshness:type_name -> orgcs.api.v1.FreshnessChange
+	32, // 16: orgcs.api.v1.WatchLocalMapResponse.map:type_name -> orgcs.urp.v1.LocalMap2D
+	29, // 17: orgcs.api.v1.WatchLocalMapResponse.received_at:type_name -> google.protobuf.Timestamp
+	33, // 18: orgcs.api.v1.WatchLidarResponse.scan:type_name -> orgcs.urp.v1.LidarScan2D
+	29, // 19: orgcs.api.v1.WatchLidarResponse.received_at:type_name -> google.protobuf.Timestamp
+	29, // 20: orgcs.api.v1.HistorySample.time:type_name -> google.protobuf.Timestamp
+	34, // 21: orgcs.api.v1.HistorySample.battery_availability:type_name -> orgcs.urp.v1.Availability
+	35, // 22: orgcs.api.v1.HistorySample.quality:type_name -> orgcs.urp.v1.DataQuality
+	29, // 23: orgcs.api.v1.GetStateHistoryRequest.start:type_name -> google.protobuf.Timestamp
+	29, // 24: orgcs.api.v1.GetStateHistoryRequest.end:type_name -> google.protobuf.Timestamp
+	22, // 25: orgcs.api.v1.GetStateHistoryResponse.samples:type_name -> orgcs.api.v1.HistorySample
+	25, // 26: orgcs.api.v1.MergeLocalMapsRequest.hint:type_name -> orgcs.api.v1.Transform2D
+	25, // 27: orgcs.api.v1.RobotInMergedMap.transform:type_name -> orgcs.api.v1.Transform2D
+	36, // 28: orgcs.api.v1.RobotInMergedMap.pose:type_name -> orgcs.urp.v1.Pose2D
+	32, // 29: orgcs.api.v1.MergeLocalMapsResponse.merged:type_name -> orgcs.urp.v1.LocalMap2D
+	27, // 30: orgcs.api.v1.MergeLocalMapsResponse.robots:type_name -> orgcs.api.v1.RobotInMergedMap
+	14, // 31: orgcs.api.v1.TelemetryService.GetLatestStates:input_type -> orgcs.api.v1.GetLatestStatesRequest
+	16, // 32: orgcs.api.v1.TelemetryService.WatchTelemetry:input_type -> orgcs.api.v1.WatchTelemetryRequest
+	18, // 33: orgcs.api.v1.TelemetryService.WatchLidar:input_type -> orgcs.api.v1.WatchLidarRequest
+	19, // 34: orgcs.api.v1.TelemetryService.WatchLocalMap:input_type -> orgcs.api.v1.WatchLocalMapRequest
+	26, // 35: orgcs.api.v1.TelemetryService.MergeLocalMaps:input_type -> orgcs.api.v1.MergeLocalMapsRequest
+	23, // 36: orgcs.api.v1.TelemetryService.GetStateHistory:input_type -> orgcs.api.v1.GetStateHistoryRequest
+	3,  // 37: orgcs.api.v1.TelemetryService.ListVehicleLogs:input_type -> orgcs.api.v1.ListVehicleLogsRequest
+	5,  // 38: orgcs.api.v1.TelemetryService.StartVehicleLogDownload:input_type -> orgcs.api.v1.StartVehicleLogDownloadRequest
+	7,  // 39: orgcs.api.v1.TelemetryService.WatchVehicleLogDownload:input_type -> orgcs.api.v1.WatchVehicleLogDownloadRequest
+	9,  // 40: orgcs.api.v1.TelemetryService.GetVehicleLogUrl:input_type -> orgcs.api.v1.GetVehicleLogUrlRequest
+	15, // 41: orgcs.api.v1.TelemetryService.GetLatestStates:output_type -> orgcs.api.v1.GetLatestStatesResponse
+	17, // 42: orgcs.api.v1.TelemetryService.WatchTelemetry:output_type -> orgcs.api.v1.WatchTelemetryResponse
+	21, // 43: orgcs.api.v1.TelemetryService.WatchLidar:output_type -> orgcs.api.v1.WatchLidarResponse
+	20, // 44: orgcs.api.v1.TelemetryService.WatchLocalMap:output_type -> orgcs.api.v1.WatchLocalMapResponse
+	28, // 45: orgcs.api.v1.TelemetryService.MergeLocalMaps:output_type -> orgcs.api.v1.MergeLocalMapsResponse
+	24, // 46: orgcs.api.v1.TelemetryService.GetStateHistory:output_type -> orgcs.api.v1.GetStateHistoryResponse
+	4,  // 47: orgcs.api.v1.TelemetryService.ListVehicleLogs:output_type -> orgcs.api.v1.ListVehicleLogsResponse
+	6,  // 48: orgcs.api.v1.TelemetryService.StartVehicleLogDownload:output_type -> orgcs.api.v1.StartVehicleLogDownloadResponse
+	8,  // 49: orgcs.api.v1.TelemetryService.WatchVehicleLogDownload:output_type -> orgcs.api.v1.WatchVehicleLogDownloadResponse
+	10, // 50: orgcs.api.v1.TelemetryService.GetVehicleLogUrl:output_type -> orgcs.api.v1.GetVehicleLogUrlResponse
+	41, // [41:51] is the sub-list for method output_type
+	31, // [31:41] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_api_v1_telemetry_service_proto_init() }
@@ -893,18 +2111,20 @@ func file_orgcs_api_v1_telemetry_service_proto_init() {
 	if File_orgcs_api_v1_telemetry_service_proto != nil {
 		return
 	}
-	file_orgcs_api_v1_telemetry_service_proto_msgTypes[6].OneofWrappers = []any{
+	file_orgcs_api_v1_telemetry_service_proto_msgTypes[15].OneofWrappers = []any{
 		(*WatchTelemetryResponse_State)(nil),
 		(*WatchTelemetryResponse_Health)(nil),
 		(*WatchTelemetryResponse_Freshness)(nil),
 	}
+	file_orgcs_api_v1_telemetry_service_proto_msgTypes[20].OneofWrappers = []any{}
+	file_orgcs_api_v1_telemetry_service_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_api_v1_telemetry_service_proto_rawDesc), len(file_orgcs_api_v1_telemetry_service_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   10,
+			NumEnums:      2,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

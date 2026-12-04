@@ -689,6 +689,215 @@ func (x *RevokeRobotKeyResponse) GetRobot() *Robot {
 	return nil
 }
 
+type CreateEnrollmentCodeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEnrollmentCodeRequest) Reset() {
+	*x = CreateEnrollmentCodeRequest{}
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEnrollmentCodeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEnrollmentCodeRequest) ProtoMessage() {}
+
+func (x *CreateEnrollmentCodeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEnrollmentCodeRequest.ProtoReflect.Descriptor instead.
+func (*CreateEnrollmentCodeRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CreateEnrollmentCodeRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+type CreateEnrollmentCodeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateEnrollmentCodeResponse) Reset() {
+	*x = CreateEnrollmentCodeResponse{}
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateEnrollmentCodeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateEnrollmentCodeResponse) ProtoMessage() {}
+
+func (x *CreateEnrollmentCodeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateEnrollmentCodeResponse.ProtoReflect.Descriptor instead.
+func (*CreateEnrollmentCodeResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CreateEnrollmentCodeResponse) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CreateEnrollmentCodeResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type EnrollRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	// Generated locally by orgcs-edge; the private seed never leaves the robot.
+	PublicNkey    string `protobuf:"bytes,2,opt,name=public_nkey,json=publicNkey,proto3" json:"public_nkey,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnrollRequest) Reset() {
+	*x = EnrollRequest{}
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnrollRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnrollRequest) ProtoMessage() {}
+
+func (x *EnrollRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnrollRequest.ProtoReflect.Descriptor instead.
+func (*EnrollRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *EnrollRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *EnrollRequest) GetPublicNkey() string {
+	if x != nil {
+		return x.PublicNkey
+	}
+	return ""
+}
+
+type EnrollResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	NatsUrls      []string               `protobuf:"bytes,2,rep,name=nats_urls,json=natsUrls,proto3" json:"nats_urls,omitempty"`
+	NatsCaPem     string                 `protobuf:"bytes,3,opt,name=nats_ca_pem,json=natsCaPem,proto3" json:"nats_ca_pem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnrollResponse) Reset() {
+	*x = EnrollResponse{}
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnrollResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnrollResponse) ProtoMessage() {}
+
+func (x *EnrollResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnrollResponse.ProtoReflect.Descriptor instead.
+func (*EnrollResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *EnrollResponse) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+func (x *EnrollResponse) GetNatsUrls() []string {
+	if x != nil {
+		return x.NatsUrls
+	}
+	return nil
+}
+
+func (x *EnrollResponse) GetNatsCaPem() string {
+	if x != nil {
+		return x.NatsCaPem
+	}
+	return ""
+}
+
 type Robot struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	RobotId     string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
@@ -723,7 +932,7 @@ type Robot struct {
 
 func (x *Robot) Reset() {
 	*x = Robot{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -735,7 +944,7 @@ func (x *Robot) String() string {
 func (*Robot) ProtoMessage() {}
 
 func (x *Robot) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -748,7 +957,7 @@ func (x *Robot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Robot.ProtoReflect.Descriptor instead.
 func (*Robot) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{11}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Robot) GetRobotId() string {
@@ -897,7 +1106,7 @@ type ListRobotsRequest struct {
 
 func (x *ListRobotsRequest) Reset() {
 	*x = ListRobotsRequest{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -909,7 +1118,7 @@ func (x *ListRobotsRequest) String() string {
 func (*ListRobotsRequest) ProtoMessage() {}
 
 func (x *ListRobotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -922,7 +1131,7 @@ func (x *ListRobotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRobotsRequest.ProtoReflect.Descriptor instead.
 func (*ListRobotsRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{12}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListRobotsRequest) GetVehicleType() v1.VehicleType {
@@ -955,7 +1164,7 @@ type ListRobotsResponse struct {
 
 func (x *ListRobotsResponse) Reset() {
 	*x = ListRobotsResponse{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -967,7 +1176,7 @@ func (x *ListRobotsResponse) String() string {
 func (*ListRobotsResponse) ProtoMessage() {}
 
 func (x *ListRobotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -980,7 +1189,7 @@ func (x *ListRobotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRobotsResponse.ProtoReflect.Descriptor instead.
 func (*ListRobotsResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{13}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListRobotsResponse) GetRobots() []*Robot {
@@ -999,7 +1208,7 @@ type GetRobotRequest struct {
 
 func (x *GetRobotRequest) Reset() {
 	*x = GetRobotRequest{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +1220,7 @@ func (x *GetRobotRequest) String() string {
 func (*GetRobotRequest) ProtoMessage() {}
 
 func (x *GetRobotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +1233,7 @@ func (x *GetRobotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRobotRequest.ProtoReflect.Descriptor instead.
 func (*GetRobotRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{14}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetRobotRequest) GetRobotId() string {
@@ -1043,7 +1252,7 @@ type GetRobotResponse struct {
 
 func (x *GetRobotResponse) Reset() {
 	*x = GetRobotResponse{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1055,7 +1264,7 @@ func (x *GetRobotResponse) String() string {
 func (*GetRobotResponse) ProtoMessage() {}
 
 func (x *GetRobotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1068,7 +1277,7 @@ func (x *GetRobotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRobotResponse.ProtoReflect.Descriptor instead.
 func (*GetRobotResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{15}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetRobotResponse) GetRobot() *Robot {
@@ -1093,7 +1302,7 @@ type RegisterRobotRequest struct {
 
 func (x *RegisterRobotRequest) Reset() {
 	*x = RegisterRobotRequest{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[16]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1105,7 +1314,7 @@ func (x *RegisterRobotRequest) String() string {
 func (*RegisterRobotRequest) ProtoMessage() {}
 
 func (x *RegisterRobotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[16]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1118,7 +1327,7 @@ func (x *RegisterRobotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterRobotRequest.ProtoReflect.Descriptor instead.
 func (*RegisterRobotRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{16}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RegisterRobotRequest) GetRobotId() string {
@@ -1179,7 +1388,7 @@ type RegisterRobotResponse struct {
 
 func (x *RegisterRobotResponse) Reset() {
 	*x = RegisterRobotResponse{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[17]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1191,7 +1400,7 @@ func (x *RegisterRobotResponse) String() string {
 func (*RegisterRobotResponse) ProtoMessage() {}
 
 func (x *RegisterRobotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[17]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1204,7 +1413,7 @@ func (x *RegisterRobotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterRobotResponse.ProtoReflect.Descriptor instead.
 func (*RegisterRobotResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{17}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RegisterRobotResponse) GetRobot() *Robot {
@@ -1228,7 +1437,7 @@ type UpdateRobotRequest struct {
 
 func (x *UpdateRobotRequest) Reset() {
 	*x = UpdateRobotRequest{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[18]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1449,7 @@ func (x *UpdateRobotRequest) String() string {
 func (*UpdateRobotRequest) ProtoMessage() {}
 
 func (x *UpdateRobotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[18]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1462,7 @@ func (x *UpdateRobotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRobotRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRobotRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{18}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UpdateRobotRequest) GetRobotId() string {
@@ -1307,7 +1516,7 @@ type UpdateRobotResponse struct {
 
 func (x *UpdateRobotResponse) Reset() {
 	*x = UpdateRobotResponse{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[19]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1319,7 +1528,7 @@ func (x *UpdateRobotResponse) String() string {
 func (*UpdateRobotResponse) ProtoMessage() {}
 
 func (x *UpdateRobotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[19]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1332,7 +1541,7 @@ func (x *UpdateRobotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRobotResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRobotResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{19}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdateRobotResponse) GetRobot() *Robot {
@@ -1353,7 +1562,7 @@ type SetRobotEnabledRequest struct {
 
 func (x *SetRobotEnabledRequest) Reset() {
 	*x = SetRobotEnabledRequest{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[20]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1574,7 @@ func (x *SetRobotEnabledRequest) String() string {
 func (*SetRobotEnabledRequest) ProtoMessage() {}
 
 func (x *SetRobotEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[20]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1587,7 @@ func (x *SetRobotEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRobotEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetRobotEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{20}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SetRobotEnabledRequest) GetRobotId() string {
@@ -1411,7 +1620,7 @@ type SetRobotEnabledResponse struct {
 
 func (x *SetRobotEnabledResponse) Reset() {
 	*x = SetRobotEnabledResponse{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[21]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1632,7 @@ func (x *SetRobotEnabledResponse) String() string {
 func (*SetRobotEnabledResponse) ProtoMessage() {}
 
 func (x *SetRobotEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[21]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1645,7 @@ func (x *SetRobotEnabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRobotEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetRobotEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{21}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SetRobotEnabledResponse) GetRobot() *Robot {
@@ -1454,7 +1663,7 @@ type WatchFleetRequest struct {
 
 func (x *WatchFleetRequest) Reset() {
 	*x = WatchFleetRequest{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[22]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1675,7 @@ func (x *WatchFleetRequest) String() string {
 func (*WatchFleetRequest) ProtoMessage() {}
 
 func (x *WatchFleetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[22]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1688,7 @@ func (x *WatchFleetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchFleetRequest.ProtoReflect.Descriptor instead.
 func (*WatchFleetRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{22}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{26}
 }
 
 type WatchFleetResponse struct {
@@ -1495,7 +1704,7 @@ type WatchFleetResponse struct {
 
 func (x *WatchFleetResponse) Reset() {
 	*x = WatchFleetResponse{}
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[23]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1716,7 @@ func (x *WatchFleetResponse) String() string {
 func (*WatchFleetResponse) ProtoMessage() {}
 
 func (x *WatchFleetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[23]
+	mi := &file_orgcs_api_v1_fleet_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1729,7 @@ func (x *WatchFleetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchFleetResponse.ProtoReflect.Descriptor instead.
 func (*WatchFleetResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{23}
+	return file_orgcs_api_v1_fleet_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *WatchFleetResponse) GetEvent() isWatchFleetResponse_Event {
@@ -1570,7 +1779,7 @@ var File_orgcs_api_v1_fleet_service_proto protoreflect.FileDescriptor
 
 const file_orgcs_api_v1_fleet_service_proto_rawDesc = "" +
 	"\n" +
-	" orgcs/api/v1/fleet_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19orgcs/urp/v1/common.proto\x1a\x1borgcs/urp/v1/identity.proto\"s\n" +
+	" orgcs/api/v1/fleet_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19orgcs/urp/v1/common.proto\x1a orgcs/api/v1/configuration.proto\x1a\x1borgcs/urp/v1/identity.proto\"s\n" +
 	"\n" +
 	"RobotGrant\x12\x18\n" +
 	"\asubject\x18\x01 \x01(\tR\asubject\x12\x1a\n" +
@@ -1603,7 +1812,21 @@ const file_orgcs_api_v1_fleet_service_proto_rawDesc = "" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"C\n" +
 	"\x16RevokeRobotKeyResponse\x12)\n" +
-	"\x05robot\x18\x01 \x01(\v2\x13.orgcs.api.v1.RobotR\x05robot\"\xcf\x06\n" +
+	"\x05robot\x18\x01 \x01(\v2\x13.orgcs.api.v1.RobotR\x05robot\"8\n" +
+	"\x1bCreateEnrollmentCodeRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\"m\n" +
+	"\x1cCreateEnrollmentCodeResponse\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"D\n" +
+	"\rEnrollRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x1f\n" +
+	"\vpublic_nkey\x18\x02 \x01(\tR\n" +
+	"publicNkey\"h\n" +
+	"\x0eEnrollResponse\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x1b\n" +
+	"\tnats_urls\x18\x02 \x03(\tR\bnatsUrls\x12\x1e\n" +
+	"\vnats_ca_pem\x18\x03 \x01(\tR\tnatsCaPem\"\xcf\x06\n" +
 	"\x05Robot\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -1677,8 +1900,13 @@ const file_orgcs_api_v1_fleet_service_proto_rawDesc = "" +
 	"\x17CONNECTIVITY_NEVER_SEEN\x10\x01\x12\x17\n" +
 	"\x13CONNECTIVITY_ONLINE\x10\x02\x12\x16\n" +
 	"\x12CONNECTIVITY_STALE\x10\x03\x12\x18\n" +
-	"\x14CONNECTIVITY_OFFLINE\x10\x042\xbe\a\n" +
-	"\fFleetService\x12O\n" +
+	"\x14CONNECTIVITY_OFFLINE\x10\x042\xa4\r\n" +
+	"\fFleetService\x12p\n" +
+	"\x15GetRobotConfiguration\x12*.orgcs.api.v1.GetRobotConfigurationRequest\x1a+.orgcs.api.v1.GetRobotConfigurationResponse\x12\x7f\n" +
+	"\x1aValidateRobotConfiguration\x12/.orgcs.api.v1.ValidateRobotConfigurationRequest\x1a0.orgcs.api.v1.ValidateRobotConfigurationResponse\x12s\n" +
+	"\x16SaveRobotConfiguration\x12+.orgcs.api.v1.SaveRobotConfigurationRequest\x1a,.orgcs.api.v1.SaveRobotConfigurationResponse\x12\x8e\x01\n" +
+	"\x1fListRobotConfigurationRevisions\x124.orgcs.api.v1.ListRobotConfigurationRevisionsRequest\x1a5.orgcs.api.v1.ListRobotConfigurationRevisionsResponse\x12|\n" +
+	"\x19RestoreRobotConfiguration\x12..orgcs.api.v1.RestoreRobotConfigurationRequest\x1a/.orgcs.api.v1.RestoreRobotConfigurationResponse\x12O\n" +
 	"\n" +
 	"ListRobots\x12\x1f.orgcs.api.v1.ListRobotsRequest\x1a .orgcs.api.v1.ListRobotsResponse\x12I\n" +
 	"\bGetRobot\x12\x1d.orgcs.api.v1.GetRobotRequest\x1a\x1e.orgcs.api.v1.GetRobotResponse\x12X\n" +
@@ -1692,7 +1920,10 @@ const file_orgcs_api_v1_fleet_service_proto_rawDesc = "" +
 	"\fUnshareRobot\x12!.orgcs.api.v1.UnshareRobotRequest\x1a\".orgcs.api.v1.UnshareRobotResponse\x12X\n" +
 	"\rTransferRobot\x12\".orgcs.api.v1.TransferRobotRequest\x1a#.orgcs.api.v1.TransferRobotResponse\x12R\n" +
 	"\vSetRobotKey\x12 .orgcs.api.v1.SetRobotKeyRequest\x1a!.orgcs.api.v1.SetRobotKeyResponse\x12[\n" +
-	"\x0eRevokeRobotKey\x12#.orgcs.api.v1.RevokeRobotKeyRequest\x1a$.orgcs.api.v1.RevokeRobotKeyResponseB\xb6\x01\n" +
+	"\x0eRevokeRobotKey\x12#.orgcs.api.v1.RevokeRobotKeyRequest\x1a$.orgcs.api.v1.RevokeRobotKeyResponse\x12m\n" +
+	"\x14CreateEnrollmentCode\x12).orgcs.api.v1.CreateEnrollmentCodeRequest\x1a*.orgcs.api.v1.CreateEnrollmentCodeResponse2X\n" +
+	"\x11EnrollmentService\x12C\n" +
+	"\x06Enroll\x12\x1b.orgcs.api.v1.EnrollRequest\x1a\x1c.orgcs.api.v1.EnrollResponseB\xb6\x01\n" +
 	"\x10com.orgcs.api.v1B\x11FleetServiceProtoP\x01Z=github.com/ansl/ground-control/backend/gen/orgcs/api/v1;apiv1\xa2\x02\x03OAX\xaa\x02\fOrgcs.Api.V1\xca\x02\fOrgcs\\Api\\V1\xe2\x02\x18Orgcs\\Api\\V1\\GPBMetadata\xea\x02\x0eOrgcs::Api::V1b\x06proto3"
 
 var (
@@ -1708,91 +1939,120 @@ func file_orgcs_api_v1_fleet_service_proto_rawDescGZIP() []byte {
 }
 
 var file_orgcs_api_v1_fleet_service_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_orgcs_api_v1_fleet_service_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_orgcs_api_v1_fleet_service_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_orgcs_api_v1_fleet_service_proto_goTypes = []any{
-	(AccessLevel)(0),                // 0: orgcs.api.v1.AccessLevel
-	(Connectivity)(0),               // 1: orgcs.api.v1.Connectivity
-	(*RobotGrant)(nil),              // 2: orgcs.api.v1.RobotGrant
-	(*ShareRobotRequest)(nil),       // 3: orgcs.api.v1.ShareRobotRequest
-	(*ShareRobotResponse)(nil),      // 4: orgcs.api.v1.ShareRobotResponse
-	(*UnshareRobotRequest)(nil),     // 5: orgcs.api.v1.UnshareRobotRequest
-	(*UnshareRobotResponse)(nil),    // 6: orgcs.api.v1.UnshareRobotResponse
-	(*TransferRobotRequest)(nil),    // 7: orgcs.api.v1.TransferRobotRequest
-	(*TransferRobotResponse)(nil),   // 8: orgcs.api.v1.TransferRobotResponse
-	(*SetRobotKeyRequest)(nil),      // 9: orgcs.api.v1.SetRobotKeyRequest
-	(*SetRobotKeyResponse)(nil),     // 10: orgcs.api.v1.SetRobotKeyResponse
-	(*RevokeRobotKeyRequest)(nil),   // 11: orgcs.api.v1.RevokeRobotKeyRequest
-	(*RevokeRobotKeyResponse)(nil),  // 12: orgcs.api.v1.RevokeRobotKeyResponse
-	(*Robot)(nil),                   // 13: orgcs.api.v1.Robot
-	(*ListRobotsRequest)(nil),       // 14: orgcs.api.v1.ListRobotsRequest
-	(*ListRobotsResponse)(nil),      // 15: orgcs.api.v1.ListRobotsResponse
-	(*GetRobotRequest)(nil),         // 16: orgcs.api.v1.GetRobotRequest
-	(*GetRobotResponse)(nil),        // 17: orgcs.api.v1.GetRobotResponse
-	(*RegisterRobotRequest)(nil),    // 18: orgcs.api.v1.RegisterRobotRequest
-	(*RegisterRobotResponse)(nil),   // 19: orgcs.api.v1.RegisterRobotResponse
-	(*UpdateRobotRequest)(nil),      // 20: orgcs.api.v1.UpdateRobotRequest
-	(*UpdateRobotResponse)(nil),     // 21: orgcs.api.v1.UpdateRobotResponse
-	(*SetRobotEnabledRequest)(nil),  // 22: orgcs.api.v1.SetRobotEnabledRequest
-	(*SetRobotEnabledResponse)(nil), // 23: orgcs.api.v1.SetRobotEnabledResponse
-	(*WatchFleetRequest)(nil),       // 24: orgcs.api.v1.WatchFleetRequest
-	(*WatchFleetResponse)(nil),      // 25: orgcs.api.v1.WatchFleetResponse
-	(v1.VehicleType)(0),             // 26: orgcs.urp.v1.VehicleType
-	(*timestamppb.Timestamp)(nil),   // 27: google.protobuf.Timestamp
-	(*v1.RobotIdentity)(nil),        // 28: orgcs.urp.v1.RobotIdentity
-	(*v1.CapabilitySet)(nil),        // 29: orgcs.urp.v1.CapabilitySet
+	(AccessLevel)(0),                                // 0: orgcs.api.v1.AccessLevel
+	(Connectivity)(0),                               // 1: orgcs.api.v1.Connectivity
+	(*RobotGrant)(nil),                              // 2: orgcs.api.v1.RobotGrant
+	(*ShareRobotRequest)(nil),                       // 3: orgcs.api.v1.ShareRobotRequest
+	(*ShareRobotResponse)(nil),                      // 4: orgcs.api.v1.ShareRobotResponse
+	(*UnshareRobotRequest)(nil),                     // 5: orgcs.api.v1.UnshareRobotRequest
+	(*UnshareRobotResponse)(nil),                    // 6: orgcs.api.v1.UnshareRobotResponse
+	(*TransferRobotRequest)(nil),                    // 7: orgcs.api.v1.TransferRobotRequest
+	(*TransferRobotResponse)(nil),                   // 8: orgcs.api.v1.TransferRobotResponse
+	(*SetRobotKeyRequest)(nil),                      // 9: orgcs.api.v1.SetRobotKeyRequest
+	(*SetRobotKeyResponse)(nil),                     // 10: orgcs.api.v1.SetRobotKeyResponse
+	(*RevokeRobotKeyRequest)(nil),                   // 11: orgcs.api.v1.RevokeRobotKeyRequest
+	(*RevokeRobotKeyResponse)(nil),                  // 12: orgcs.api.v1.RevokeRobotKeyResponse
+	(*CreateEnrollmentCodeRequest)(nil),             // 13: orgcs.api.v1.CreateEnrollmentCodeRequest
+	(*CreateEnrollmentCodeResponse)(nil),            // 14: orgcs.api.v1.CreateEnrollmentCodeResponse
+	(*EnrollRequest)(nil),                           // 15: orgcs.api.v1.EnrollRequest
+	(*EnrollResponse)(nil),                          // 16: orgcs.api.v1.EnrollResponse
+	(*Robot)(nil),                                   // 17: orgcs.api.v1.Robot
+	(*ListRobotsRequest)(nil),                       // 18: orgcs.api.v1.ListRobotsRequest
+	(*ListRobotsResponse)(nil),                      // 19: orgcs.api.v1.ListRobotsResponse
+	(*GetRobotRequest)(nil),                         // 20: orgcs.api.v1.GetRobotRequest
+	(*GetRobotResponse)(nil),                        // 21: orgcs.api.v1.GetRobotResponse
+	(*RegisterRobotRequest)(nil),                    // 22: orgcs.api.v1.RegisterRobotRequest
+	(*RegisterRobotResponse)(nil),                   // 23: orgcs.api.v1.RegisterRobotResponse
+	(*UpdateRobotRequest)(nil),                      // 24: orgcs.api.v1.UpdateRobotRequest
+	(*UpdateRobotResponse)(nil),                     // 25: orgcs.api.v1.UpdateRobotResponse
+	(*SetRobotEnabledRequest)(nil),                  // 26: orgcs.api.v1.SetRobotEnabledRequest
+	(*SetRobotEnabledResponse)(nil),                 // 27: orgcs.api.v1.SetRobotEnabledResponse
+	(*WatchFleetRequest)(nil),                       // 28: orgcs.api.v1.WatchFleetRequest
+	(*WatchFleetResponse)(nil),                      // 29: orgcs.api.v1.WatchFleetResponse
+	(*timestamppb.Timestamp)(nil),                   // 30: google.protobuf.Timestamp
+	(v1.VehicleType)(0),                             // 31: orgcs.urp.v1.VehicleType
+	(*v1.RobotIdentity)(nil),                        // 32: orgcs.urp.v1.RobotIdentity
+	(*v1.CapabilitySet)(nil),                        // 33: orgcs.urp.v1.CapabilitySet
+	(*GetRobotConfigurationRequest)(nil),            // 34: orgcs.api.v1.GetRobotConfigurationRequest
+	(*ValidateRobotConfigurationRequest)(nil),       // 35: orgcs.api.v1.ValidateRobotConfigurationRequest
+	(*SaveRobotConfigurationRequest)(nil),           // 36: orgcs.api.v1.SaveRobotConfigurationRequest
+	(*ListRobotConfigurationRevisionsRequest)(nil),  // 37: orgcs.api.v1.ListRobotConfigurationRevisionsRequest
+	(*RestoreRobotConfigurationRequest)(nil),        // 38: orgcs.api.v1.RestoreRobotConfigurationRequest
+	(*GetRobotConfigurationResponse)(nil),           // 39: orgcs.api.v1.GetRobotConfigurationResponse
+	(*ValidateRobotConfigurationResponse)(nil),      // 40: orgcs.api.v1.ValidateRobotConfigurationResponse
+	(*SaveRobotConfigurationResponse)(nil),          // 41: orgcs.api.v1.SaveRobotConfigurationResponse
+	(*ListRobotConfigurationRevisionsResponse)(nil), // 42: orgcs.api.v1.ListRobotConfigurationRevisionsResponse
+	(*RestoreRobotConfigurationResponse)(nil),       // 43: orgcs.api.v1.RestoreRobotConfigurationResponse
 }
 var file_orgcs_api_v1_fleet_service_proto_depIdxs = []int32{
 	0,  // 0: orgcs.api.v1.RobotGrant.level:type_name -> orgcs.api.v1.AccessLevel
 	0,  // 1: orgcs.api.v1.ShareRobotRequest.level:type_name -> orgcs.api.v1.AccessLevel
-	13, // 2: orgcs.api.v1.ShareRobotResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 3: orgcs.api.v1.UnshareRobotResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 4: orgcs.api.v1.TransferRobotResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 5: orgcs.api.v1.SetRobotKeyResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 6: orgcs.api.v1.RevokeRobotKeyResponse.robot:type_name -> orgcs.api.v1.Robot
-	26, // 7: orgcs.api.v1.Robot.vehicle_type:type_name -> orgcs.urp.v1.VehicleType
-	1,  // 8: orgcs.api.v1.Robot.connectivity:type_name -> orgcs.api.v1.Connectivity
-	27, // 9: orgcs.api.v1.Robot.last_seen_at:type_name -> google.protobuf.Timestamp
-	28, // 10: orgcs.api.v1.Robot.identity:type_name -> orgcs.urp.v1.RobotIdentity
-	29, // 11: orgcs.api.v1.Robot.capabilities:type_name -> orgcs.urp.v1.CapabilitySet
-	27, // 12: orgcs.api.v1.Robot.created_at:type_name -> google.protobuf.Timestamp
-	27, // 13: orgcs.api.v1.Robot.updated_at:type_name -> google.protobuf.Timestamp
-	27, // 14: orgcs.api.v1.Robot.last_announce_at:type_name -> google.protobuf.Timestamp
-	2,  // 15: orgcs.api.v1.Robot.grants:type_name -> orgcs.api.v1.RobotGrant
-	26, // 16: orgcs.api.v1.ListRobotsRequest.vehicle_type:type_name -> orgcs.urp.v1.VehicleType
-	13, // 17: orgcs.api.v1.ListRobotsResponse.robots:type_name -> orgcs.api.v1.Robot
-	13, // 18: orgcs.api.v1.GetRobotResponse.robot:type_name -> orgcs.api.v1.Robot
-	26, // 19: orgcs.api.v1.RegisterRobotRequest.vehicle_type:type_name -> orgcs.urp.v1.VehicleType
-	13, // 20: orgcs.api.v1.RegisterRobotResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 21: orgcs.api.v1.UpdateRobotResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 22: orgcs.api.v1.SetRobotEnabledResponse.robot:type_name -> orgcs.api.v1.Robot
-	13, // 23: orgcs.api.v1.WatchFleetResponse.upsert:type_name -> orgcs.api.v1.Robot
-	14, // 24: orgcs.api.v1.FleetService.ListRobots:input_type -> orgcs.api.v1.ListRobotsRequest
-	16, // 25: orgcs.api.v1.FleetService.GetRobot:input_type -> orgcs.api.v1.GetRobotRequest
-	18, // 26: orgcs.api.v1.FleetService.RegisterRobot:input_type -> orgcs.api.v1.RegisterRobotRequest
-	20, // 27: orgcs.api.v1.FleetService.UpdateRobot:input_type -> orgcs.api.v1.UpdateRobotRequest
-	22, // 28: orgcs.api.v1.FleetService.SetRobotEnabled:input_type -> orgcs.api.v1.SetRobotEnabledRequest
-	24, // 29: orgcs.api.v1.FleetService.WatchFleet:input_type -> orgcs.api.v1.WatchFleetRequest
-	3,  // 30: orgcs.api.v1.FleetService.ShareRobot:input_type -> orgcs.api.v1.ShareRobotRequest
-	5,  // 31: orgcs.api.v1.FleetService.UnshareRobot:input_type -> orgcs.api.v1.UnshareRobotRequest
-	7,  // 32: orgcs.api.v1.FleetService.TransferRobot:input_type -> orgcs.api.v1.TransferRobotRequest
-	9,  // 33: orgcs.api.v1.FleetService.SetRobotKey:input_type -> orgcs.api.v1.SetRobotKeyRequest
-	11, // 34: orgcs.api.v1.FleetService.RevokeRobotKey:input_type -> orgcs.api.v1.RevokeRobotKeyRequest
-	15, // 35: orgcs.api.v1.FleetService.ListRobots:output_type -> orgcs.api.v1.ListRobotsResponse
-	17, // 36: orgcs.api.v1.FleetService.GetRobot:output_type -> orgcs.api.v1.GetRobotResponse
-	19, // 37: orgcs.api.v1.FleetService.RegisterRobot:output_type -> orgcs.api.v1.RegisterRobotResponse
-	21, // 38: orgcs.api.v1.FleetService.UpdateRobot:output_type -> orgcs.api.v1.UpdateRobotResponse
-	23, // 39: orgcs.api.v1.FleetService.SetRobotEnabled:output_type -> orgcs.api.v1.SetRobotEnabledResponse
-	25, // 40: orgcs.api.v1.FleetService.WatchFleet:output_type -> orgcs.api.v1.WatchFleetResponse
-	4,  // 41: orgcs.api.v1.FleetService.ShareRobot:output_type -> orgcs.api.v1.ShareRobotResponse
-	6,  // 42: orgcs.api.v1.FleetService.UnshareRobot:output_type -> orgcs.api.v1.UnshareRobotResponse
-	8,  // 43: orgcs.api.v1.FleetService.TransferRobot:output_type -> orgcs.api.v1.TransferRobotResponse
-	10, // 44: orgcs.api.v1.FleetService.SetRobotKey:output_type -> orgcs.api.v1.SetRobotKeyResponse
-	12, // 45: orgcs.api.v1.FleetService.RevokeRobotKey:output_type -> orgcs.api.v1.RevokeRobotKeyResponse
-	35, // [35:46] is the sub-list for method output_type
-	24, // [24:35] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	17, // 2: orgcs.api.v1.ShareRobotResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 3: orgcs.api.v1.UnshareRobotResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 4: orgcs.api.v1.TransferRobotResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 5: orgcs.api.v1.SetRobotKeyResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 6: orgcs.api.v1.RevokeRobotKeyResponse.robot:type_name -> orgcs.api.v1.Robot
+	30, // 7: orgcs.api.v1.CreateEnrollmentCodeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 8: orgcs.api.v1.Robot.vehicle_type:type_name -> orgcs.urp.v1.VehicleType
+	1,  // 9: orgcs.api.v1.Robot.connectivity:type_name -> orgcs.api.v1.Connectivity
+	30, // 10: orgcs.api.v1.Robot.last_seen_at:type_name -> google.protobuf.Timestamp
+	32, // 11: orgcs.api.v1.Robot.identity:type_name -> orgcs.urp.v1.RobotIdentity
+	33, // 12: orgcs.api.v1.Robot.capabilities:type_name -> orgcs.urp.v1.CapabilitySet
+	30, // 13: orgcs.api.v1.Robot.created_at:type_name -> google.protobuf.Timestamp
+	30, // 14: orgcs.api.v1.Robot.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 15: orgcs.api.v1.Robot.last_announce_at:type_name -> google.protobuf.Timestamp
+	2,  // 16: orgcs.api.v1.Robot.grants:type_name -> orgcs.api.v1.RobotGrant
+	31, // 17: orgcs.api.v1.ListRobotsRequest.vehicle_type:type_name -> orgcs.urp.v1.VehicleType
+	17, // 18: orgcs.api.v1.ListRobotsResponse.robots:type_name -> orgcs.api.v1.Robot
+	17, // 19: orgcs.api.v1.GetRobotResponse.robot:type_name -> orgcs.api.v1.Robot
+	31, // 20: orgcs.api.v1.RegisterRobotRequest.vehicle_type:type_name -> orgcs.urp.v1.VehicleType
+	17, // 21: orgcs.api.v1.RegisterRobotResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 22: orgcs.api.v1.UpdateRobotResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 23: orgcs.api.v1.SetRobotEnabledResponse.robot:type_name -> orgcs.api.v1.Robot
+	17, // 24: orgcs.api.v1.WatchFleetResponse.upsert:type_name -> orgcs.api.v1.Robot
+	34, // 25: orgcs.api.v1.FleetService.GetRobotConfiguration:input_type -> orgcs.api.v1.GetRobotConfigurationRequest
+	35, // 26: orgcs.api.v1.FleetService.ValidateRobotConfiguration:input_type -> orgcs.api.v1.ValidateRobotConfigurationRequest
+	36, // 27: orgcs.api.v1.FleetService.SaveRobotConfiguration:input_type -> orgcs.api.v1.SaveRobotConfigurationRequest
+	37, // 28: orgcs.api.v1.FleetService.ListRobotConfigurationRevisions:input_type -> orgcs.api.v1.ListRobotConfigurationRevisionsRequest
+	38, // 29: orgcs.api.v1.FleetService.RestoreRobotConfiguration:input_type -> orgcs.api.v1.RestoreRobotConfigurationRequest
+	18, // 30: orgcs.api.v1.FleetService.ListRobots:input_type -> orgcs.api.v1.ListRobotsRequest
+	20, // 31: orgcs.api.v1.FleetService.GetRobot:input_type -> orgcs.api.v1.GetRobotRequest
+	22, // 32: orgcs.api.v1.FleetService.RegisterRobot:input_type -> orgcs.api.v1.RegisterRobotRequest
+	24, // 33: orgcs.api.v1.FleetService.UpdateRobot:input_type -> orgcs.api.v1.UpdateRobotRequest
+	26, // 34: orgcs.api.v1.FleetService.SetRobotEnabled:input_type -> orgcs.api.v1.SetRobotEnabledRequest
+	28, // 35: orgcs.api.v1.FleetService.WatchFleet:input_type -> orgcs.api.v1.WatchFleetRequest
+	3,  // 36: orgcs.api.v1.FleetService.ShareRobot:input_type -> orgcs.api.v1.ShareRobotRequest
+	5,  // 37: orgcs.api.v1.FleetService.UnshareRobot:input_type -> orgcs.api.v1.UnshareRobotRequest
+	7,  // 38: orgcs.api.v1.FleetService.TransferRobot:input_type -> orgcs.api.v1.TransferRobotRequest
+	9,  // 39: orgcs.api.v1.FleetService.SetRobotKey:input_type -> orgcs.api.v1.SetRobotKeyRequest
+	11, // 40: orgcs.api.v1.FleetService.RevokeRobotKey:input_type -> orgcs.api.v1.RevokeRobotKeyRequest
+	13, // 41: orgcs.api.v1.FleetService.CreateEnrollmentCode:input_type -> orgcs.api.v1.CreateEnrollmentCodeRequest
+	15, // 42: orgcs.api.v1.EnrollmentService.Enroll:input_type -> orgcs.api.v1.EnrollRequest
+	39, // 43: orgcs.api.v1.FleetService.GetRobotConfiguration:output_type -> orgcs.api.v1.GetRobotConfigurationResponse
+	40, // 44: orgcs.api.v1.FleetService.ValidateRobotConfiguration:output_type -> orgcs.api.v1.ValidateRobotConfigurationResponse
+	41, // 45: orgcs.api.v1.FleetService.SaveRobotConfiguration:output_type -> orgcs.api.v1.SaveRobotConfigurationResponse
+	42, // 46: orgcs.api.v1.FleetService.ListRobotConfigurationRevisions:output_type -> orgcs.api.v1.ListRobotConfigurationRevisionsResponse
+	43, // 47: orgcs.api.v1.FleetService.RestoreRobotConfiguration:output_type -> orgcs.api.v1.RestoreRobotConfigurationResponse
+	19, // 48: orgcs.api.v1.FleetService.ListRobots:output_type -> orgcs.api.v1.ListRobotsResponse
+	21, // 49: orgcs.api.v1.FleetService.GetRobot:output_type -> orgcs.api.v1.GetRobotResponse
+	23, // 50: orgcs.api.v1.FleetService.RegisterRobot:output_type -> orgcs.api.v1.RegisterRobotResponse
+	25, // 51: orgcs.api.v1.FleetService.UpdateRobot:output_type -> orgcs.api.v1.UpdateRobotResponse
+	27, // 52: orgcs.api.v1.FleetService.SetRobotEnabled:output_type -> orgcs.api.v1.SetRobotEnabledResponse
+	29, // 53: orgcs.api.v1.FleetService.WatchFleet:output_type -> orgcs.api.v1.WatchFleetResponse
+	4,  // 54: orgcs.api.v1.FleetService.ShareRobot:output_type -> orgcs.api.v1.ShareRobotResponse
+	6,  // 55: orgcs.api.v1.FleetService.UnshareRobot:output_type -> orgcs.api.v1.UnshareRobotResponse
+	8,  // 56: orgcs.api.v1.FleetService.TransferRobot:output_type -> orgcs.api.v1.TransferRobotResponse
+	10, // 57: orgcs.api.v1.FleetService.SetRobotKey:output_type -> orgcs.api.v1.SetRobotKeyResponse
+	12, // 58: orgcs.api.v1.FleetService.RevokeRobotKey:output_type -> orgcs.api.v1.RevokeRobotKeyResponse
+	14, // 59: orgcs.api.v1.FleetService.CreateEnrollmentCode:output_type -> orgcs.api.v1.CreateEnrollmentCodeResponse
+	16, // 60: orgcs.api.v1.EnrollmentService.Enroll:output_type -> orgcs.api.v1.EnrollResponse
+	43, // [43:61] is the sub-list for method output_type
+	25, // [25:43] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_api_v1_fleet_service_proto_init() }
@@ -1800,7 +2060,8 @@ func file_orgcs_api_v1_fleet_service_proto_init() {
 	if File_orgcs_api_v1_fleet_service_proto != nil {
 		return
 	}
-	file_orgcs_api_v1_fleet_service_proto_msgTypes[23].OneofWrappers = []any{
+	file_orgcs_api_v1_configuration_proto_init()
+	file_orgcs_api_v1_fleet_service_proto_msgTypes[27].OneofWrappers = []any{
 		(*WatchFleetResponse_Upsert)(nil),
 		(*WatchFleetResponse_RemovedRobotId)(nil),
 	}
@@ -1810,9 +2071,9 @@ func file_orgcs_api_v1_fleet_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_api_v1_fleet_service_proto_rawDesc), len(file_orgcs_api_v1_fleet_service_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   24,
+			NumMessages:   28,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_orgcs_api_v1_fleet_service_proto_goTypes,
 		DependencyIndexes: file_orgcs_api_v1_fleet_service_proto_depIdxs,

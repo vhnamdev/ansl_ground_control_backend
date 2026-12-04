@@ -79,6 +79,8 @@ message AcquireLeaseRequest {
 
 message AcquireLeaseResponse {
   Lease lease = 1;
+  // Server clock at response production; clients bind it at monotonic receipt.
+  int64 server_time_unix_ns = 2;
 }
 
 message RenewLeaseRequest {
@@ -88,6 +90,7 @@ message RenewLeaseRequest {
 
 message RenewLeaseResponse {
   Lease lease = 1;
+  int64 server_time_unix_ns = 2;
 }
 
 message ReleaseLeaseRequest {
@@ -151,6 +154,9 @@ message IssueCommandRequest {
     orgcs.urp.v1.LandCommand land = 31;
     orgcs.urp.v1.SetOperatingModeCommand set_operating_mode = 32;
     orgcs.urp.v1.SetParameterCommand set_parameter = 33;
+    orgcs.urp.v1.CompassCalibrationCommand compass_calibration = 34;
+    orgcs.urp.v1.SetFrameAlignmentCommand set_frame_alignment = 35;
+    orgcs.urp.v1.ResetLocalMapCommand reset_local_map = 36;
   }
 }
 

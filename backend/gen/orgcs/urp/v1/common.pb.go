@@ -1,4 +1,4 @@
-// Universal Robot Protocol (URP) v1 — shared primitives.
+// Universal Robot Protocol (URP) v1: shared primitives.
 //
 // Conventions (see docs/protocols/URP_V1.md and ADR-006):
 //   * Positions are WGS84 degrees; altitude always carries an explicit reference.
@@ -39,6 +39,7 @@ const (
 	VehicleType_VEHICLE_TYPE_UGV         VehicleType = 1 // Unmanned ground vehicle
 	VehicleType_VEHICLE_TYPE_USV         VehicleType = 2 // Unmanned surface vessel
 	VehicleType_VEHICLE_TYPE_UAV         VehicleType = 3 // Unmanned aerial vehicle
+	VehicleType_VEHICLE_TYPE_QUADRUPED   VehicleType = 4 // Legged ground vehicle
 )
 
 // Enum value maps for VehicleType.
@@ -48,12 +49,14 @@ var (
 		1: "VEHICLE_TYPE_UGV",
 		2: "VEHICLE_TYPE_USV",
 		3: "VEHICLE_TYPE_UAV",
+		4: "VEHICLE_TYPE_QUADRUPED",
 	}
 	VehicleType_value = map[string]int32{
 		"VEHICLE_TYPE_UNSPECIFIED": 0,
 		"VEHICLE_TYPE_UGV":         1,
 		"VEHICLE_TYPE_USV":         2,
 		"VEHICLE_TYPE_UAV":         3,
+		"VEHICLE_TYPE_QUADRUPED":   4,
 	}
 )
 
@@ -729,12 +732,13 @@ const file_orgcs_urp_v1_common_proto_rawDesc = "" +
 	"\x01w\x18\x01 \x01(\x01R\x01w\x12\f\n" +
 	"\x01x\x18\x02 \x01(\x01R\x01x\x12\f\n" +
 	"\x01y\x18\x03 \x01(\x01R\x01y\x12\f\n" +
-	"\x01z\x18\x04 \x01(\x01R\x01z*m\n" +
+	"\x01z\x18\x04 \x01(\x01R\x01z*\x89\x01\n" +
 	"\vVehicleType\x12\x1c\n" +
 	"\x18VEHICLE_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10VEHICLE_TYPE_UGV\x10\x01\x12\x14\n" +
 	"\x10VEHICLE_TYPE_USV\x10\x02\x12\x14\n" +
-	"\x10VEHICLE_TYPE_UAV\x10\x03*u\n" +
+	"\x10VEHICLE_TYPE_UAV\x10\x03\x12\x1a\n" +
+	"\x16VEHICLE_TYPE_QUADRUPED\x10\x04*u\n" +
 	"\x05Frame\x12\x15\n" +
 	"\x11FRAME_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vFRAME_WGS84\x10\x01\x12\r\n" +

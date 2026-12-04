@@ -1,4 +1,4 @@
-// URP v1 — robot identity and capability announcement.
+// URP v1: robot identity and capability announcement.
 syntax = "proto3";
 
 package orgcs.urp.v1;
@@ -42,6 +42,12 @@ enum CommandKind {
   // Change one autopilot tuning parameter the robot lists in
   // RobotState.parameters (e.g. max speed). Disarmed only.
   COMMAND_KIND_SET_PARAMETER = 15;
+  // Start or cancel the autopilot compass (magnetometer) calibration.
+  // Disarmed and idle only; progress arrives as calibration.* events.
+  COMMAND_KIND_COMPASS_CALIBRATION = 16;
+  // Align the robot's SLAM frame to a shared team frame (SetFrameAlignmentCommand). Disarmed only.
+  COMMAND_KIND_SET_FRAME_ALIGNMENT = 17;
+  COMMAND_KIND_RESET_LOCAL_MAP = 18;
 }
 
 message VelocityLimits {
@@ -49,6 +55,11 @@ message VelocityLimits {
   double max_linear_y_mps = 2;
   double max_linear_z_mps = 3;
   double max_angular_z_radps = 4;
+  // Reject reverse motion. False preserves the existing symmetric X limit.
+  bool forward_only = 5;
+  // Nonzero for a rolling vehicle: abs(yaw_rate) <= abs(forward_speed) / radius.
+  // Zero preserves independent yaw control (including pivot turns).
+  double min_turn_radius_m = 6;
 }
 
 message ControlCapability {
@@ -119,6 +130,13 @@ message MissionCapability {
   bool geofence = 4;
 }
 
+enum OperatingModePolicy {
+  OPERATING_MODE_POLICY_UNSPECIFIED = 0;
+  // Web selects MANUAL/MISSION/AI independent of RC. Manual remote input
+  // requires explicit fresh RC OFF; RC ON has exclusive manual authority.
+  OPERATING_MODE_POLICY_WEB_RC_EXCLUSIVE = 1;
+}
+
 message CapabilitySet {
   repeated TelemetryCapability telemetry = 1;
   repeated SensorCapability sensors = 2;
@@ -127,6 +145,7 @@ message CapabilitySet {
   MissionCapability missions = 5;
   // Vehicle modes exposed by the adapter, e.g. ["MANUAL","HOLD","AUTO","RTL"].
   repeated string modes = 6;
+  OperatingModePolicy operating_mode_policy = 7;
 }
 
 // Published by the agent on connect and periodically on robot.<id>.announce.
@@ -135,4 +154,6 @@ message Announce {
   RobotIdentity identity = 2;
   CapabilitySet capabilities = 3;
   int64 agent_boot_time_unix_ns = 4;
+  // Configuration revision the edge has applied (0 = none); lets the server catch it up.
+  uint64 applied_config_revision = 5;
 }

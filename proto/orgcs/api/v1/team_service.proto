@@ -1,0 +1,240 @@
+// Team coordinator proxy: forwards operator text to the NLU coordinator, which
+// only PROPOSES tasks. Nothing here issues a robot command.
+syntax = "proto3";
+
+package orgcs.api.v1;
+
+import "google/protobuf/struct.proto";
+
+service TeamService {
+  // With session_id set it forwards to the coordinator's /v2/interpret, else /v1.
+  rpc Interpret(InterpretRequest) returns (InterpretResponse);
+  // Opens a coordinator session (v2) for a team; the server remembers its robots.
+  rpc StartSession(StartSessionRequest) returns (StartSessionResponse);
+  // Feeds a robot event (detection.found, mission completed/failed...) to the session.
+  // Speech to text only: the transcript is shown to the user, never acted on directly.
+  rpc Transcribe(TranscribeRequest) returns (TranscribeResponse);
+  rpc PostEvent(PostEventRequest) returns (PostEventResponse);
+  // Every tool and skill the coordinator has, for the explanation view.
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
+}
+
+message GetCatalogRequest {
+  // "vi", "en" or "ko" for the descriptions; empty = "en".
+  string lang = 1;
+}
+
+message GetCatalogResponse {
+  repeated CatalogTool tools = 1;
+  repeated CatalogSkill skills = 2;
+}
+
+message CatalogTool {
+  string name = 1;
+  string description = 2;
+  // READ, PROPOSE or STOP.
+  string permission = 3;
+  repeated string vehicle_types = 4;
+}
+
+message CatalogSkill {
+  string name = 1;
+  string description = 2;
+  // Tools this skill may call.
+  repeated string tools = 3;
+}
+
+message StartSessionRequest {
+  repeated TeamMember team = 1;
+  repeated LatLon area = 2;
+  // "explore" (no area needed: search around the team, widening) or "known"
+  // (the target position is given as a pin/coordinates). Empty = "explore".
+  string mode = 3;
+  // explore: half side of the first search square around the team; 0 = 200 m.
+  double explore_radius_m = 4;
+}
+
+message StartSessionResponse {
+  string session_id = 1;
+}
+
+message PostEventResponse {
+  InterpretResponse result = 1;
+}
+
+message PostEventRequest {
+  string session_id = 1;
+  string robot_id = 2;
+  // detection.found, mission.completed, mission.failed, ...
+  string code = 3;
+  map<string, string> attributes = 4;
+  repeated TeamDetection detections = 5;
+  repeated LatLon area = 6;
+}
+
+message TeamMember {
+  string robot_id = 1;
+  string vehicle_type = 2;
+  // "scout", "supply" or "approach".
+  string role = 3;
+}
+
+message TeamDetection {
+  string id = 1;
+  double lat = 2;
+  double lon = 3;
+  string label = 4;
+  double confidence = 5;
+}
+
+message LatLon {
+  double lat = 1;
+  double lon = 2;
+}
+
+message InterpretRequest {
+  string text = 1;
+  // "vi", "en", "ko" or "auto".
+  string lang = 2;
+  repeated TeamMember team = 3;
+  repeated TeamDetection detections = 4;
+  repeated LatLon area = 5;
+  bool pending = 6;
+  // v2: the server builds the robot state itself; only detections and area come from here.
+  string session_id = 7;
+}
+
+message TeamTask {
+  string id = 1;
+  // scout_area, go_to, hold, return_home, status, list_detections, stop, ...
+  string tool = 2;
+  // Robot id, or "all".
+  string robot_id = 3;
+  google.protobuf.Struct args = 4;
+  repeated string after = 5;
+}
+
+message InterpretResponse {
+  // call, clarify, refuse, yes, no or stop.
+  string outcome = 1;
+  string reply = 2;
+  string lang = 3;
+  string source = 4;
+  string skill = 5;
+  repeated TeamTask tasks = 6;
+  // v2 fields.
+  Goal goal = 7;
+  Plan plan = 8;
+  repeated TeamProposal proposals = 9;
+  repeated TraceEntry trace = 10;
+  // Ids of earlier proposals the planner has withdrawn (e.g. robot went offline).
+  repeated string superseded = 11;
+  // How the sentence was understood (absent for events).
+  NluInfo nlu = 13;
+  // Skills and tools in the order they ran, for the explanation view.
+  repeated Step steps = 14;
+  // The map agent's grid (UAV-observed ground and obstacles); empty until a search area is set.
+  TeamMap team_map = 12;
+}
+
+message TeamMap {
+  double south = 1;
+  double west = 2;
+  double north = 3;
+  double east = 4;
+  int32 rows = 5;
+  int32 cols = 6;
+  double cell_m = 7;
+  // rows*cols bytes, row 0 is the south edge, column 0 the west edge:
+  // 0 unknown, 1 seen free by the UAV, 2 blocked (obstacle plus clearance).
+  bytes cells = 8;
+  int32 version = 9;
+  repeated TeamObstacle obstacles = 10;
+}
+
+message TeamObstacle {
+  string id = 1;
+  repeated LatLon points = 2;
+}
+
+message Goal {
+  string name = 1;
+  google.protobuf.Struct args = 2;
+  google.protobuf.Struct constraints = 3;
+}
+
+message PlanNode {
+  string id = 1;
+  string label = 2;
+  // e.g. pending, active, done, failed, waiting.
+  string status = 3;
+  repeated PlanNode children = 4;
+}
+
+message Plan {
+  repeated PlanNode tree = 1;
+}
+
+message TeamProposal {
+  string id = 1;
+  string tool = 2;
+  string robot_id = 3;
+  google.protobuf.Struct args = 4;
+  // Why the planner chose this robot and tool.
+  string reason = 5;
+  repeated string after = 6;
+}
+
+message TraceEntry {
+  string tool = 1;
+  // READ, PROPOSE or STOP.
+  string permission = 2;
+  google.protobuf.Struct args = 3;
+  google.protobuf.Value result = 4;
+}
+
+message TranscribeRequest {
+  bytes audio = 1;
+  // e.g. audio/webm;codecs=opus
+  string mime = 2;
+  // "vi", "en", "ko" or "auto".
+  string lang = 3;
+}
+
+message TranscribeResponse {
+  string text = 1;
+  string lang = 2;
+}
+
+message NluInfo {
+  // nlu, parser, stop_rule.
+  string source = 1;
+  string lang = 2;
+  // task, skill, status, stop, cancel, yes, no, clarify, refuse ...
+  string kind = 3;
+  double confidence = 4;
+  repeated ScoredLabel acts = 5;
+  repeated SlotSpan slots = 6;
+}
+
+message ScoredLabel {
+  string name = 1;
+  double score = 2;
+}
+
+message SlotSpan {
+  string text = 1;
+  // ROBOT, TARGET, AREA, TYPE ...
+  string label = 2;
+}
+
+message Step {
+  // "skill" or "tool".
+  string kind = 1;
+  string name = 2;
+  // Tools: READ, PROPOSE or STOP; skills: empty.
+  string permission = 3;
+  // One human line: robot, target, why.
+  string detail = 4;
+  bool ok = 5;
+}

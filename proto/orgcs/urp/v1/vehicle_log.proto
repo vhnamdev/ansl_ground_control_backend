@@ -1,0 +1,47 @@
+// URP v1: vehicle flight-log discovery and transfer.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+message VehicleLogEntry {
+  uint32 log_id = 1;
+  uint64 size_bytes = 2;
+  int64 time_unix_ns = 3;
+}
+
+message VehicleLogListRequest {
+  string request_id = 1;
+}
+
+// One message of the list stream on robot.<id>.vlog.list.<request_id>.
+message VehicleLogListResponse {
+  string request_id = 1;
+  reserved 2;
+  string error = 3;
+  bool armed = 4;
+  bool unsupported = 5;
+  VehicleLogEntry entry = 6; // unset on the final message
+  uint32 num_logs = 7;       // total reported by PX4
+  bool done = 8;
+}
+
+message VehicleLogDownloadRequest {
+  string download_id = 1;
+  VehicleLogEntry log = 2;
+}
+
+message VehicleLogDownloadChunk {
+  string download_id = 1;
+  uint64 offset = 2;
+  bytes data = 3;
+  uint64 total_bytes = 4;
+  uint64 received_bytes = 5;
+  bool complete = 6;
+  string error = 7;
+  bool armed = 8;
+  bool unsupported = 9;
+}
+
+message VehicleLogDownloadCancel {
+  string download_id = 1;
+}

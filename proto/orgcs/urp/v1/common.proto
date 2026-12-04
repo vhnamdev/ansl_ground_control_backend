@@ -1,4 +1,4 @@
-// Universal Robot Protocol (URP) v1 — shared primitives.
+// Universal Robot Protocol (URP) v1: shared primitives.
 //
 // Conventions (see docs/protocols/URP_V1.md and ADR-006):
 //   * Positions are WGS84 degrees; altitude always carries an explicit reference.
@@ -17,6 +17,7 @@ enum VehicleType {
   VEHICLE_TYPE_UGV = 1; // Unmanned ground vehicle
   VEHICLE_TYPE_USV = 2; // Unmanned surface vessel
   VEHICLE_TYPE_UAV = 3; // Unmanned aerial vehicle
+  VEHICLE_TYPE_QUADRUPED = 4; // Legged ground vehicle
 }
 
 // Coordinate frame of a vector quantity.

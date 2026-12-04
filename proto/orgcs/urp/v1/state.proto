@@ -1,4 +1,4 @@
-// URP v1 — robot state (latest-value telemetry).
+// URP v1: robot state (latest-value telemetry).
 syntax = "proto3";
 
 package orgcs.urp.v1;
@@ -25,10 +25,16 @@ message ModeState {
 enum OperatingMode {
   OPERATING_MODE_UNSPECIFIED = 0;
   OPERATING_MODE_IDLE = 1;
-  // RC switches select manual driving; it overrides every remote mode.
+  // Human driving. Source arbitration is separate from the selected mode.
   OPERATING_MODE_MANUAL = 2;
   OPERATING_MODE_MISSION = 3;
   OPERATING_MODE_AI = 4;
+}
+
+enum RcLinkState {
+  RC_LINK_STATE_UNSPECIFIED = 0;
+  RC_LINK_STATE_OFF = 1;
+  RC_LINK_STATE_ON = 2;
 }
 
 message RcState {
@@ -36,6 +42,10 @@ message RcState {
   // No RC_CHANNELS for more than 1 s.
   bool stale = 2;
   repeated uint32 channels_us = 3;
+  // Explicit receiver link evidence; RC_CHANNELS alone does not prove TX on/off.
+  RcLinkState link_state = 4;
+  bool link_state_fresh = 5;
+  uint32 link_state_age_ms = 6;
 }
 
 enum ControlSource {
@@ -56,6 +66,8 @@ message ControlStatus {
   bool watchdog_tripped = 5;
   bool estop_engaged = 6;
   ControlSource source = 7;
+  // Fresh receiver epoch; zero means Web authority is unavailable.
+  uint64 manual_authority_epoch = 8;
 }
 
 message MissionProgress {
@@ -68,10 +80,11 @@ message MissionProgress {
   double distance_to_next_m = 7;
 }
 
+// Optional scalars: absent means "not measured"; present 0 is a real measurement.
 message UgvState {
-  double left_wheel_mps = 1;
-  double right_wheel_mps = 2;
-  double steering_angle_deg = 3;
+  optional double left_wheel_mps = 1;
+  optional double right_wheel_mps = 2;
+  optional double steering_angle_deg = 3;
 }
 
 message UsvState {
@@ -124,8 +137,8 @@ message RobotState {
   Vector3 linear_velocity_body_mps = 7;
   // Body-frame angular rate (BODY_FLU), rad/s.
   Vector3 angular_velocity_body_radps = 8;
-  double ground_speed_mps = 9;
-  double course_deg = 10;
+  optional double ground_speed_mps = 9;
+  optional double course_deg = 10;
   BatteryState battery = 11;
   ModeState mode = 12;
   ControlStatus control = 13;

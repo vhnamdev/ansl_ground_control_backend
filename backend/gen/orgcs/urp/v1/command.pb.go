@@ -1,4 +1,4 @@
-// URP v1 — control authority and commands.
+// URP v1: control authority and commands.
 //
 // Safety rules encoded here (see docs/SAFETY_BOUNDARY.md):
 //   * Every command is bound to a lease, except STOP_MOTION which only ever
@@ -313,12 +313,22 @@ func (x *ControlLease) GetAction() LeaseAction {
 }
 
 type VelocitySetpoint struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Frame         Frame                  `protobuf:"varint,1,opt,name=frame,proto3,enum=orgcs.urp.v1.Frame" json:"frame,omitempty"`
-	LinearMps     *Vector3               `protobuf:"bytes,2,opt,name=linear_mps,json=linearMps,proto3" json:"linear_mps,omitempty"`
-	AngularRadps  *Vector3               `protobuf:"bytes,3,opt,name=angular_radps,json=angularRadps,proto3" json:"angular_radps,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Frame        Frame                  `protobuf:"varint,1,opt,name=frame,proto3,enum=orgcs.urp.v1.Frame" json:"frame,omitempty"`
+	LinearMps    *Vector3               `protobuf:"bytes,2,opt,name=linear_mps,json=linearMps,proto3" json:"linear_mps,omitempty"`
+	AngularRadps *Vector3               `protobuf:"bytes,3,opt,name=angular_radps,json=angularRadps,proto3" json:"angular_radps,omitempty"`
+	// Fresh browser input identity; required by WEB_RC_EXCLUSIVE. No retries.
+	InputSessionId string `protobuf:"bytes,4,opt,name=input_session_id,json=inputSessionId,proto3" json:"input_session_id,omitempty"`
+	InputBegin     bool   `protobuf:"varint,5,opt,name=input_begin,json=inputBegin,proto3" json:"input_begin,omitempty"`
+	// Terminal, zero-valued release for this input identity.
+	InputEnd bool `protobuf:"varint,6,opt,name=input_end,json=inputEnd,proto3" json:"input_end,omitempty"`
+	// Receiver authority epoch captured by the explicit Enable action.
+	AuthorityEpoch uint64 `protobuf:"varint,7,opt,name=authority_epoch,json=authorityEpoch,proto3" json:"authority_epoch,omitempty"`
+	// Browser order and original deadline survive HTTP arrival reordering/delay.
+	InputSequence        uint64 `protobuf:"varint,8,opt,name=input_sequence,json=inputSequence,proto3" json:"input_sequence,omitempty"`
+	InputExpiresAtUnixNs int64  `protobuf:"varint,9,opt,name=input_expires_at_unix_ns,json=inputExpiresAtUnixNs,proto3" json:"input_expires_at_unix_ns,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *VelocitySetpoint) Reset() {
@@ -370,6 +380,48 @@ func (x *VelocitySetpoint) GetAngularRadps() *Vector3 {
 		return x.AngularRadps
 	}
 	return nil
+}
+
+func (x *VelocitySetpoint) GetInputSessionId() string {
+	if x != nil {
+		return x.InputSessionId
+	}
+	return ""
+}
+
+func (x *VelocitySetpoint) GetInputBegin() bool {
+	if x != nil {
+		return x.InputBegin
+	}
+	return false
+}
+
+func (x *VelocitySetpoint) GetInputEnd() bool {
+	if x != nil {
+		return x.InputEnd
+	}
+	return false
+}
+
+func (x *VelocitySetpoint) GetAuthorityEpoch() uint64 {
+	if x != nil {
+		return x.AuthorityEpoch
+	}
+	return 0
+}
+
+func (x *VelocitySetpoint) GetInputSequence() uint64 {
+	if x != nil {
+		return x.InputSequence
+	}
+	return 0
+}
+
+func (x *VelocitySetpoint) GetInputExpiresAtUnixNs() int64 {
+	if x != nil {
+		return x.InputExpiresAtUnixNs
+	}
+	return 0
 }
 
 type HoldCommand struct {
@@ -844,7 +896,7 @@ func (*LandCommand) Descriptor() ([]byte, []int) {
 	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{13}
 }
 
-// Web-selected operating mode. MANUAL is never set remotely: it follows the RC.
+// Web-selected operating mode; selecting a mode never arms the vehicle.
 type SetOperatingModeCommand struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Mode          OperatingMode          `protobuf:"varint,1,opt,name=mode,proto3,enum=orgcs.urp.v1.OperatingMode" json:"mode,omitempty"`
@@ -945,6 +997,183 @@ func (x *SetParameterCommand) GetValue() float64 {
 	return 0
 }
 
+// Starts the compass calibration, or cancels a running one (cancel = true).
+// The edge refuses a start while armed or while a mission/manual drive is
+// active; progress is reported as robot events calibration.*.
+type CompassCalibrationCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cancel        bool                   `protobuf:"varint,1,opt,name=cancel,proto3" json:"cancel,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompassCalibrationCommand) Reset() {
+	*x = CompassCalibrationCommand{}
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompassCalibrationCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompassCalibrationCommand) ProtoMessage() {}
+
+func (x *CompassCalibrationCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompassCalibrationCommand.ProtoReflect.Descriptor instead.
+func (*CompassCalibrationCommand) Descriptor() ([]byte, []int) {
+	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CompassCalibrationCommand) GetCancel() bool {
+	if x != nil {
+		return x.Cancel
+	}
+	return false
+}
+
+// Align this robot's SLAM frame to a shared team frame (indoor, no GPS). The edge applies the
+// 2D transform to its SLAM pose before feeding PX4 (external vision), so every robot aligned to
+// the same reference reports positions in one frame. Valid only for the SLAM session it was
+// computed in: when the robot's SLAM restarts, the edge stops feeding PX4 until re-aligned.
+// Disarmed only. identity (all zero) with reference_robot_id = own id = "use my own frame".
+type SetFrameAlignmentCommand struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Pose of this robot's SLAM frame in the reference frame.
+	XM     float64 `protobuf:"fixed64,1,opt,name=x_m,json=xM,proto3" json:"x_m,omitempty"`
+	YM     float64 `protobuf:"fixed64,2,opt,name=y_m,json=yM,proto3" json:"y_m,omitempty"`
+	YawRad float64 `protobuf:"fixed64,3,opt,name=yaw_rad,json=yawRad,proto3" json:"yaw_rad,omitempty"`
+	// Robot whose SLAM frame is the shared frame.
+	ReferenceRobotId string `protobuf:"bytes,4,opt,name=reference_robot_id,json=referenceRobotId,proto3" json:"reference_robot_id,omitempty"`
+	// This robot's SLAM session (reset counter) the transform was computed for.
+	SlamSession uint32 `protobuf:"varint,5,opt,name=slam_session,json=slamSession,proto3" json:"slam_session,omitempty"`
+	// Clear the alignment (back to the robot's own frame).
+	Clear         bool `protobuf:"varint,6,opt,name=clear,proto3" json:"clear,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetFrameAlignmentCommand) Reset() {
+	*x = SetFrameAlignmentCommand{}
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetFrameAlignmentCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetFrameAlignmentCommand) ProtoMessage() {}
+
+func (x *SetFrameAlignmentCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetFrameAlignmentCommand.ProtoReflect.Descriptor instead.
+func (*SetFrameAlignmentCommand) Descriptor() ([]byte, []int) {
+	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetFrameAlignmentCommand) GetXM() float64 {
+	if x != nil {
+		return x.XM
+	}
+	return 0
+}
+
+func (x *SetFrameAlignmentCommand) GetYM() float64 {
+	if x != nil {
+		return x.YM
+	}
+	return 0
+}
+
+func (x *SetFrameAlignmentCommand) GetYawRad() float64 {
+	if x != nil {
+		return x.YawRad
+	}
+	return 0
+}
+
+func (x *SetFrameAlignmentCommand) GetReferenceRobotId() string {
+	if x != nil {
+		return x.ReferenceRobotId
+	}
+	return ""
+}
+
+func (x *SetFrameAlignmentCommand) GetSlamSession() uint32 {
+	if x != nil {
+		return x.SlamSession
+	}
+	return 0
+}
+
+func (x *SetFrameAlignmentCommand) GetClear() bool {
+	if x != nil {
+		return x.Clear
+	}
+	return false
+}
+
+// Clears only the 2D occupancy grid; SLAM and navigation frames keep running.
+type ResetLocalMapCommand struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetLocalMapCommand) Reset() {
+	*x = ResetLocalMapCommand{}
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetLocalMapCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetLocalMapCommand) ProtoMessage() {}
+
+func (x *ResetLocalMapCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetLocalMapCommand.ProtoReflect.Descriptor instead.
+func (*ResetLocalMapCommand) Descriptor() ([]byte, []int) {
+	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{18}
+}
+
 type CommandEnvelope struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	CommandId  string                 `protobuf:"bytes,1,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
@@ -975,6 +1204,9 @@ type CommandEnvelope struct {
 	//	*CommandEnvelope_Land
 	//	*CommandEnvelope_SetOperatingMode
 	//	*CommandEnvelope_SetParameter
+	//	*CommandEnvelope_CompassCalibration
+	//	*CommandEnvelope_SetFrameAlignment
+	//	*CommandEnvelope_ResetLocalMap
 	Command       isCommandEnvelope_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -982,7 +1214,7 @@ type CommandEnvelope struct {
 
 func (x *CommandEnvelope) Reset() {
 	*x = CommandEnvelope{}
-	mi := &file_orgcs_urp_v1_command_proto_msgTypes[16]
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +1226,7 @@ func (x *CommandEnvelope) String() string {
 func (*CommandEnvelope) ProtoMessage() {}
 
 func (x *CommandEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_urp_v1_command_proto_msgTypes[16]
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +1239,7 @@ func (x *CommandEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandEnvelope.ProtoReflect.Descriptor instead.
 func (*CommandEnvelope) Descriptor() ([]byte, []int) {
-	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{16}
+	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CommandEnvelope) GetCommandId() string {
@@ -1215,6 +1447,33 @@ func (x *CommandEnvelope) GetSetParameter() *SetParameterCommand {
 	return nil
 }
 
+func (x *CommandEnvelope) GetCompassCalibration() *CompassCalibrationCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_CompassCalibration); ok {
+			return x.CompassCalibration
+		}
+	}
+	return nil
+}
+
+func (x *CommandEnvelope) GetSetFrameAlignment() *SetFrameAlignmentCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_SetFrameAlignment); ok {
+			return x.SetFrameAlignment
+		}
+	}
+	return nil
+}
+
+func (x *CommandEnvelope) GetResetLocalMap() *ResetLocalMapCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_ResetLocalMap); ok {
+			return x.ResetLocalMap
+		}
+	}
+	return nil
+}
+
 type isCommandEnvelope_Command interface {
 	isCommandEnvelope_Command()
 }
@@ -1279,6 +1538,18 @@ type CommandEnvelope_SetParameter struct {
 	SetParameter *SetParameterCommand `protobuf:"bytes,34,opt,name=set_parameter,json=setParameter,proto3,oneof"`
 }
 
+type CommandEnvelope_CompassCalibration struct {
+	CompassCalibration *CompassCalibrationCommand `protobuf:"bytes,35,opt,name=compass_calibration,json=compassCalibration,proto3,oneof"`
+}
+
+type CommandEnvelope_SetFrameAlignment struct {
+	SetFrameAlignment *SetFrameAlignmentCommand `protobuf:"bytes,36,opt,name=set_frame_alignment,json=setFrameAlignment,proto3,oneof"`
+}
+
+type CommandEnvelope_ResetLocalMap struct {
+	ResetLocalMap *ResetLocalMapCommand `protobuf:"bytes,37,opt,name=reset_local_map,json=resetLocalMap,proto3,oneof"`
+}
+
 func (*CommandEnvelope_Velocity) isCommandEnvelope_Command() {}
 
 func (*CommandEnvelope_Hold) isCommandEnvelope_Command() {}
@@ -1309,6 +1580,12 @@ func (*CommandEnvelope_SetOperatingMode) isCommandEnvelope_Command() {}
 
 func (*CommandEnvelope_SetParameter) isCommandEnvelope_Command() {}
 
+func (*CommandEnvelope_CompassCalibration) isCommandEnvelope_Command() {}
+
+func (*CommandEnvelope_SetFrameAlignment) isCommandEnvelope_Command() {}
+
+func (*CommandEnvelope_ResetLocalMap) isCommandEnvelope_Command() {}
+
 // Reply to a command request; also published on robot.<id>.control.ack for
 // setpoint rejections so the UI can surface them.
 type CommandAck struct {
@@ -1325,7 +1602,7 @@ type CommandAck struct {
 
 func (x *CommandAck) Reset() {
 	*x = CommandAck{}
-	mi := &file_orgcs_urp_v1_command_proto_msgTypes[17]
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1337,7 +1614,7 @@ func (x *CommandAck) String() string {
 func (*CommandAck) ProtoMessage() {}
 
 func (x *CommandAck) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_urp_v1_command_proto_msgTypes[17]
+	mi := &file_orgcs_urp_v1_command_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1350,7 +1627,7 @@ func (x *CommandAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandAck.ProtoReflect.Descriptor instead.
 func (*CommandAck) Descriptor() ([]byte, []int) {
-	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{17}
+	return file_orgcs_urp_v1_command_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CommandAck) GetHeader() *Header {
@@ -1408,12 +1685,19 @@ const file_orgcs_urp_v1_command_proto_rawDesc = "" +
 	"\x11issued_at_unix_ns\x18\x04 \x01(\x03R\x0eissuedAtUnixNs\x12+\n" +
 	"\x12expires_at_unix_ns\x18\x05 \x01(\x03R\x0fexpiresAtUnixNs\x12\x15\n" +
 	"\x06ttl_ms\x18\x06 \x01(\rR\x05ttlMs\x121\n" +
-	"\x06action\x18\a \x01(\x0e2\x19.orgcs.urp.v1.LeaseActionR\x06action\"\xaf\x01\n" +
+	"\x06action\x18\a \x01(\x0e2\x19.orgcs.urp.v1.LeaseActionR\x06action\"\x9f\x03\n" +
 	"\x10VelocitySetpoint\x12)\n" +
 	"\x05frame\x18\x01 \x01(\x0e2\x13.orgcs.urp.v1.FrameR\x05frame\x124\n" +
 	"\n" +
 	"linear_mps\x18\x02 \x01(\v2\x15.orgcs.urp.v1.Vector3R\tlinearMps\x12:\n" +
-	"\rangular_radps\x18\x03 \x01(\v2\x15.orgcs.urp.v1.Vector3R\fangularRadps\"\r\n" +
+	"\rangular_radps\x18\x03 \x01(\v2\x15.orgcs.urp.v1.Vector3R\fangularRadps\x12(\n" +
+	"\x10input_session_id\x18\x04 \x01(\tR\x0einputSessionId\x12\x1f\n" +
+	"\vinput_begin\x18\x05 \x01(\bR\n" +
+	"inputBegin\x12\x1b\n" +
+	"\tinput_end\x18\x06 \x01(\bR\binputEnd\x12'\n" +
+	"\x0fauthority_epoch\x18\a \x01(\x04R\x0eauthorityEpoch\x12%\n" +
+	"\x0einput_sequence\x18\b \x01(\x04R\rinputSequence\x126\n" +
+	"\x18input_expires_at_unix_ns\x18\t \x01(\x03R\x14inputExpiresAtUnixNs\"\r\n" +
 	"\vHoldCommand\"\x13\n" +
 	"\x11StopMotionCommand\"$\n" +
 	"\x0eSetModeCommand\x12\x12\n" +
@@ -1437,8 +1721,17 @@ const file_orgcs_urp_v1_command_proto_rawDesc = "" +
 	"\x04mode\x18\x01 \x01(\x0e2\x1b.orgcs.urp.v1.OperatingModeR\x04mode\"?\n" +
 	"\x13SetParameterCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x01R\x05value\"\x90\n" +
-	"\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value\"3\n" +
+	"\x19CompassCalibrationCommand\x12\x16\n" +
+	"\x06cancel\x18\x01 \x01(\bR\x06cancel\"\xbc\x01\n" +
+	"\x18SetFrameAlignmentCommand\x12\x0f\n" +
+	"\x03x_m\x18\x01 \x01(\x01R\x02xM\x12\x0f\n" +
+	"\x03y_m\x18\x02 \x01(\x01R\x02yM\x12\x17\n" +
+	"\ayaw_rad\x18\x03 \x01(\x01R\x06yawRad\x12,\n" +
+	"\x12reference_robot_id\x18\x04 \x01(\tR\x10referenceRobotId\x12!\n" +
+	"\fslam_session\x18\x05 \x01(\rR\vslamSession\x12\x14\n" +
+	"\x05clear\x18\x06 \x01(\bR\x05clear\"\x16\n" +
+	"\x14ResetLocalMapCommand\"\x94\f\n" +
 	"\x0fCommandEnvelope\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x19\n" +
@@ -1467,7 +1760,10 @@ const file_orgcs_urp_v1_command_proto_rawDesc = "" +
 	"\atakeoff\x18\x1f \x01(\v2\x1c.orgcs.urp.v1.TakeoffCommandH\x00R\atakeoff\x12/\n" +
 	"\x04land\x18  \x01(\v2\x19.orgcs.urp.v1.LandCommandH\x00R\x04land\x12U\n" +
 	"\x12set_operating_mode\x18! \x01(\v2%.orgcs.urp.v1.SetOperatingModeCommandH\x00R\x10setOperatingMode\x12H\n" +
-	"\rset_parameter\x18\" \x01(\v2!.orgcs.urp.v1.SetParameterCommandH\x00R\fsetParameterB\t\n" +
+	"\rset_parameter\x18\" \x01(\v2!.orgcs.urp.v1.SetParameterCommandH\x00R\fsetParameter\x12Z\n" +
+	"\x13compass_calibration\x18# \x01(\v2'.orgcs.urp.v1.CompassCalibrationCommandH\x00R\x12compassCalibration\x12X\n" +
+	"\x13set_frame_alignment\x18$ \x01(\v2&.orgcs.urp.v1.SetFrameAlignmentCommandH\x00R\x11setFrameAlignment\x12L\n" +
+	"\x0freset_local_map\x18% \x01(\v2\".orgcs.urp.v1.ResetLocalMapCommandH\x00R\rresetLocalMapB\t\n" +
 	"\acommand\"\xf3\x01\n" +
 	"\n" +
 	"CommandAck\x12,\n" +
@@ -1519,40 +1815,43 @@ func file_orgcs_urp_v1_command_proto_rawDescGZIP() []byte {
 }
 
 var file_orgcs_urp_v1_command_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_orgcs_urp_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_orgcs_urp_v1_command_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_orgcs_urp_v1_command_proto_goTypes = []any{
-	(LeaseAction)(0),                // 0: orgcs.urp.v1.LeaseAction
-	(AckStatus)(0),                  // 1: orgcs.urp.v1.AckStatus
-	(RejectReason)(0),               // 2: orgcs.urp.v1.RejectReason
-	(*ControlLease)(nil),            // 3: orgcs.urp.v1.ControlLease
-	(*VelocitySetpoint)(nil),        // 4: orgcs.urp.v1.VelocitySetpoint
-	(*HoldCommand)(nil),             // 5: orgcs.urp.v1.HoldCommand
-	(*StopMotionCommand)(nil),       // 6: orgcs.urp.v1.StopMotionCommand
-	(*SetModeCommand)(nil),          // 7: orgcs.urp.v1.SetModeCommand
-	(*ArmCommand)(nil),              // 8: orgcs.urp.v1.ArmCommand
-	(*DisarmCommand)(nil),           // 9: orgcs.urp.v1.DisarmCommand
-	(*MissionStartCommand)(nil),     // 10: orgcs.urp.v1.MissionStartCommand
-	(*MissionPauseCommand)(nil),     // 11: orgcs.urp.v1.MissionPauseCommand
-	(*MissionResumeCommand)(nil),    // 12: orgcs.urp.v1.MissionResumeCommand
-	(*MissionAbortCommand)(nil),     // 13: orgcs.urp.v1.MissionAbortCommand
-	(*ReturnHomeCommand)(nil),       // 14: orgcs.urp.v1.ReturnHomeCommand
-	(*TakeoffCommand)(nil),          // 15: orgcs.urp.v1.TakeoffCommand
-	(*LandCommand)(nil),             // 16: orgcs.urp.v1.LandCommand
-	(*SetOperatingModeCommand)(nil), // 17: orgcs.urp.v1.SetOperatingModeCommand
-	(*SetParameterCommand)(nil),     // 18: orgcs.urp.v1.SetParameterCommand
-	(*CommandEnvelope)(nil),         // 19: orgcs.urp.v1.CommandEnvelope
-	(*CommandAck)(nil),              // 20: orgcs.urp.v1.CommandAck
-	(Frame)(0),                      // 21: orgcs.urp.v1.Frame
-	(*Vector3)(nil),                 // 22: orgcs.urp.v1.Vector3
-	(OperatingMode)(0),              // 23: orgcs.urp.v1.OperatingMode
-	(*Header)(nil),                  // 24: orgcs.urp.v1.Header
+	(LeaseAction)(0),                  // 0: orgcs.urp.v1.LeaseAction
+	(AckStatus)(0),                    // 1: orgcs.urp.v1.AckStatus
+	(RejectReason)(0),                 // 2: orgcs.urp.v1.RejectReason
+	(*ControlLease)(nil),              // 3: orgcs.urp.v1.ControlLease
+	(*VelocitySetpoint)(nil),          // 4: orgcs.urp.v1.VelocitySetpoint
+	(*HoldCommand)(nil),               // 5: orgcs.urp.v1.HoldCommand
+	(*StopMotionCommand)(nil),         // 6: orgcs.urp.v1.StopMotionCommand
+	(*SetModeCommand)(nil),            // 7: orgcs.urp.v1.SetModeCommand
+	(*ArmCommand)(nil),                // 8: orgcs.urp.v1.ArmCommand
+	(*DisarmCommand)(nil),             // 9: orgcs.urp.v1.DisarmCommand
+	(*MissionStartCommand)(nil),       // 10: orgcs.urp.v1.MissionStartCommand
+	(*MissionPauseCommand)(nil),       // 11: orgcs.urp.v1.MissionPauseCommand
+	(*MissionResumeCommand)(nil),      // 12: orgcs.urp.v1.MissionResumeCommand
+	(*MissionAbortCommand)(nil),       // 13: orgcs.urp.v1.MissionAbortCommand
+	(*ReturnHomeCommand)(nil),         // 14: orgcs.urp.v1.ReturnHomeCommand
+	(*TakeoffCommand)(nil),            // 15: orgcs.urp.v1.TakeoffCommand
+	(*LandCommand)(nil),               // 16: orgcs.urp.v1.LandCommand
+	(*SetOperatingModeCommand)(nil),   // 17: orgcs.urp.v1.SetOperatingModeCommand
+	(*SetParameterCommand)(nil),       // 18: orgcs.urp.v1.SetParameterCommand
+	(*CompassCalibrationCommand)(nil), // 19: orgcs.urp.v1.CompassCalibrationCommand
+	(*SetFrameAlignmentCommand)(nil),  // 20: orgcs.urp.v1.SetFrameAlignmentCommand
+	(*ResetLocalMapCommand)(nil),      // 21: orgcs.urp.v1.ResetLocalMapCommand
+	(*CommandEnvelope)(nil),           // 22: orgcs.urp.v1.CommandEnvelope
+	(*CommandAck)(nil),                // 23: orgcs.urp.v1.CommandAck
+	(Frame)(0),                        // 24: orgcs.urp.v1.Frame
+	(*Vector3)(nil),                   // 25: orgcs.urp.v1.Vector3
+	(OperatingMode)(0),                // 26: orgcs.urp.v1.OperatingMode
+	(*Header)(nil),                    // 27: orgcs.urp.v1.Header
 }
 var file_orgcs_urp_v1_command_proto_depIdxs = []int32{
 	0,  // 0: orgcs.urp.v1.ControlLease.action:type_name -> orgcs.urp.v1.LeaseAction
-	21, // 1: orgcs.urp.v1.VelocitySetpoint.frame:type_name -> orgcs.urp.v1.Frame
-	22, // 2: orgcs.urp.v1.VelocitySetpoint.linear_mps:type_name -> orgcs.urp.v1.Vector3
-	22, // 3: orgcs.urp.v1.VelocitySetpoint.angular_radps:type_name -> orgcs.urp.v1.Vector3
-	23, // 4: orgcs.urp.v1.SetOperatingModeCommand.mode:type_name -> orgcs.urp.v1.OperatingMode
+	24, // 1: orgcs.urp.v1.VelocitySetpoint.frame:type_name -> orgcs.urp.v1.Frame
+	25, // 2: orgcs.urp.v1.VelocitySetpoint.linear_mps:type_name -> orgcs.urp.v1.Vector3
+	25, // 3: orgcs.urp.v1.VelocitySetpoint.angular_radps:type_name -> orgcs.urp.v1.Vector3
+	26, // 4: orgcs.urp.v1.SetOperatingModeCommand.mode:type_name -> orgcs.urp.v1.OperatingMode
 	4,  // 5: orgcs.urp.v1.CommandEnvelope.velocity:type_name -> orgcs.urp.v1.VelocitySetpoint
 	5,  // 6: orgcs.urp.v1.CommandEnvelope.hold:type_name -> orgcs.urp.v1.HoldCommand
 	6,  // 7: orgcs.urp.v1.CommandEnvelope.stop_motion:type_name -> orgcs.urp.v1.StopMotionCommand
@@ -1568,14 +1867,17 @@ var file_orgcs_urp_v1_command_proto_depIdxs = []int32{
 	16, // 17: orgcs.urp.v1.CommandEnvelope.land:type_name -> orgcs.urp.v1.LandCommand
 	17, // 18: orgcs.urp.v1.CommandEnvelope.set_operating_mode:type_name -> orgcs.urp.v1.SetOperatingModeCommand
 	18, // 19: orgcs.urp.v1.CommandEnvelope.set_parameter:type_name -> orgcs.urp.v1.SetParameterCommand
-	24, // 20: orgcs.urp.v1.CommandAck.header:type_name -> orgcs.urp.v1.Header
-	1,  // 21: orgcs.urp.v1.CommandAck.status:type_name -> orgcs.urp.v1.AckStatus
-	2,  // 22: orgcs.urp.v1.CommandAck.reason:type_name -> orgcs.urp.v1.RejectReason
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	19, // 20: orgcs.urp.v1.CommandEnvelope.compass_calibration:type_name -> orgcs.urp.v1.CompassCalibrationCommand
+	20, // 21: orgcs.urp.v1.CommandEnvelope.set_frame_alignment:type_name -> orgcs.urp.v1.SetFrameAlignmentCommand
+	21, // 22: orgcs.urp.v1.CommandEnvelope.reset_local_map:type_name -> orgcs.urp.v1.ResetLocalMapCommand
+	27, // 23: orgcs.urp.v1.CommandAck.header:type_name -> orgcs.urp.v1.Header
+	1,  // 24: orgcs.urp.v1.CommandAck.status:type_name -> orgcs.urp.v1.AckStatus
+	2,  // 25: orgcs.urp.v1.CommandAck.reason:type_name -> orgcs.urp.v1.RejectReason
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_urp_v1_command_proto_init() }
@@ -1585,7 +1887,7 @@ func file_orgcs_urp_v1_command_proto_init() {
 	}
 	file_orgcs_urp_v1_common_proto_init()
 	file_orgcs_urp_v1_state_proto_init()
-	file_orgcs_urp_v1_command_proto_msgTypes[16].OneofWrappers = []any{
+	file_orgcs_urp_v1_command_proto_msgTypes[19].OneofWrappers = []any{
 		(*CommandEnvelope_Velocity)(nil),
 		(*CommandEnvelope_Hold)(nil),
 		(*CommandEnvelope_StopMotion)(nil),
@@ -1601,6 +1903,9 @@ func file_orgcs_urp_v1_command_proto_init() {
 		(*CommandEnvelope_Land)(nil),
 		(*CommandEnvelope_SetOperatingMode)(nil),
 		(*CommandEnvelope_SetParameter)(nil),
+		(*CommandEnvelope_CompassCalibration)(nil),
+		(*CommandEnvelope_SetFrameAlignment)(nil),
+		(*CommandEnvelope_ResetLocalMap)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1608,7 +1913,7 @@ func file_orgcs_urp_v1_command_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_urp_v1_command_proto_rawDesc), len(file_orgcs_urp_v1_command_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   18,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

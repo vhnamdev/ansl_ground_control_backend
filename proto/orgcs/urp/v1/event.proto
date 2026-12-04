@@ -1,4 +1,4 @@
-// URP v1 — discrete robot events (persisted via JetStream).
+// URP v1: discrete robot events (persisted via JetStream).
 syntax = "proto3";
 
 package orgcs.urp.v1;

@@ -25,6 +25,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// FleetServiceName is the fully-qualified name of the FleetService service.
 	FleetServiceName = "orgcs.api.v1.FleetService"
+	// EnrollmentServiceName is the fully-qualified name of the EnrollmentService service.
+	EnrollmentServiceName = "orgcs.api.v1.EnrollmentService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -35,6 +37,21 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// FleetServiceGetRobotConfigurationProcedure is the fully-qualified name of the FleetService's
+	// GetRobotConfiguration RPC.
+	FleetServiceGetRobotConfigurationProcedure = "/orgcs.api.v1.FleetService/GetRobotConfiguration"
+	// FleetServiceValidateRobotConfigurationProcedure is the fully-qualified name of the FleetService's
+	// ValidateRobotConfiguration RPC.
+	FleetServiceValidateRobotConfigurationProcedure = "/orgcs.api.v1.FleetService/ValidateRobotConfiguration"
+	// FleetServiceSaveRobotConfigurationProcedure is the fully-qualified name of the FleetService's
+	// SaveRobotConfiguration RPC.
+	FleetServiceSaveRobotConfigurationProcedure = "/orgcs.api.v1.FleetService/SaveRobotConfiguration"
+	// FleetServiceListRobotConfigurationRevisionsProcedure is the fully-qualified name of the
+	// FleetService's ListRobotConfigurationRevisions RPC.
+	FleetServiceListRobotConfigurationRevisionsProcedure = "/orgcs.api.v1.FleetService/ListRobotConfigurationRevisions"
+	// FleetServiceRestoreRobotConfigurationProcedure is the fully-qualified name of the FleetService's
+	// RestoreRobotConfiguration RPC.
+	FleetServiceRestoreRobotConfigurationProcedure = "/orgcs.api.v1.FleetService/RestoreRobotConfiguration"
 	// FleetServiceListRobotsProcedure is the fully-qualified name of the FleetService's ListRobots RPC.
 	FleetServiceListRobotsProcedure = "/orgcs.api.v1.FleetService/ListRobots"
 	// FleetServiceGetRobotProcedure is the fully-qualified name of the FleetService's GetRobot RPC.
@@ -64,10 +81,22 @@ const (
 	// FleetServiceRevokeRobotKeyProcedure is the fully-qualified name of the FleetService's
 	// RevokeRobotKey RPC.
 	FleetServiceRevokeRobotKeyProcedure = "/orgcs.api.v1.FleetService/RevokeRobotKey"
+	// FleetServiceCreateEnrollmentCodeProcedure is the fully-qualified name of the FleetService's
+	// CreateEnrollmentCode RPC.
+	FleetServiceCreateEnrollmentCodeProcedure = "/orgcs.api.v1.FleetService/CreateEnrollmentCode"
+	// EnrollmentServiceEnrollProcedure is the fully-qualified name of the EnrollmentService's Enroll
+	// RPC.
+	EnrollmentServiceEnrollProcedure = "/orgcs.api.v1.EnrollmentService/Enroll"
 )
 
 // FleetServiceClient is a client for the orgcs.api.v1.FleetService service.
 type FleetServiceClient interface {
+	// Versioned desired configuration only; no edge deployment or activation.
+	GetRobotConfiguration(context.Context, *connect.Request[v1.GetRobotConfigurationRequest]) (*connect.Response[v1.GetRobotConfigurationResponse], error)
+	ValidateRobotConfiguration(context.Context, *connect.Request[v1.ValidateRobotConfigurationRequest]) (*connect.Response[v1.ValidateRobotConfigurationResponse], error)
+	SaveRobotConfiguration(context.Context, *connect.Request[v1.SaveRobotConfigurationRequest]) (*connect.Response[v1.SaveRobotConfigurationResponse], error)
+	ListRobotConfigurationRevisions(context.Context, *connect.Request[v1.ListRobotConfigurationRevisionsRequest]) (*connect.Response[v1.ListRobotConfigurationRevisionsResponse], error)
+	RestoreRobotConfiguration(context.Context, *connect.Request[v1.RestoreRobotConfigurationRequest]) (*connect.Response[v1.RestoreRobotConfigurationResponse], error)
 	ListRobots(context.Context, *connect.Request[v1.ListRobotsRequest]) (*connect.Response[v1.ListRobotsResponse], error)
 	GetRobot(context.Context, *connect.Request[v1.GetRobotRequest]) (*connect.Response[v1.GetRobotResponse], error)
 	// Member: create a robot record. The caller becomes its owner. The robot's
@@ -88,6 +117,8 @@ type FleetServiceClient interface {
 	SetRobotKey(context.Context, *connect.Request[v1.SetRobotKeyRequest]) (*connect.Response[v1.SetRobotKeyResponse], error)
 	// Owner or admin: revoke the robot's key; it is disconnected.
 	RevokeRobotKey(context.Context, *connect.Request[v1.RevokeRobotKeyRequest]) (*connect.Response[v1.RevokeRobotKeyResponse], error)
+	// Owner: create a ten-minute, single-use code for robot-side enrollment.
+	CreateEnrollmentCode(context.Context, *connect.Request[v1.CreateEnrollmentCodeRequest]) (*connect.Response[v1.CreateEnrollmentCodeResponse], error)
 }
 
 // NewFleetServiceClient constructs a client for the orgcs.api.v1.FleetService service. By default,
@@ -101,6 +132,36 @@ func NewFleetServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	fleetServiceMethods := v1.File_orgcs_api_v1_fleet_service_proto.Services().ByName("FleetService").Methods()
 	return &fleetServiceClient{
+		getRobotConfiguration: connect.NewClient[v1.GetRobotConfigurationRequest, v1.GetRobotConfigurationResponse](
+			httpClient,
+			baseURL+FleetServiceGetRobotConfigurationProcedure,
+			connect.WithSchema(fleetServiceMethods.ByName("GetRobotConfiguration")),
+			connect.WithClientOptions(opts...),
+		),
+		validateRobotConfiguration: connect.NewClient[v1.ValidateRobotConfigurationRequest, v1.ValidateRobotConfigurationResponse](
+			httpClient,
+			baseURL+FleetServiceValidateRobotConfigurationProcedure,
+			connect.WithSchema(fleetServiceMethods.ByName("ValidateRobotConfiguration")),
+			connect.WithClientOptions(opts...),
+		),
+		saveRobotConfiguration: connect.NewClient[v1.SaveRobotConfigurationRequest, v1.SaveRobotConfigurationResponse](
+			httpClient,
+			baseURL+FleetServiceSaveRobotConfigurationProcedure,
+			connect.WithSchema(fleetServiceMethods.ByName("SaveRobotConfiguration")),
+			connect.WithClientOptions(opts...),
+		),
+		listRobotConfigurationRevisions: connect.NewClient[v1.ListRobotConfigurationRevisionsRequest, v1.ListRobotConfigurationRevisionsResponse](
+			httpClient,
+			baseURL+FleetServiceListRobotConfigurationRevisionsProcedure,
+			connect.WithSchema(fleetServiceMethods.ByName("ListRobotConfigurationRevisions")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreRobotConfiguration: connect.NewClient[v1.RestoreRobotConfigurationRequest, v1.RestoreRobotConfigurationResponse](
+			httpClient,
+			baseURL+FleetServiceRestoreRobotConfigurationProcedure,
+			connect.WithSchema(fleetServiceMethods.ByName("RestoreRobotConfiguration")),
+			connect.WithClientOptions(opts...),
+		),
 		listRobots: connect.NewClient[v1.ListRobotsRequest, v1.ListRobotsResponse](
 			httpClient,
 			baseURL+FleetServiceListRobotsProcedure,
@@ -167,22 +228,59 @@ func NewFleetServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(fleetServiceMethods.ByName("RevokeRobotKey")),
 			connect.WithClientOptions(opts...),
 		),
+		createEnrollmentCode: connect.NewClient[v1.CreateEnrollmentCodeRequest, v1.CreateEnrollmentCodeResponse](
+			httpClient,
+			baseURL+FleetServiceCreateEnrollmentCodeProcedure,
+			connect.WithSchema(fleetServiceMethods.ByName("CreateEnrollmentCode")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // fleetServiceClient implements FleetServiceClient.
 type fleetServiceClient struct {
-	listRobots      *connect.Client[v1.ListRobotsRequest, v1.ListRobotsResponse]
-	getRobot        *connect.Client[v1.GetRobotRequest, v1.GetRobotResponse]
-	registerRobot   *connect.Client[v1.RegisterRobotRequest, v1.RegisterRobotResponse]
-	updateRobot     *connect.Client[v1.UpdateRobotRequest, v1.UpdateRobotResponse]
-	setRobotEnabled *connect.Client[v1.SetRobotEnabledRequest, v1.SetRobotEnabledResponse]
-	watchFleet      *connect.Client[v1.WatchFleetRequest, v1.WatchFleetResponse]
-	shareRobot      *connect.Client[v1.ShareRobotRequest, v1.ShareRobotResponse]
-	unshareRobot    *connect.Client[v1.UnshareRobotRequest, v1.UnshareRobotResponse]
-	transferRobot   *connect.Client[v1.TransferRobotRequest, v1.TransferRobotResponse]
-	setRobotKey     *connect.Client[v1.SetRobotKeyRequest, v1.SetRobotKeyResponse]
-	revokeRobotKey  *connect.Client[v1.RevokeRobotKeyRequest, v1.RevokeRobotKeyResponse]
+	getRobotConfiguration           *connect.Client[v1.GetRobotConfigurationRequest, v1.GetRobotConfigurationResponse]
+	validateRobotConfiguration      *connect.Client[v1.ValidateRobotConfigurationRequest, v1.ValidateRobotConfigurationResponse]
+	saveRobotConfiguration          *connect.Client[v1.SaveRobotConfigurationRequest, v1.SaveRobotConfigurationResponse]
+	listRobotConfigurationRevisions *connect.Client[v1.ListRobotConfigurationRevisionsRequest, v1.ListRobotConfigurationRevisionsResponse]
+	restoreRobotConfiguration       *connect.Client[v1.RestoreRobotConfigurationRequest, v1.RestoreRobotConfigurationResponse]
+	listRobots                      *connect.Client[v1.ListRobotsRequest, v1.ListRobotsResponse]
+	getRobot                        *connect.Client[v1.GetRobotRequest, v1.GetRobotResponse]
+	registerRobot                   *connect.Client[v1.RegisterRobotRequest, v1.RegisterRobotResponse]
+	updateRobot                     *connect.Client[v1.UpdateRobotRequest, v1.UpdateRobotResponse]
+	setRobotEnabled                 *connect.Client[v1.SetRobotEnabledRequest, v1.SetRobotEnabledResponse]
+	watchFleet                      *connect.Client[v1.WatchFleetRequest, v1.WatchFleetResponse]
+	shareRobot                      *connect.Client[v1.ShareRobotRequest, v1.ShareRobotResponse]
+	unshareRobot                    *connect.Client[v1.UnshareRobotRequest, v1.UnshareRobotResponse]
+	transferRobot                   *connect.Client[v1.TransferRobotRequest, v1.TransferRobotResponse]
+	setRobotKey                     *connect.Client[v1.SetRobotKeyRequest, v1.SetRobotKeyResponse]
+	revokeRobotKey                  *connect.Client[v1.RevokeRobotKeyRequest, v1.RevokeRobotKeyResponse]
+	createEnrollmentCode            *connect.Client[v1.CreateEnrollmentCodeRequest, v1.CreateEnrollmentCodeResponse]
+}
+
+// GetRobotConfiguration calls orgcs.api.v1.FleetService.GetRobotConfiguration.
+func (c *fleetServiceClient) GetRobotConfiguration(ctx context.Context, req *connect.Request[v1.GetRobotConfigurationRequest]) (*connect.Response[v1.GetRobotConfigurationResponse], error) {
+	return c.getRobotConfiguration.CallUnary(ctx, req)
+}
+
+// ValidateRobotConfiguration calls orgcs.api.v1.FleetService.ValidateRobotConfiguration.
+func (c *fleetServiceClient) ValidateRobotConfiguration(ctx context.Context, req *connect.Request[v1.ValidateRobotConfigurationRequest]) (*connect.Response[v1.ValidateRobotConfigurationResponse], error) {
+	return c.validateRobotConfiguration.CallUnary(ctx, req)
+}
+
+// SaveRobotConfiguration calls orgcs.api.v1.FleetService.SaveRobotConfiguration.
+func (c *fleetServiceClient) SaveRobotConfiguration(ctx context.Context, req *connect.Request[v1.SaveRobotConfigurationRequest]) (*connect.Response[v1.SaveRobotConfigurationResponse], error) {
+	return c.saveRobotConfiguration.CallUnary(ctx, req)
+}
+
+// ListRobotConfigurationRevisions calls orgcs.api.v1.FleetService.ListRobotConfigurationRevisions.
+func (c *fleetServiceClient) ListRobotConfigurationRevisions(ctx context.Context, req *connect.Request[v1.ListRobotConfigurationRevisionsRequest]) (*connect.Response[v1.ListRobotConfigurationRevisionsResponse], error) {
+	return c.listRobotConfigurationRevisions.CallUnary(ctx, req)
+}
+
+// RestoreRobotConfiguration calls orgcs.api.v1.FleetService.RestoreRobotConfiguration.
+func (c *fleetServiceClient) RestoreRobotConfiguration(ctx context.Context, req *connect.Request[v1.RestoreRobotConfigurationRequest]) (*connect.Response[v1.RestoreRobotConfigurationResponse], error) {
+	return c.restoreRobotConfiguration.CallUnary(ctx, req)
 }
 
 // ListRobots calls orgcs.api.v1.FleetService.ListRobots.
@@ -240,8 +338,19 @@ func (c *fleetServiceClient) RevokeRobotKey(ctx context.Context, req *connect.Re
 	return c.revokeRobotKey.CallUnary(ctx, req)
 }
 
+// CreateEnrollmentCode calls orgcs.api.v1.FleetService.CreateEnrollmentCode.
+func (c *fleetServiceClient) CreateEnrollmentCode(ctx context.Context, req *connect.Request[v1.CreateEnrollmentCodeRequest]) (*connect.Response[v1.CreateEnrollmentCodeResponse], error) {
+	return c.createEnrollmentCode.CallUnary(ctx, req)
+}
+
 // FleetServiceHandler is an implementation of the orgcs.api.v1.FleetService service.
 type FleetServiceHandler interface {
+	// Versioned desired configuration only; no edge deployment or activation.
+	GetRobotConfiguration(context.Context, *connect.Request[v1.GetRobotConfigurationRequest]) (*connect.Response[v1.GetRobotConfigurationResponse], error)
+	ValidateRobotConfiguration(context.Context, *connect.Request[v1.ValidateRobotConfigurationRequest]) (*connect.Response[v1.ValidateRobotConfigurationResponse], error)
+	SaveRobotConfiguration(context.Context, *connect.Request[v1.SaveRobotConfigurationRequest]) (*connect.Response[v1.SaveRobotConfigurationResponse], error)
+	ListRobotConfigurationRevisions(context.Context, *connect.Request[v1.ListRobotConfigurationRevisionsRequest]) (*connect.Response[v1.ListRobotConfigurationRevisionsResponse], error)
+	RestoreRobotConfiguration(context.Context, *connect.Request[v1.RestoreRobotConfigurationRequest]) (*connect.Response[v1.RestoreRobotConfigurationResponse], error)
 	ListRobots(context.Context, *connect.Request[v1.ListRobotsRequest]) (*connect.Response[v1.ListRobotsResponse], error)
 	GetRobot(context.Context, *connect.Request[v1.GetRobotRequest]) (*connect.Response[v1.GetRobotResponse], error)
 	// Member: create a robot record. The caller becomes its owner. The robot's
@@ -262,6 +371,8 @@ type FleetServiceHandler interface {
 	SetRobotKey(context.Context, *connect.Request[v1.SetRobotKeyRequest]) (*connect.Response[v1.SetRobotKeyResponse], error)
 	// Owner or admin: revoke the robot's key; it is disconnected.
 	RevokeRobotKey(context.Context, *connect.Request[v1.RevokeRobotKeyRequest]) (*connect.Response[v1.RevokeRobotKeyResponse], error)
+	// Owner: create a ten-minute, single-use code for robot-side enrollment.
+	CreateEnrollmentCode(context.Context, *connect.Request[v1.CreateEnrollmentCodeRequest]) (*connect.Response[v1.CreateEnrollmentCodeResponse], error)
 }
 
 // NewFleetServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -271,6 +382,36 @@ type FleetServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewFleetServiceHandler(svc FleetServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	fleetServiceMethods := v1.File_orgcs_api_v1_fleet_service_proto.Services().ByName("FleetService").Methods()
+	fleetServiceGetRobotConfigurationHandler := connect.NewUnaryHandler(
+		FleetServiceGetRobotConfigurationProcedure,
+		svc.GetRobotConfiguration,
+		connect.WithSchema(fleetServiceMethods.ByName("GetRobotConfiguration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fleetServiceValidateRobotConfigurationHandler := connect.NewUnaryHandler(
+		FleetServiceValidateRobotConfigurationProcedure,
+		svc.ValidateRobotConfiguration,
+		connect.WithSchema(fleetServiceMethods.ByName("ValidateRobotConfiguration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fleetServiceSaveRobotConfigurationHandler := connect.NewUnaryHandler(
+		FleetServiceSaveRobotConfigurationProcedure,
+		svc.SaveRobotConfiguration,
+		connect.WithSchema(fleetServiceMethods.ByName("SaveRobotConfiguration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fleetServiceListRobotConfigurationRevisionsHandler := connect.NewUnaryHandler(
+		FleetServiceListRobotConfigurationRevisionsProcedure,
+		svc.ListRobotConfigurationRevisions,
+		connect.WithSchema(fleetServiceMethods.ByName("ListRobotConfigurationRevisions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fleetServiceRestoreRobotConfigurationHandler := connect.NewUnaryHandler(
+		FleetServiceRestoreRobotConfigurationProcedure,
+		svc.RestoreRobotConfiguration,
+		connect.WithSchema(fleetServiceMethods.ByName("RestoreRobotConfiguration")),
+		connect.WithHandlerOptions(opts...),
+	)
 	fleetServiceListRobotsHandler := connect.NewUnaryHandler(
 		FleetServiceListRobotsProcedure,
 		svc.ListRobots,
@@ -337,8 +478,24 @@ func NewFleetServiceHandler(svc FleetServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(fleetServiceMethods.ByName("RevokeRobotKey")),
 		connect.WithHandlerOptions(opts...),
 	)
+	fleetServiceCreateEnrollmentCodeHandler := connect.NewUnaryHandler(
+		FleetServiceCreateEnrollmentCodeProcedure,
+		svc.CreateEnrollmentCode,
+		connect.WithSchema(fleetServiceMethods.ByName("CreateEnrollmentCode")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/orgcs.api.v1.FleetService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case FleetServiceGetRobotConfigurationProcedure:
+			fleetServiceGetRobotConfigurationHandler.ServeHTTP(w, r)
+		case FleetServiceValidateRobotConfigurationProcedure:
+			fleetServiceValidateRobotConfigurationHandler.ServeHTTP(w, r)
+		case FleetServiceSaveRobotConfigurationProcedure:
+			fleetServiceSaveRobotConfigurationHandler.ServeHTTP(w, r)
+		case FleetServiceListRobotConfigurationRevisionsProcedure:
+			fleetServiceListRobotConfigurationRevisionsHandler.ServeHTTP(w, r)
+		case FleetServiceRestoreRobotConfigurationProcedure:
+			fleetServiceRestoreRobotConfigurationHandler.ServeHTTP(w, r)
 		case FleetServiceListRobotsProcedure:
 			fleetServiceListRobotsHandler.ServeHTTP(w, r)
 		case FleetServiceGetRobotProcedure:
@@ -361,6 +518,8 @@ func NewFleetServiceHandler(svc FleetServiceHandler, opts ...connect.HandlerOpti
 			fleetServiceSetRobotKeyHandler.ServeHTTP(w, r)
 		case FleetServiceRevokeRobotKeyProcedure:
 			fleetServiceRevokeRobotKeyHandler.ServeHTTP(w, r)
+		case FleetServiceCreateEnrollmentCodeProcedure:
+			fleetServiceCreateEnrollmentCodeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -369,6 +528,26 @@ func NewFleetServiceHandler(svc FleetServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedFleetServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedFleetServiceHandler struct{}
+
+func (UnimplementedFleetServiceHandler) GetRobotConfiguration(context.Context, *connect.Request[v1.GetRobotConfigurationRequest]) (*connect.Response[v1.GetRobotConfigurationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.GetRobotConfiguration is not implemented"))
+}
+
+func (UnimplementedFleetServiceHandler) ValidateRobotConfiguration(context.Context, *connect.Request[v1.ValidateRobotConfigurationRequest]) (*connect.Response[v1.ValidateRobotConfigurationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.ValidateRobotConfiguration is not implemented"))
+}
+
+func (UnimplementedFleetServiceHandler) SaveRobotConfiguration(context.Context, *connect.Request[v1.SaveRobotConfigurationRequest]) (*connect.Response[v1.SaveRobotConfigurationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.SaveRobotConfiguration is not implemented"))
+}
+
+func (UnimplementedFleetServiceHandler) ListRobotConfigurationRevisions(context.Context, *connect.Request[v1.ListRobotConfigurationRevisionsRequest]) (*connect.Response[v1.ListRobotConfigurationRevisionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.ListRobotConfigurationRevisions is not implemented"))
+}
+
+func (UnimplementedFleetServiceHandler) RestoreRobotConfiguration(context.Context, *connect.Request[v1.RestoreRobotConfigurationRequest]) (*connect.Response[v1.RestoreRobotConfigurationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.RestoreRobotConfiguration is not implemented"))
+}
 
 func (UnimplementedFleetServiceHandler) ListRobots(context.Context, *connect.Request[v1.ListRobotsRequest]) (*connect.Response[v1.ListRobotsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.ListRobots is not implemented"))
@@ -412,4 +591,78 @@ func (UnimplementedFleetServiceHandler) SetRobotKey(context.Context, *connect.Re
 
 func (UnimplementedFleetServiceHandler) RevokeRobotKey(context.Context, *connect.Request[v1.RevokeRobotKeyRequest]) (*connect.Response[v1.RevokeRobotKeyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.RevokeRobotKey is not implemented"))
+}
+
+func (UnimplementedFleetServiceHandler) CreateEnrollmentCode(context.Context, *connect.Request[v1.CreateEnrollmentCodeRequest]) (*connect.Response[v1.CreateEnrollmentCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.FleetService.CreateEnrollmentCode is not implemented"))
+}
+
+// EnrollmentServiceClient is a client for the orgcs.api.v1.EnrollmentService service.
+type EnrollmentServiceClient interface {
+	Enroll(context.Context, *connect.Request[v1.EnrollRequest]) (*connect.Response[v1.EnrollResponse], error)
+}
+
+// NewEnrollmentServiceClient constructs a client for the orgcs.api.v1.EnrollmentService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewEnrollmentServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) EnrollmentServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	enrollmentServiceMethods := v1.File_orgcs_api_v1_fleet_service_proto.Services().ByName("EnrollmentService").Methods()
+	return &enrollmentServiceClient{
+		enroll: connect.NewClient[v1.EnrollRequest, v1.EnrollResponse](
+			httpClient,
+			baseURL+EnrollmentServiceEnrollProcedure,
+			connect.WithSchema(enrollmentServiceMethods.ByName("Enroll")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// enrollmentServiceClient implements EnrollmentServiceClient.
+type enrollmentServiceClient struct {
+	enroll *connect.Client[v1.EnrollRequest, v1.EnrollResponse]
+}
+
+// Enroll calls orgcs.api.v1.EnrollmentService.Enroll.
+func (c *enrollmentServiceClient) Enroll(ctx context.Context, req *connect.Request[v1.EnrollRequest]) (*connect.Response[v1.EnrollResponse], error) {
+	return c.enroll.CallUnary(ctx, req)
+}
+
+// EnrollmentServiceHandler is an implementation of the orgcs.api.v1.EnrollmentService service.
+type EnrollmentServiceHandler interface {
+	Enroll(context.Context, *connect.Request[v1.EnrollRequest]) (*connect.Response[v1.EnrollResponse], error)
+}
+
+// NewEnrollmentServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewEnrollmentServiceHandler(svc EnrollmentServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	enrollmentServiceMethods := v1.File_orgcs_api_v1_fleet_service_proto.Services().ByName("EnrollmentService").Methods()
+	enrollmentServiceEnrollHandler := connect.NewUnaryHandler(
+		EnrollmentServiceEnrollProcedure,
+		svc.Enroll,
+		connect.WithSchema(enrollmentServiceMethods.ByName("Enroll")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/orgcs.api.v1.EnrollmentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case EnrollmentServiceEnrollProcedure:
+			enrollmentServiceEnrollHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedEnrollmentServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedEnrollmentServiceHandler struct{}
+
+func (UnimplementedEnrollmentServiceHandler) Enroll(context.Context, *connect.Request[v1.EnrollRequest]) (*connect.Response[v1.EnrollResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.EnrollmentService.Enroll is not implemented"))
 }

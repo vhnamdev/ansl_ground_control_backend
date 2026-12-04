@@ -5,9 +5,17 @@ package orgcs.api.v1;
 
 import "google/protobuf/timestamp.proto";
 import "orgcs/urp/v1/common.proto";
+import "orgcs/api/v1/configuration.proto";
 import "orgcs/urp/v1/identity.proto";
 
 service FleetService {
+  // Versioned desired configuration only; no edge deployment or activation.
+  rpc GetRobotConfiguration(GetRobotConfigurationRequest) returns (GetRobotConfigurationResponse);
+  rpc ValidateRobotConfiguration(ValidateRobotConfigurationRequest) returns (ValidateRobotConfigurationResponse);
+  rpc SaveRobotConfiguration(SaveRobotConfigurationRequest) returns (SaveRobotConfigurationResponse);
+  rpc ListRobotConfigurationRevisions(ListRobotConfigurationRevisionsRequest) returns (ListRobotConfigurationRevisionsResponse);
+  rpc RestoreRobotConfiguration(RestoreRobotConfigurationRequest) returns (RestoreRobotConfigurationResponse);
+
   rpc ListRobots(ListRobotsRequest) returns (ListRobotsResponse);
   rpc GetRobot(GetRobotRequest) returns (GetRobotResponse);
   // Member: create a robot record. The caller becomes its owner. The robot's
@@ -29,6 +37,13 @@ service FleetService {
   rpc SetRobotKey(SetRobotKeyRequest) returns (SetRobotKeyResponse);
   // Owner or admin: revoke the robot's key; it is disconnected.
   rpc RevokeRobotKey(RevokeRobotKeyRequest) returns (RevokeRobotKeyResponse);
+  // Owner: create a ten-minute, single-use code for robot-side enrollment.
+  rpc CreateEnrollmentCode(CreateEnrollmentCodeRequest) returns (CreateEnrollmentCodeResponse);
+}
+
+// Public bootstrap service. Enroll is the only unauthenticated RPC.
+service EnrollmentService {
+  rpc Enroll(EnrollRequest) returns (EnrollResponse);
 }
 
 // Per-robot access granted by the owner.
@@ -91,6 +106,27 @@ message RevokeRobotKeyRequest {
 
 message RevokeRobotKeyResponse {
   Robot robot = 1;
+}
+
+message CreateEnrollmentCodeRequest {
+  string robot_id = 1;
+}
+
+message CreateEnrollmentCodeResponse {
+  string code = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message EnrollRequest {
+  string code = 1;
+  // Generated locally by orgcs-edge; the private seed never leaves the robot.
+  string public_nkey = 2;
+}
+
+message EnrollResponse {
+  string robot_id = 1;
+  repeated string nats_urls = 2;
+  string nats_ca_pem = 3;
 }
 
 enum Connectivity {

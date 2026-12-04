@@ -76,6 +76,236 @@ func (PasswordResetStatus) EnumDescriptor() ([]byte, []int) {
 	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{0}
 }
 
+type UserPreferences struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Language              string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	OnboardingCompletedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=onboarding_completed_at,json=onboardingCompletedAt,proto3" json:"onboarding_completed_at,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *UserPreferences) Reset() {
+	*x = UserPreferences{}
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserPreferences) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserPreferences) ProtoMessage() {}
+
+func (x *UserPreferences) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserPreferences.ProtoReflect.Descriptor instead.
+func (*UserPreferences) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *UserPreferences) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *UserPreferences) GetOnboardingCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OnboardingCompletedAt
+	}
+	return nil
+}
+
+type GetMyPreferencesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMyPreferencesRequest) Reset() {
+	*x = GetMyPreferencesRequest{}
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMyPreferencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMyPreferencesRequest) ProtoMessage() {}
+
+func (x *GetMyPreferencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMyPreferencesRequest.ProtoReflect.Descriptor instead.
+func (*GetMyPreferencesRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{1}
+}
+
+type GetMyPreferencesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preferences   *UserPreferences       `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMyPreferencesResponse) Reset() {
+	*x = GetMyPreferencesResponse{}
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMyPreferencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMyPreferencesResponse) ProtoMessage() {}
+
+func (x *GetMyPreferencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMyPreferencesResponse.ProtoReflect.Descriptor instead.
+func (*GetMyPreferencesResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetMyPreferencesResponse) GetPreferences() *UserPreferences {
+	if x != nil {
+		return x.Preferences
+	}
+	return nil
+}
+
+type UpdateMyPreferencesRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Language *string                `protobuf:"bytes,1,opt,name=language,proto3,oneof" json:"language,omitempty"`
+	// Set this when the welcome flow is finished or skipped. It cannot be
+	// cleared through this API.
+	OnboardingCompletedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=onboarding_completed_at,json=onboardingCompletedAt,proto3" json:"onboarding_completed_at,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *UpdateMyPreferencesRequest) Reset() {
+	*x = UpdateMyPreferencesRequest{}
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateMyPreferencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateMyPreferencesRequest) ProtoMessage() {}
+
+func (x *UpdateMyPreferencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateMyPreferencesRequest.ProtoReflect.Descriptor instead.
+func (*UpdateMyPreferencesRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UpdateMyPreferencesRequest) GetLanguage() string {
+	if x != nil && x.Language != nil {
+		return *x.Language
+	}
+	return ""
+}
+
+func (x *UpdateMyPreferencesRequest) GetOnboardingCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OnboardingCompletedAt
+	}
+	return nil
+}
+
+type UpdateMyPreferencesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Preferences   *UserPreferences       `protobuf:"bytes,1,opt,name=preferences,proto3" json:"preferences,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateMyPreferencesResponse) Reset() {
+	*x = UpdateMyPreferencesResponse{}
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateMyPreferencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateMyPreferencesResponse) ProtoMessage() {}
+
+func (x *UpdateMyPreferencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateMyPreferencesResponse.ProtoReflect.Descriptor instead.
+func (*UpdateMyPreferencesResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *UpdateMyPreferencesResponse) GetPreferences() *UserPreferences {
+	if x != nil {
+		return x.Preferences
+	}
+	return nil
+}
+
 type PasswordResetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
@@ -92,7 +322,7 @@ type PasswordResetRequest struct {
 
 func (x *PasswordResetRequest) Reset() {
 	*x = PasswordResetRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[0]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -104,7 +334,7 @@ func (x *PasswordResetRequest) String() string {
 func (*PasswordResetRequest) ProtoMessage() {}
 
 func (x *PasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[0]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -117,7 +347,7 @@ func (x *PasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*PasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{0}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *PasswordResetRequest) GetRequestId() string {
@@ -185,7 +415,7 @@ type RequestPasswordResetRequest struct {
 
 func (x *RequestPasswordResetRequest) Reset() {
 	*x = RequestPasswordResetRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[1]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -197,7 +427,7 @@ func (x *RequestPasswordResetRequest) String() string {
 func (*RequestPasswordResetRequest) ProtoMessage() {}
 
 func (x *RequestPasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[1]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -210,7 +440,7 @@ func (x *RequestPasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{1}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RequestPasswordResetRequest) GetUsername() string {
@@ -228,7 +458,7 @@ type RequestPasswordResetResponse struct {
 
 func (x *RequestPasswordResetResponse) Reset() {
 	*x = RequestPasswordResetResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[2]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -240,7 +470,7 @@ func (x *RequestPasswordResetResponse) String() string {
 func (*RequestPasswordResetResponse) ProtoMessage() {}
 
 func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[2]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -253,7 +483,7 @@ func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{2}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{7}
 }
 
 type ListPasswordResetRequestsRequest struct {
@@ -266,7 +496,7 @@ type ListPasswordResetRequestsRequest struct {
 
 func (x *ListPasswordResetRequestsRequest) Reset() {
 	*x = ListPasswordResetRequestsRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[3]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +508,7 @@ func (x *ListPasswordResetRequestsRequest) String() string {
 func (*ListPasswordResetRequestsRequest) ProtoMessage() {}
 
 func (x *ListPasswordResetRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[3]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +521,7 @@ func (x *ListPasswordResetRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPasswordResetRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListPasswordResetRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{3}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListPasswordResetRequestsRequest) GetIncludeDecided() bool {
@@ -310,7 +540,7 @@ type ListPasswordResetRequestsResponse struct {
 
 func (x *ListPasswordResetRequestsResponse) Reset() {
 	*x = ListPasswordResetRequestsResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[4]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -322,7 +552,7 @@ func (x *ListPasswordResetRequestsResponse) String() string {
 func (*ListPasswordResetRequestsResponse) ProtoMessage() {}
 
 func (x *ListPasswordResetRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[4]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -335,7 +565,7 @@ func (x *ListPasswordResetRequestsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListPasswordResetRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListPasswordResetRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{4}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListPasswordResetRequestsResponse) GetRequests() []*PasswordResetRequest {
@@ -356,7 +586,7 @@ type DecidePasswordResetRequest struct {
 
 func (x *DecidePasswordResetRequest) Reset() {
 	*x = DecidePasswordResetRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[5]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -368,7 +598,7 @@ func (x *DecidePasswordResetRequest) String() string {
 func (*DecidePasswordResetRequest) ProtoMessage() {}
 
 func (x *DecidePasswordResetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[5]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -381,7 +611,7 @@ func (x *DecidePasswordResetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecidePasswordResetRequest.ProtoReflect.Descriptor instead.
 func (*DecidePasswordResetRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{5}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DecidePasswordResetRequest) GetRequestId() string {
@@ -414,7 +644,7 @@ type DecidePasswordResetResponse struct {
 
 func (x *DecidePasswordResetResponse) Reset() {
 	*x = DecidePasswordResetResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[6]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +656,7 @@ func (x *DecidePasswordResetResponse) String() string {
 func (*DecidePasswordResetResponse) ProtoMessage() {}
 
 func (x *DecidePasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[6]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +669,7 @@ func (x *DecidePasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecidePasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*DecidePasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{6}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DecidePasswordResetResponse) GetRequest() *PasswordResetRequest {
@@ -464,7 +694,7 @@ type User struct {
 
 func (x *User) Reset() {
 	*x = User{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[7]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -476,7 +706,7 @@ func (x *User) String() string {
 func (*User) ProtoMessage() {}
 
 func (x *User) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[7]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -489,7 +719,7 @@ func (x *User) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use User.ProtoReflect.Descriptor instead.
 func (*User) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{7}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *User) GetSubject() string {
@@ -542,7 +772,7 @@ type ListUsersRequest struct {
 
 func (x *ListUsersRequest) Reset() {
 	*x = ListUsersRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[8]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +784,7 @@ func (x *ListUsersRequest) String() string {
 func (*ListUsersRequest) ProtoMessage() {}
 
 func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[8]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +797,7 @@ func (x *ListUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsersRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{8}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{13}
 }
 
 type ListUsersResponse struct {
@@ -579,7 +809,7 @@ type ListUsersResponse struct {
 
 func (x *ListUsersResponse) Reset() {
 	*x = ListUsersResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[9]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +821,7 @@ func (x *ListUsersResponse) String() string {
 func (*ListUsersResponse) ProtoMessage() {}
 
 func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[9]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,7 +834,7 @@ func (x *ListUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsersResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{9}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListUsersResponse) GetUsers() []*User {
@@ -628,7 +858,7 @@ type CreateUserRequest struct {
 
 func (x *CreateUserRequest) Reset() {
 	*x = CreateUserRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[10]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +870,7 @@ func (x *CreateUserRequest) String() string {
 func (*CreateUserRequest) ProtoMessage() {}
 
 func (x *CreateUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[10]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -653,7 +883,7 @@ func (x *CreateUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUserRequest.ProtoReflect.Descriptor instead.
 func (*CreateUserRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{10}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateUserRequest) GetUsername() string {
@@ -693,7 +923,7 @@ type CreateUserResponse struct {
 
 func (x *CreateUserResponse) Reset() {
 	*x = CreateUserResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -705,7 +935,7 @@ func (x *CreateUserResponse) String() string {
 func (*CreateUserResponse) ProtoMessage() {}
 
 func (x *CreateUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -718,7 +948,7 @@ func (x *CreateUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUserResponse.ProtoReflect.Descriptor instead.
 func (*CreateUserResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{11}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CreateUserResponse) GetUser() *User {
@@ -738,7 +968,7 @@ type DeleteUserRequest struct {
 
 func (x *DeleteUserRequest) Reset() {
 	*x = DeleteUserRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +980,7 @@ func (x *DeleteUserRequest) String() string {
 func (*DeleteUserRequest) ProtoMessage() {}
 
 func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +993,7 @@ func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserRequest.ProtoReflect.Descriptor instead.
 func (*DeleteUserRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{12}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteUserRequest) GetUsername() string {
@@ -788,7 +1018,7 @@ type DeleteUserResponse struct {
 
 func (x *DeleteUserResponse) Reset() {
 	*x = DeleteUserResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -800,7 +1030,7 @@ func (x *DeleteUserResponse) String() string {
 func (*DeleteUserResponse) ProtoMessage() {}
 
 func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -813,7 +1043,7 @@ func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteUserResponse.ProtoReflect.Descriptor instead.
 func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{13}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{18}
 }
 
 type ResetPasswordRequest struct {
@@ -828,7 +1058,7 @@ type ResetPasswordRequest struct {
 
 func (x *ResetPasswordRequest) Reset() {
 	*x = ResetPasswordRequest{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -840,7 +1070,7 @@ func (x *ResetPasswordRequest) String() string {
 func (*ResetPasswordRequest) ProtoMessage() {}
 
 func (x *ResetPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -853,7 +1083,7 @@ func (x *ResetPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetPasswordRequest.ProtoReflect.Descriptor instead.
 func (*ResetPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{14}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResetPasswordRequest) GetUsername() string {
@@ -885,7 +1115,7 @@ type ResetPasswordResponse struct {
 
 func (x *ResetPasswordResponse) Reset() {
 	*x = ResetPasswordResponse{}
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +1127,7 @@ func (x *ResetPasswordResponse) String() string {
 func (*ResetPasswordResponse) ProtoMessage() {}
 
 func (x *ResetPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_user_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,14 +1140,26 @@ func (x *ResetPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetPasswordResponse.ProtoReflect.Descriptor instead.
 func (*ResetPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{15}
+	return file_orgcs_api_v1_user_service_proto_rawDescGZIP(), []int{20}
 }
 
 var File_orgcs_api_v1_user_service_proto protoreflect.FileDescriptor
 
 const file_orgcs_api_v1_user_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1forgcs/api/v1/user_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd3\x02\n" +
+	"\x1forgcs/api/v1/user_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x01\n" +
+	"\x0fUserPreferences\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12R\n" +
+	"\x17onboarding_completed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x15onboardingCompletedAt\"\x19\n" +
+	"\x17GetMyPreferencesRequest\"[\n" +
+	"\x18GetMyPreferencesResponse\x12?\n" +
+	"\vpreferences\x18\x01 \x01(\v2\x1d.orgcs.api.v1.UserPreferencesR\vpreferences\"\x9e\x01\n" +
+	"\x1aUpdateMyPreferencesRequest\x12\x1f\n" +
+	"\blanguage\x18\x01 \x01(\tH\x00R\blanguage\x88\x01\x01\x12R\n" +
+	"\x17onboarding_completed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x15onboardingCompletedAtB\v\n" +
+	"\t_language\"^\n" +
+	"\x1bUpdateMyPreferencesResponse\x12?\n" +
+	"\vpreferences\x18\x01 \x01(\v2\x1d.orgcs.api.v1.UserPreferencesR\vpreferences\"\xd3\x02\n" +
 	"\x14PasswordResetRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1a\n" +
@@ -975,8 +1217,10 @@ const file_orgcs_api_v1_user_service_proto_rawDesc = "" +
 	"!PASSWORD_RESET_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPASSWORD_RESET_STATUS_PENDING\x10\x01\x12\"\n" +
 	"\x1ePASSWORD_RESET_STATUS_APPROVED\x10\x02\x12\"\n" +
-	"\x1ePASSWORD_RESET_STATUS_REJECTED\x10\x032\xb0\x05\n" +
-	"\vUserService\x12L\n" +
+	"\x1ePASSWORD_RESET_STATUS_REJECTED\x10\x032\xff\x06\n" +
+	"\vUserService\x12a\n" +
+	"\x10GetMyPreferences\x12%.orgcs.api.v1.GetMyPreferencesRequest\x1a&.orgcs.api.v1.GetMyPreferencesResponse\x12j\n" +
+	"\x13UpdateMyPreferences\x12(.orgcs.api.v1.UpdateMyPreferencesRequest\x1a).orgcs.api.v1.UpdateMyPreferencesResponse\x12L\n" +
 	"\tListUsers\x12\x1e.orgcs.api.v1.ListUsersRequest\x1a\x1f.orgcs.api.v1.ListUsersResponse\x12O\n" +
 	"\n" +
 	"CreateUser\x12\x1f.orgcs.api.v1.CreateUserRequest\x1a .orgcs.api.v1.CreateUserResponse\x12O\n" +
@@ -1001,55 +1245,68 @@ func file_orgcs_api_v1_user_service_proto_rawDescGZIP() []byte {
 }
 
 var file_orgcs_api_v1_user_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_orgcs_api_v1_user_service_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_orgcs_api_v1_user_service_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_orgcs_api_v1_user_service_proto_goTypes = []any{
 	(PasswordResetStatus)(0),                  // 0: orgcs.api.v1.PasswordResetStatus
-	(*PasswordResetRequest)(nil),              // 1: orgcs.api.v1.PasswordResetRequest
-	(*RequestPasswordResetRequest)(nil),       // 2: orgcs.api.v1.RequestPasswordResetRequest
-	(*RequestPasswordResetResponse)(nil),      // 3: orgcs.api.v1.RequestPasswordResetResponse
-	(*ListPasswordResetRequestsRequest)(nil),  // 4: orgcs.api.v1.ListPasswordResetRequestsRequest
-	(*ListPasswordResetRequestsResponse)(nil), // 5: orgcs.api.v1.ListPasswordResetRequestsResponse
-	(*DecidePasswordResetRequest)(nil),        // 6: orgcs.api.v1.DecidePasswordResetRequest
-	(*DecidePasswordResetResponse)(nil),       // 7: orgcs.api.v1.DecidePasswordResetResponse
-	(*User)(nil),                              // 8: orgcs.api.v1.User
-	(*ListUsersRequest)(nil),                  // 9: orgcs.api.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),                 // 10: orgcs.api.v1.ListUsersResponse
-	(*CreateUserRequest)(nil),                 // 11: orgcs.api.v1.CreateUserRequest
-	(*CreateUserResponse)(nil),                // 12: orgcs.api.v1.CreateUserResponse
-	(*DeleteUserRequest)(nil),                 // 13: orgcs.api.v1.DeleteUserRequest
-	(*DeleteUserResponse)(nil),                // 14: orgcs.api.v1.DeleteUserResponse
-	(*ResetPasswordRequest)(nil),              // 15: orgcs.api.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),             // 16: orgcs.api.v1.ResetPasswordResponse
-	(*timestamppb.Timestamp)(nil),             // 17: google.protobuf.Timestamp
+	(*UserPreferences)(nil),                   // 1: orgcs.api.v1.UserPreferences
+	(*GetMyPreferencesRequest)(nil),           // 2: orgcs.api.v1.GetMyPreferencesRequest
+	(*GetMyPreferencesResponse)(nil),          // 3: orgcs.api.v1.GetMyPreferencesResponse
+	(*UpdateMyPreferencesRequest)(nil),        // 4: orgcs.api.v1.UpdateMyPreferencesRequest
+	(*UpdateMyPreferencesResponse)(nil),       // 5: orgcs.api.v1.UpdateMyPreferencesResponse
+	(*PasswordResetRequest)(nil),              // 6: orgcs.api.v1.PasswordResetRequest
+	(*RequestPasswordResetRequest)(nil),       // 7: orgcs.api.v1.RequestPasswordResetRequest
+	(*RequestPasswordResetResponse)(nil),      // 8: orgcs.api.v1.RequestPasswordResetResponse
+	(*ListPasswordResetRequestsRequest)(nil),  // 9: orgcs.api.v1.ListPasswordResetRequestsRequest
+	(*ListPasswordResetRequestsResponse)(nil), // 10: orgcs.api.v1.ListPasswordResetRequestsResponse
+	(*DecidePasswordResetRequest)(nil),        // 11: orgcs.api.v1.DecidePasswordResetRequest
+	(*DecidePasswordResetResponse)(nil),       // 12: orgcs.api.v1.DecidePasswordResetResponse
+	(*User)(nil),                              // 13: orgcs.api.v1.User
+	(*ListUsersRequest)(nil),                  // 14: orgcs.api.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),                 // 15: orgcs.api.v1.ListUsersResponse
+	(*CreateUserRequest)(nil),                 // 16: orgcs.api.v1.CreateUserRequest
+	(*CreateUserResponse)(nil),                // 17: orgcs.api.v1.CreateUserResponse
+	(*DeleteUserRequest)(nil),                 // 18: orgcs.api.v1.DeleteUserRequest
+	(*DeleteUserResponse)(nil),                // 19: orgcs.api.v1.DeleteUserResponse
+	(*ResetPasswordRequest)(nil),              // 20: orgcs.api.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),             // 21: orgcs.api.v1.ResetPasswordResponse
+	(*timestamppb.Timestamp)(nil),             // 22: google.protobuf.Timestamp
 }
 var file_orgcs_api_v1_user_service_proto_depIdxs = []int32{
-	17, // 0: orgcs.api.v1.PasswordResetRequest.requested_at:type_name -> google.protobuf.Timestamp
-	0,  // 1: orgcs.api.v1.PasswordResetRequest.status:type_name -> orgcs.api.v1.PasswordResetStatus
-	17, // 2: orgcs.api.v1.PasswordResetRequest.decided_at:type_name -> google.protobuf.Timestamp
-	1,  // 3: orgcs.api.v1.ListPasswordResetRequestsResponse.requests:type_name -> orgcs.api.v1.PasswordResetRequest
-	1,  // 4: orgcs.api.v1.DecidePasswordResetResponse.request:type_name -> orgcs.api.v1.PasswordResetRequest
-	17, // 5: orgcs.api.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 6: orgcs.api.v1.ListUsersResponse.users:type_name -> orgcs.api.v1.User
-	8,  // 7: orgcs.api.v1.CreateUserResponse.user:type_name -> orgcs.api.v1.User
-	9,  // 8: orgcs.api.v1.UserService.ListUsers:input_type -> orgcs.api.v1.ListUsersRequest
-	11, // 9: orgcs.api.v1.UserService.CreateUser:input_type -> orgcs.api.v1.CreateUserRequest
-	13, // 10: orgcs.api.v1.UserService.DeleteUser:input_type -> orgcs.api.v1.DeleteUserRequest
-	15, // 11: orgcs.api.v1.UserService.ResetPassword:input_type -> orgcs.api.v1.ResetPasswordRequest
-	2,  // 12: orgcs.api.v1.UserService.RequestPasswordReset:input_type -> orgcs.api.v1.RequestPasswordResetRequest
-	4,  // 13: orgcs.api.v1.UserService.ListPasswordResetRequests:input_type -> orgcs.api.v1.ListPasswordResetRequestsRequest
-	6,  // 14: orgcs.api.v1.UserService.DecidePasswordReset:input_type -> orgcs.api.v1.DecidePasswordResetRequest
-	10, // 15: orgcs.api.v1.UserService.ListUsers:output_type -> orgcs.api.v1.ListUsersResponse
-	12, // 16: orgcs.api.v1.UserService.CreateUser:output_type -> orgcs.api.v1.CreateUserResponse
-	14, // 17: orgcs.api.v1.UserService.DeleteUser:output_type -> orgcs.api.v1.DeleteUserResponse
-	16, // 18: orgcs.api.v1.UserService.ResetPassword:output_type -> orgcs.api.v1.ResetPasswordResponse
-	3,  // 19: orgcs.api.v1.UserService.RequestPasswordReset:output_type -> orgcs.api.v1.RequestPasswordResetResponse
-	5,  // 20: orgcs.api.v1.UserService.ListPasswordResetRequests:output_type -> orgcs.api.v1.ListPasswordResetRequestsResponse
-	7,  // 21: orgcs.api.v1.UserService.DecidePasswordReset:output_type -> orgcs.api.v1.DecidePasswordResetResponse
-	15, // [15:22] is the sub-list for method output_type
-	8,  // [8:15] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	22, // 0: orgcs.api.v1.UserPreferences.onboarding_completed_at:type_name -> google.protobuf.Timestamp
+	1,  // 1: orgcs.api.v1.GetMyPreferencesResponse.preferences:type_name -> orgcs.api.v1.UserPreferences
+	22, // 2: orgcs.api.v1.UpdateMyPreferencesRequest.onboarding_completed_at:type_name -> google.protobuf.Timestamp
+	1,  // 3: orgcs.api.v1.UpdateMyPreferencesResponse.preferences:type_name -> orgcs.api.v1.UserPreferences
+	22, // 4: orgcs.api.v1.PasswordResetRequest.requested_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: orgcs.api.v1.PasswordResetRequest.status:type_name -> orgcs.api.v1.PasswordResetStatus
+	22, // 6: orgcs.api.v1.PasswordResetRequest.decided_at:type_name -> google.protobuf.Timestamp
+	6,  // 7: orgcs.api.v1.ListPasswordResetRequestsResponse.requests:type_name -> orgcs.api.v1.PasswordResetRequest
+	6,  // 8: orgcs.api.v1.DecidePasswordResetResponse.request:type_name -> orgcs.api.v1.PasswordResetRequest
+	22, // 9: orgcs.api.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	13, // 10: orgcs.api.v1.ListUsersResponse.users:type_name -> orgcs.api.v1.User
+	13, // 11: orgcs.api.v1.CreateUserResponse.user:type_name -> orgcs.api.v1.User
+	2,  // 12: orgcs.api.v1.UserService.GetMyPreferences:input_type -> orgcs.api.v1.GetMyPreferencesRequest
+	4,  // 13: orgcs.api.v1.UserService.UpdateMyPreferences:input_type -> orgcs.api.v1.UpdateMyPreferencesRequest
+	14, // 14: orgcs.api.v1.UserService.ListUsers:input_type -> orgcs.api.v1.ListUsersRequest
+	16, // 15: orgcs.api.v1.UserService.CreateUser:input_type -> orgcs.api.v1.CreateUserRequest
+	18, // 16: orgcs.api.v1.UserService.DeleteUser:input_type -> orgcs.api.v1.DeleteUserRequest
+	20, // 17: orgcs.api.v1.UserService.ResetPassword:input_type -> orgcs.api.v1.ResetPasswordRequest
+	7,  // 18: orgcs.api.v1.UserService.RequestPasswordReset:input_type -> orgcs.api.v1.RequestPasswordResetRequest
+	9,  // 19: orgcs.api.v1.UserService.ListPasswordResetRequests:input_type -> orgcs.api.v1.ListPasswordResetRequestsRequest
+	11, // 20: orgcs.api.v1.UserService.DecidePasswordReset:input_type -> orgcs.api.v1.DecidePasswordResetRequest
+	3,  // 21: orgcs.api.v1.UserService.GetMyPreferences:output_type -> orgcs.api.v1.GetMyPreferencesResponse
+	5,  // 22: orgcs.api.v1.UserService.UpdateMyPreferences:output_type -> orgcs.api.v1.UpdateMyPreferencesResponse
+	15, // 23: orgcs.api.v1.UserService.ListUsers:output_type -> orgcs.api.v1.ListUsersResponse
+	17, // 24: orgcs.api.v1.UserService.CreateUser:output_type -> orgcs.api.v1.CreateUserResponse
+	19, // 25: orgcs.api.v1.UserService.DeleteUser:output_type -> orgcs.api.v1.DeleteUserResponse
+	21, // 26: orgcs.api.v1.UserService.ResetPassword:output_type -> orgcs.api.v1.ResetPasswordResponse
+	8,  // 27: orgcs.api.v1.UserService.RequestPasswordReset:output_type -> orgcs.api.v1.RequestPasswordResetResponse
+	10, // 28: orgcs.api.v1.UserService.ListPasswordResetRequests:output_type -> orgcs.api.v1.ListPasswordResetRequestsResponse
+	12, // 29: orgcs.api.v1.UserService.DecidePasswordReset:output_type -> orgcs.api.v1.DecidePasswordResetResponse
+	21, // [21:30] is the sub-list for method output_type
+	12, // [12:21] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_api_v1_user_service_proto_init() }
@@ -1057,13 +1314,14 @@ func file_orgcs_api_v1_user_service_proto_init() {
 	if File_orgcs_api_v1_user_service_proto != nil {
 		return
 	}
+	file_orgcs_api_v1_user_service_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_api_v1_user_service_proto_rawDesc), len(file_orgcs_api_v1_user_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

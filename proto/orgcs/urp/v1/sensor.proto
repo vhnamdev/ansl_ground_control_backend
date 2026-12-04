@@ -1,0 +1,42 @@
+// URP v1: robot sensor frames.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+import "orgcs/urp/v1/common.proto";
+
+message LidarScan2D {
+  Header header = 1;
+  float range_max_m = 2;
+  uint32 source_points = 3;
+  // Top-down points in the sensor/body frame (x forward, y left), little-endian int16 pairs (x_cm, y_cm).
+  bytes points_xy_cm = 4;
+}
+
+// Robot pose in its own SLAM map frame (origin = where SLAM started, x forward at start, y left).
+message Pose2D {
+  float x_m = 1;
+  float y_m = 2;
+  float yaw_rad = 3;
+}
+
+// A 2D occupancy grid built on the robot from its SLAM (no GPS needed), plus the robot pose.
+// Full grids come about once a second; in between, pose-only frames carry width = height = 0.
+message LocalMap2D {
+  Header header = 1;
+  float resolution_m = 2;
+  // Map-frame position of the lower-left corner of cell (0, 0).
+  float origin_x_m = 3;
+  float origin_y_m = 4;
+  uint32 width = 5;
+  uint32 height = 6;
+  // zlib-compressed width*height bytes, row-major, row 0 at origin_y (rows grow toward +y):
+  // 0 unknown, 1 free, 2 occupied.
+  bytes cells_zlib = 7;
+  Pose2D pose = 8;
+  // Increments whenever the grid content changes; a new SLAM session restarts it.
+  uint32 map_seq = 9;
+  // The robot's SLAM session (reset counter of its external-vision stream; 0 = unknown).
+  // A frame alignment is only valid for the session it was computed in.
+  uint32 slam_session = 10;
+}

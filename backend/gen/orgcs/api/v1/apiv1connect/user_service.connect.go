@@ -35,6 +35,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// UserServiceGetMyPreferencesProcedure is the fully-qualified name of the UserService's
+	// GetMyPreferences RPC.
+	UserServiceGetMyPreferencesProcedure = "/orgcs.api.v1.UserService/GetMyPreferences"
+	// UserServiceUpdateMyPreferencesProcedure is the fully-qualified name of the UserService's
+	// UpdateMyPreferences RPC.
+	UserServiceUpdateMyPreferencesProcedure = "/orgcs.api.v1.UserService/UpdateMyPreferences"
 	// UserServiceListUsersProcedure is the fully-qualified name of the UserService's ListUsers RPC.
 	UserServiceListUsersProcedure = "/orgcs.api.v1.UserService/ListUsers"
 	// UserServiceCreateUserProcedure is the fully-qualified name of the UserService's CreateUser RPC.
@@ -57,6 +63,10 @@ const (
 
 // UserServiceClient is a client for the orgcs.api.v1.UserService service.
 type UserServiceClient interface {
+	// Preferences are always scoped to the authenticated subject. Requests
+	// intentionally contain no user id.
+	GetMyPreferences(context.Context, *connect.Request[v1.GetMyPreferencesRequest]) (*connect.Response[v1.GetMyPreferencesResponse], error)
+	UpdateMyPreferences(context.Context, *connect.Request[v1.UpdateMyPreferencesRequest]) (*connect.Response[v1.UpdateMyPreferencesResponse], error)
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
 	// Creates a member or viewer with the password the admin sets (handed over
 	// in person; no forced change). Admin accounts cannot be created here.
@@ -67,7 +77,7 @@ type UserServiceClient interface {
 	// owner and their NATS key.
 	DeleteUser(context.Context, *connect.Request[v1.DeleteUserRequest]) (*connect.Response[v1.DeleteUserResponse], error)
 	ResetPassword(context.Context, *connect.Request[v1.ResetPasswordRequest]) (*connect.Response[v1.ResetPasswordResponse], error)
-	// "Forgot password" (spec §7.5, 2026-11-21): the ONLY unauthenticated RPC.
+	// "Forgot password": the ONLY unauthenticated RPC.
 	// Records a request for an admin; always answers the same way, whether or
 	// not the username exists (no account enumeration).
 	RequestPasswordReset(context.Context, *connect.Request[v1.RequestPasswordResetRequest]) (*connect.Response[v1.RequestPasswordResetResponse], error)
@@ -89,6 +99,18 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	userServiceMethods := v1.File_orgcs_api_v1_user_service_proto.Services().ByName("UserService").Methods()
 	return &userServiceClient{
+		getMyPreferences: connect.NewClient[v1.GetMyPreferencesRequest, v1.GetMyPreferencesResponse](
+			httpClient,
+			baseURL+UserServiceGetMyPreferencesProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetMyPreferences")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMyPreferences: connect.NewClient[v1.UpdateMyPreferencesRequest, v1.UpdateMyPreferencesResponse](
+			httpClient,
+			baseURL+UserServiceUpdateMyPreferencesProcedure,
+			connect.WithSchema(userServiceMethods.ByName("UpdateMyPreferences")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsers: connect.NewClient[v1.ListUsersRequest, v1.ListUsersResponse](
 			httpClient,
 			baseURL+UserServiceListUsersProcedure,
@@ -136,6 +158,8 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
+	getMyPreferences          *connect.Client[v1.GetMyPreferencesRequest, v1.GetMyPreferencesResponse]
+	updateMyPreferences       *connect.Client[v1.UpdateMyPreferencesRequest, v1.UpdateMyPreferencesResponse]
 	listUsers                 *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
 	createUser                *connect.Client[v1.CreateUserRequest, v1.CreateUserResponse]
 	deleteUser                *connect.Client[v1.DeleteUserRequest, v1.DeleteUserResponse]
@@ -143,6 +167,16 @@ type userServiceClient struct {
 	requestPasswordReset      *connect.Client[v1.RequestPasswordResetRequest, v1.RequestPasswordResetResponse]
 	listPasswordResetRequests *connect.Client[v1.ListPasswordResetRequestsRequest, v1.ListPasswordResetRequestsResponse]
 	decidePasswordReset       *connect.Client[v1.DecidePasswordResetRequest, v1.DecidePasswordResetResponse]
+}
+
+// GetMyPreferences calls orgcs.api.v1.UserService.GetMyPreferences.
+func (c *userServiceClient) GetMyPreferences(ctx context.Context, req *connect.Request[v1.GetMyPreferencesRequest]) (*connect.Response[v1.GetMyPreferencesResponse], error) {
+	return c.getMyPreferences.CallUnary(ctx, req)
+}
+
+// UpdateMyPreferences calls orgcs.api.v1.UserService.UpdateMyPreferences.
+func (c *userServiceClient) UpdateMyPreferences(ctx context.Context, req *connect.Request[v1.UpdateMyPreferencesRequest]) (*connect.Response[v1.UpdateMyPreferencesResponse], error) {
+	return c.updateMyPreferences.CallUnary(ctx, req)
 }
 
 // ListUsers calls orgcs.api.v1.UserService.ListUsers.
@@ -182,6 +216,10 @@ func (c *userServiceClient) DecidePasswordReset(ctx context.Context, req *connec
 
 // UserServiceHandler is an implementation of the orgcs.api.v1.UserService service.
 type UserServiceHandler interface {
+	// Preferences are always scoped to the authenticated subject. Requests
+	// intentionally contain no user id.
+	GetMyPreferences(context.Context, *connect.Request[v1.GetMyPreferencesRequest]) (*connect.Response[v1.GetMyPreferencesResponse], error)
+	UpdateMyPreferences(context.Context, *connect.Request[v1.UpdateMyPreferencesRequest]) (*connect.Response[v1.UpdateMyPreferencesResponse], error)
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
 	// Creates a member or viewer with the password the admin sets (handed over
 	// in person; no forced change). Admin accounts cannot be created here.
@@ -192,7 +230,7 @@ type UserServiceHandler interface {
 	// owner and their NATS key.
 	DeleteUser(context.Context, *connect.Request[v1.DeleteUserRequest]) (*connect.Response[v1.DeleteUserResponse], error)
 	ResetPassword(context.Context, *connect.Request[v1.ResetPasswordRequest]) (*connect.Response[v1.ResetPasswordResponse], error)
-	// "Forgot password" (spec §7.5, 2026-11-21): the ONLY unauthenticated RPC.
+	// "Forgot password": the ONLY unauthenticated RPC.
 	// Records a request for an admin; always answers the same way, whether or
 	// not the username exists (no account enumeration).
 	RequestPasswordReset(context.Context, *connect.Request[v1.RequestPasswordResetRequest]) (*connect.Response[v1.RequestPasswordResetResponse], error)
@@ -210,6 +248,18 @@ type UserServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	userServiceMethods := v1.File_orgcs_api_v1_user_service_proto.Services().ByName("UserService").Methods()
+	userServiceGetMyPreferencesHandler := connect.NewUnaryHandler(
+		UserServiceGetMyPreferencesProcedure,
+		svc.GetMyPreferences,
+		connect.WithSchema(userServiceMethods.ByName("GetMyPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceUpdateMyPreferencesHandler := connect.NewUnaryHandler(
+		UserServiceUpdateMyPreferencesProcedure,
+		svc.UpdateMyPreferences,
+		connect.WithSchema(userServiceMethods.ByName("UpdateMyPreferences")),
+		connect.WithHandlerOptions(opts...),
+	)
 	userServiceListUsersHandler := connect.NewUnaryHandler(
 		UserServiceListUsersProcedure,
 		svc.ListUsers,
@@ -254,6 +304,10 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 	)
 	return "/orgcs.api.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case UserServiceGetMyPreferencesProcedure:
+			userServiceGetMyPreferencesHandler.ServeHTTP(w, r)
+		case UserServiceUpdateMyPreferencesProcedure:
+			userServiceUpdateMyPreferencesHandler.ServeHTTP(w, r)
 		case UserServiceListUsersProcedure:
 			userServiceListUsersHandler.ServeHTTP(w, r)
 		case UserServiceCreateUserProcedure:
@@ -276,6 +330,14 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 
 // UnimplementedUserServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedUserServiceHandler struct{}
+
+func (UnimplementedUserServiceHandler) GetMyPreferences(context.Context, *connect.Request[v1.GetMyPreferencesRequest]) (*connect.Response[v1.GetMyPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.UserService.GetMyPreferences is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) UpdateMyPreferences(context.Context, *connect.Request[v1.UpdateMyPreferencesRequest]) (*connect.Response[v1.UpdateMyPreferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.UserService.UpdateMyPreferences is not implemented"))
+}
 
 func (UnimplementedUserServiceHandler) ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.UserService.ListUsers is not implemented"))

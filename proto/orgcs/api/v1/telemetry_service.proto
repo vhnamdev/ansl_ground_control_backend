@@ -4,7 +4,9 @@ syntax = "proto3";
 package orgcs.api.v1;
 
 import "google/protobuf/timestamp.proto";
+import "orgcs/urp/v1/common.proto";
 import "orgcs/urp/v1/health.proto";
+import "orgcs/urp/v1/sensor.proto";
 import "orgcs/urp/v1/state.proto";
 
 service TelemetryService {
@@ -13,7 +15,66 @@ service TelemetryService {
   // throttled to max_rate_hz per robot, plus freshness transitions even when
   // no new data arrives (so the UI can show STALE without guessing).
   rpc WatchTelemetry(WatchTelemetryRequest) returns (stream WatchTelemetryResponse);
+  rpc WatchLidar(WatchLidarRequest) returns (stream WatchLidarResponse);
+  // The robot's SLAM occupancy grid and pose (indoor / no-GPS map). Starts with the latest grid.
+  rpc WatchLocalMap(WatchLocalMapRequest) returns (stream WatchLocalMapResponse);
+  // Merges the latest SLAM grids of several robots into robot_ids[0]'s map frame by matching
+  // the parts both have seen (occupancy-grid registration). Read-only: nothing is sent to robots.
+  rpc MergeLocalMaps(MergeLocalMapsRequest) returns (MergeLocalMapsResponse);
   rpc GetStateHistory(GetStateHistoryRequest) returns (GetStateHistoryResponse);
+  rpc ListVehicleLogs(ListVehicleLogsRequest) returns (stream ListVehicleLogsResponse);
+  rpc StartVehicleLogDownload(StartVehicleLogDownloadRequest) returns (StartVehicleLogDownloadResponse);
+  rpc WatchVehicleLogDownload(WatchVehicleLogDownloadRequest) returns (stream WatchVehicleLogDownloadResponse);
+  rpc GetVehicleLogUrl(GetVehicleLogUrlRequest) returns (GetVehicleLogUrlResponse);
+}
+
+message VehicleLog {
+  uint32 log_id = 1;
+  uint64 size_bytes = 2;
+  google.protobuf.Timestamp time = 3;
+}
+
+message ListVehicleLogsRequest { string robot_id = 1; }
+// One streamed message: an entry, or none on the final done message.
+message ListVehicleLogsResponse {
+  reserved 1;
+  VehicleLog log = 2;
+  uint32 num_logs = 3;
+  bool done = 4;
+}
+
+message StartVehicleLogDownloadRequest {
+  string robot_id = 1;
+  VehicleLog log = 2;
+}
+message StartVehicleLogDownloadResponse { string download_id = 1; }
+
+enum VehicleLogDownloadState {
+  VEHICLE_LOG_DOWNLOAD_STATE_UNSPECIFIED = 0;
+  VEHICLE_LOG_DOWNLOAD_STATE_DOWNLOADING = 1;
+  VEHICLE_LOG_DOWNLOAD_STATE_COMPLETE = 2;
+  VEHICLE_LOG_DOWNLOAD_STATE_FAILED = 3;
+  VEHICLE_LOG_DOWNLOAD_STATE_CANCELLED = 4;
+}
+message WatchVehicleLogDownloadRequest {
+  string robot_id = 1;
+  string download_id = 2;
+}
+message WatchVehicleLogDownloadResponse {
+  string download_id = 1;
+  VehicleLogDownloadState state = 2;
+  uint64 received_bytes = 3;
+  uint64 total_bytes = 4;
+  string error = 5;
+}
+message GetVehicleLogUrlRequest {
+  string robot_id = 1;
+  string download_id = 2;
+}
+message GetVehicleLogUrlResponse {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  string filename = 3;
 }
 
 enum Freshness {
@@ -69,17 +130,41 @@ message WatchTelemetryResponse {
   }
 }
 
+message WatchLidarRequest {
+  string robot_id = 1;
+}
+
+message WatchLocalMapRequest {
+  string robot_id = 1;
+}
+
+message WatchLocalMapResponse {
+  string robot_id = 1;
+  orgcs.urp.v1.LocalMap2D map = 2;
+  google.protobuf.Timestamp received_at = 3;
+}
+
+message WatchLidarResponse {
+  string robot_id = 1;
+  orgcs.urp.v1.LidarScan2D scan = 2;
+  google.protobuf.Timestamp received_at = 3;
+}
+
 message HistorySample {
   google.protobuf.Timestamp time = 1;
   double latitude_deg = 2;
   double longitude_deg = 3;
   double altitude_m = 4;
   double heading_deg = 5;
-  double ground_speed_mps = 6;
+  optional double ground_speed_mps = 6;
   double battery_percent = 7;
   string mode = 8;
   bool armed = 9;
   bool position_valid = 10;
+  // Older samples have UNSPECIFIED metadata; never treat their defaults as measured.
+  orgcs.urp.v1.Availability battery_availability = 11;
+  orgcs.urp.v1.DataQuality quality = 12;
+  bool simulated = 13;
 }
 
 message GetStateHistoryRequest {
@@ -94,4 +179,43 @@ message GetStateHistoryResponse {
   repeated HistorySample samples = 1;
   // True if the server downsampled.
   bool downsampled = 2;
+}
+
+message Transform2D {
+  double x_m = 1;
+  double y_m = 2;
+  double yaw_rad = 3;
+}
+
+message MergeLocalMapsRequest {
+  // Two robots for now; the first one's map frame is the merged frame.
+  repeated string robot_ids = 1;
+  // Optional operator guess (or a previously accepted result) for robot_ids[1]'s map frame
+  // expressed in robot_ids[0]'s map frame.
+  optional Transform2D hint = 2;
+  // Search only near the hint (refinement as the maps grow), not the whole space.
+  bool refine_only = 3;
+}
+
+message RobotInMergedMap {
+  string robot_id = 1;
+  // This robot's map frame in the merged frame (identity for the first robot).
+  Transform2D transform = 2;
+  // Its latest pose in the merged frame.
+  orgcs.urp.v1.Pose2D pose = 3;
+  // SLAM session of the grid used (LocalMap2D.slam_session), for SetFrameAlignmentCommand.
+  uint32 slam_session = 4;
+}
+
+message MergeLocalMapsResponse {
+  // In robot_ids[0]'s map frame; pose and map_seq unset.
+  orgcs.urp.v1.LocalMap2D merged = 1;
+  repeated RobotInMergedMap robots = 2;
+  // 0..1: how well the overlapping walls agree.
+  double score = 3;
+  // 0..1: share of the smaller map's known cells that fall on the other map's known cells.
+  double overlap = 4;
+  // score and overlap above the acceptance thresholds; otherwise show it as a suggestion only.
+  bool accepted = 5;
+  string message = 6;
 }

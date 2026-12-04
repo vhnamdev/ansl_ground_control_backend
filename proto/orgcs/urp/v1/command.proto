@@ -1,4 +1,4 @@
-// URP v1 — control authority and commands.
+// URP v1: control authority and commands.
 //
 // Safety rules encoded here (see docs/SAFETY_BOUNDARY.md):
 //   * Every command is bound to a lease, except STOP_MOTION which only ever
@@ -36,6 +36,16 @@ message VelocitySetpoint {
   Frame frame = 1;
   Vector3 linear_mps = 2;
   Vector3 angular_radps = 3;
+  // Fresh browser input identity; required by WEB_RC_EXCLUSIVE. No retries.
+  string input_session_id = 4;
+  bool input_begin = 5;
+  // Terminal, zero-valued release for this input identity.
+  bool input_end = 6;
+  // Receiver authority epoch captured by the explicit Enable action.
+  uint64 authority_epoch = 7;
+  // Browser order and original deadline survive HTTP arrival reordering/delay.
+  uint64 input_sequence = 8;
+  int64 input_expires_at_unix_ns = 9;
 }
 
 message HoldCommand {}
@@ -70,7 +80,7 @@ message TakeoffCommand {
 
 message LandCommand {}
 
-// Web-selected operating mode. MANUAL is never set remotely: it follows the RC.
+// Web-selected operating mode; selecting a mode never arms the vehicle.
 message SetOperatingModeCommand {
   OperatingMode mode = 1;
 }
@@ -83,6 +93,34 @@ message SetParameterCommand {
   string name = 1;
   double value = 2;
 }
+
+// Starts the compass calibration, or cancels a running one (cancel = true).
+// The edge refuses a start while armed or while a mission/manual drive is
+// active; progress is reported as robot events calibration.*.
+message CompassCalibrationCommand {
+  bool cancel = 1;
+}
+
+// Align this robot's SLAM frame to a shared team frame (indoor, no GPS). The edge applies the
+// 2D transform to its SLAM pose before feeding PX4 (external vision), so every robot aligned to
+// the same reference reports positions in one frame. Valid only for the SLAM session it was
+// computed in: when the robot's SLAM restarts, the edge stops feeding PX4 until re-aligned.
+// Disarmed only. identity (all zero) with reference_robot_id = own id = "use my own frame".
+message SetFrameAlignmentCommand {
+  // Pose of this robot's SLAM frame in the reference frame.
+  double x_m = 1;
+  double y_m = 2;
+  double yaw_rad = 3;
+  // Robot whose SLAM frame is the shared frame.
+  string reference_robot_id = 4;
+  // This robot's SLAM session (reset counter) the transform was computed for.
+  uint32 slam_session = 5;
+  // Clear the alignment (back to the robot's own frame).
+  bool clear = 6;
+}
+
+// Clears only the 2D occupancy grid; SLAM and navigation frames keep running.
+message ResetLocalMapCommand {}
 
 message CommandEnvelope {
   string command_id = 1;
@@ -113,6 +151,9 @@ message CommandEnvelope {
     LandCommand land = 32;
     SetOperatingModeCommand set_operating_mode = 33;
     SetParameterCommand set_parameter = 34;
+    CompassCalibrationCommand compass_calibration = 35;
+    SetFrameAlignmentCommand set_frame_alignment = 36;
+    ResetLocalMapCommand reset_local_map = 37;
   }
 }
 
