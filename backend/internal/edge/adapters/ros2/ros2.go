@@ -1,13 +1,13 @@
 // Package ros2 is the ROS 2 adapter (Stage 8, NOT YET IMPLEMENTED).
 //
-// Architecture (plan §7.3): ROS 2 stays in its native ecosystem. A small
+// Architecture: ROS 2 stays in its native ecosystem. A small
 // rclpy/rclcpp bridge node runs next to the robot's ROS graph and talks to
 // this Go adapter over a Unix domain socket using length-prefixed URP
 // protobuf frames. The Go agent never links against ROS.
 //
 //	ROS graph  <-->  orgcs_ros_bridge (Python/C++)  <--UDS/URP-->  ros2.Adapter  <-->  Edge Agent
 //
-// Planned mapping (REP-103: ENU world, FLU body — matches URP natively):
+// Planned mapping (REP-103: ENU world, FLU body, same as URP):
 //
 //	sensor_msgs/NavSatFix     -> GeoPosition (status >= STATUS_FIX -> position_valid)
 //	nav_msgs/Odometry         -> linear/angular body velocity, attitude
@@ -16,11 +16,11 @@
 //	sensor_msgs/LaserScan / PointCloud2 -> downsampled sensor stream (Stage 9)
 //	geometry_msgs/Twist (cmd_vel) <- ApplySetpoint, ONLY through the bridge's
 //	                                   own rate limiter + timeout; never exposed
-//	                                   to the network (plan §9.3).
+//	                                   to the network.
 //	nav2 NavigateThroughPoses action <- StoreMission + MISSION_START
 //
 // Safety: telemetry-only first; the bridge must not restart or reconfigure
-// production nodes (plan §7.5).
+// production nodes.
 package ros2
 
 import (

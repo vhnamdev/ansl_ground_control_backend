@@ -11,6 +11,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"net"
 	"runtime"
 	"sync"
 	"time"
@@ -21,12 +22,13 @@ import (
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 	"github.com/ansl/ground-control/backend/internal/edge/adapter"
+	edgeversion "github.com/ansl/ground-control/backend/internal/edge/version"
 	"github.com/ansl/ground-control/backend/internal/platform/natsx"
 	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
 // Version of the agent reported in the identity.
-const Version = "0.1.0"
+const Version = edgeversion.Value
 
 // Config configures one agent instance.
 type Config struct {
@@ -49,6 +51,28 @@ type Config struct {
 
 	// CameraPublisher, if set, starts one external video publisher per camera.
 	CameraPublisher *CameraPublisherConfig
+
+	// LidarUDPAddr enables the loopback-only LiDAR bridge when non-empty.
+	LidarUDPAddr string
+	// LocalMapUDPAddr enables the loopback-only SLAM map bridge when non-empty.
+	LocalMapUDPAddr string
+	// LocalMapResetUDPAddr is the grid-only reset destination; empty disables it.
+	LocalMapResetUDPAddr string
+
+	// CAUDPAddr makes collision avoidance required: status datagrams are read
+	// from this loopback address and MISSION_START is refused unless CA is ready.
+	CAUDPAddr string
+
+	// EVMode off (zero) | observe | send; EVUDPAddr is the loopback OOD1 source (see ev.go).
+	// send needs an adapter implementing adapter.ExternalVision that was itself enabled to send.
+	EVMode    EVMode
+	EVUDPAddr string
+	NavAuto   bool // automatic GPS/SLAM profiles; meaningful only with EVModeSend
+
+	// ConfigStatePath persists the last applied RobotConfiguration; empty = memory only.
+	ConfigStatePath string
+	// FrameStatePath persists the shared-frame alignment (frame.go); empty = memory only.
+	FrameStatePath string
 }
 
 func (c *Config) defaults() {
@@ -68,6 +92,9 @@ func (c *Config) defaults() {
 
 // Agent runs one robot.
 type Agent struct {
+	ev      evTracker
+	frame   frameState
+	probes  probeWindow // only touched by publishHealth's goroutine
 	cfg     Config
 	log     *slog.Logger
 	adapter adapter.Adapter
@@ -80,13 +107,26 @@ type Agent struct {
 	seqMu sync.Mutex
 	seqs  map[string]uint64
 
-	ctlMu          sync.Mutex
-	remoteActive   bool
-	setpointUntil  time.Time
-	lastSetpointAt time.Time
-	watchdogTrip   bool
+	ctlMu             sync.Mutex
+	remoteActive      bool
+	setpointUntil     time.Time
+	lastSetpointAt    time.Time
+	watchdogTrip      bool
+	manualEpoch       uint64
+	manualTransitions int
+	motionCancel      context.CancelFunc
+	motionID          uint64
+	commandID         uint64
+	commandCancels    map[uint64]context.CancelFunc
+	logMu             sync.Mutex
+	logDownloadID     string
+	logCancel         context.CancelFunc
 
-	outbox *outbox
+	robotCfg    robotConfigState
+	stateRateCh chan time.Duration
+	outbox      *outbox
+	hostCPU     cpuTimes
+	ca          caState
 }
 
 // New creates an agent for an adapter.
@@ -96,7 +136,7 @@ func New(cfg Config, log *slog.Logger, a adapter.Adapter) *Agent {
 		cfg: cfg, log: log.With("robot_id", cfg.RobotID), adapter: a,
 		guard:     NewGuard(cfg.RobotID, cfg.MaxClockSkew),
 		sessionID: uuid.NewString(), boot: time.Now(), seqs: map[string]uint64{},
-		outbox: newOutbox(1000),
+		outbox: newOutbox(1000), stateRateCh: make(chan time.Duration, 1),
 	}
 }
 
@@ -107,6 +147,56 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.adapter.Identity().GetRobotId() != a.cfg.RobotID {
 		return errors.New("adapter identity does not match configured robot id")
+	}
+	lidarConn, err := openLidarUDP(a.cfg.LidarUDPAddr)
+	if err != nil {
+		return err
+	}
+	if lidarConn != nil {
+		defer lidarConn.Close()
+	}
+	mapConn, err := openLidarUDP(a.cfg.LocalMapUDPAddr)
+	if err != nil {
+		return err
+	}
+	if mapConn != nil {
+		defer mapConn.Close()
+	}
+	caConn, err := openLidarUDP(a.cfg.CAUDPAddr)
+	if err != nil {
+		return err
+	}
+	if caConn != nil {
+		defer caConn.Close()
+	}
+	if a.navAuto() {
+		if _, ok := a.adapter.(adapter.NavigationSource); !ok {
+			return errors.New("ORGCS_EDGE_NAV_AUTO requires a navigation source adapter")
+		}
+	}
+	var evConn *net.UDPConn
+	var evFwd adapter.ExternalVision
+	if a.cfg.EVMode != EVModeOff {
+		if a.cfg.EVMode == EVModeSend {
+			var ok bool
+			if evFwd, ok = a.adapter.(adapter.ExternalVision); !ok {
+				return errors.New("ORGCS_EDGE_EV_MODE=send: this adapter cannot send external vision")
+			}
+		}
+		if evConn, err = openLidarUDP(a.cfg.EVUDPAddr); err != nil {
+			return err
+		}
+		if evConn == nil {
+			return errors.New("external vision enabled without a UDP address")
+		}
+		defer evConn.Close()
+		a.ev.mode = a.cfg.EVMode
+		a.frame.path = a.cfg.FrameStatePath
+		if err := a.frame.load(); err != nil {
+			// Fail closed: an alignment that matches no session forwards nothing to PX4.
+			a.log.Error("frame alignment state unreadable: external vision held until re-aligned or cleared", "err", err)
+			a.frame.a = frameAlignment{Active: true, Ref: "invalid-state-file"}
+		}
 	}
 	opts := []nats.Option{
 		nats.Name("orgcs-edge/" + a.cfg.RobotID),
@@ -121,7 +211,10 @@ func (a *Agent) Run(ctx context.Context) error {
 		// definition and must not be flushed as if it were live. Events are
 		// kept in our own outbox and re-sent (they are deduplicated by id).
 		nats.ReconnectBufSize(-1),
-		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) { a.log.Warn("link lost", "err", err) }),
+		nats.DisconnectErrHandler(func(_ *nats.Conn, err error) {
+			a.log.Warn("link lost", "err", err)
+			a.failSafe("control transport disconnected", "link.lost")
+		}),
 		nats.ReconnectHandler(func(*nats.Conn) {
 			a.log.Info("link restored")
 			a.announce()
@@ -148,6 +241,10 @@ func (a *Agent) Run(ctx context.Context) error {
 		{urp.SuffixSetpoint, a.onSetpoint},
 		{urp.SuffixCommand, a.onCommand},
 		{urp.SuffixMissionUpload, a.onMissionUpload},
+		{urp.SuffixVehicleLogList, a.onVehicleLogList},
+		{urp.SuffixVehicleLogDownload, a.onVehicleLogDownload},
+		{urp.SuffixVehicleLogCancel, a.onVehicleLogCancel},
+		{urp.SuffixConfigApply, a.onConfigApply},
 	}
 	for _, s := range subs {
 		if _, err := nc.Subscribe(urp.Subject(a.cfg.RobotID, s.suffix), s.fn); err != nil {
@@ -158,11 +255,27 @@ func (a *Agent) Run(ctx context.Context) error {
 	adapterErr := make(chan error, 1)
 	go func() { adapterErr <- a.adapter.Run(ctx) }()
 	go a.watchdogLoop(ctx)
+	if a.navAuto() {
+		go a.runNavigation(ctx)
+	}
 	go a.eventLoop(ctx)
 	if a.cfg.CameraPublisher != nil {
 		go a.runCameras(ctx)
 	}
+	if lidarConn != nil {
+		go a.runLidar(ctx, lidarConn)
+	}
+	if mapConn != nil {
+		go a.runLocalMap(ctx, mapConn)
+	}
+	if caConn != nil {
+		go a.readCA(ctx, caConn)
+	}
+	if evConn != nil {
+		go a.runEV(ctx, evConn, evFwd)
+	}
 
+	a.loadConfig()
 	a.announce()
 	stateT := time.NewTicker(a.cfg.StateRate)
 	healthT := time.NewTicker(a.cfg.HealthRate)
@@ -181,6 +294,8 @@ func (a *Agent) Run(ctx context.Context) error {
 				a.adapter.Hold("adapter failed")
 				return err
 			}
+		case d := <-a.stateRateCh:
+			stateT.Reset(d)
 		case <-stateT.C:
 			a.publishState()
 		case <-healthT.C:
@@ -224,8 +339,8 @@ func (a *Agent) publish(suffix string, m proto.Message) {
 
 func (a *Agent) announce() {
 	a.publish(urp.SuffixAnnounce, &urpv1.Announce{
-		Header: a.header("announce"), Identity: announceIdentity(a.adapter.Identity()), Capabilities: a.adapter.Capabilities(),
-		AgentBootTimeUnixNs: a.boot.UnixNano(),
+		Header: a.header("announce"), Identity: announceIdentity(a.adapter.Identity()), Capabilities: a.capabilities(),
+		AgentBootTimeUnixNs: a.boot.UnixNano(), AppliedConfigRevision: a.appliedConfigRevision(),
 	})
 }
 
@@ -273,6 +388,7 @@ func (a *Agent) publishState() {
 	st.Control = a.controlStatus(now)
 	if adapterCtl != nil {
 		st.Control.EstopEngaged = adapterCtl.GetEstopEngaged()
+		st.Control.ManualAuthorityEpoch = adapterCtl.GetManualAuthorityEpoch()
 		if adapterCtl.GetSource() == urpv1.ControlSource_CONTROL_SOURCE_AUTONOMOUS || adapterCtl.GetSource() == urpv1.ControlSource_CONTROL_SOURCE_LOCAL {
 			st.Control.Source = adapterCtl.GetSource()
 		}
@@ -287,13 +403,29 @@ func (a *Agent) publishHealth() {
 	}
 	h.Header = a.header("health")
 	h.UptimeS = int64(time.Since(a.boot).Seconds())
+	a.addHostMetrics(h)
 	if h.Link == nil {
 		h.Link = &urpv1.LinkMetrics{LinkType: "unknown"}
 	}
-	if rtt, err := a.nc.RTT(); err == nil {
-		h.Link.RttMs = float64(rtt.Microseconds()) / 1000
+	rtt, err := a.nc.RTT()
+	if err == nil {
+		h.Link.RttMs = proto.Float64(float64(rtt.Microseconds()) / 1000)
+	}
+	// Packet loss = failed edge<->server RTT probes over the last probeWindow health ticks
+	// (the NATS link is TCP, so lost packets surface as failed/late probes, not gaps).
+	if loss, ok := a.probes.record(err == nil); ok {
+		h.Link.PacketLossPercent = proto.Float64(loss)
 	}
 	h.Adapters = append(h.Adapters, &urpv1.AdapterStatus{Name: "agent", Healthy: true, Message: "goroutines=" + itoa(runtime.NumGoroutine())})
+	if a.cfg.CAUDPAddr != "" {
+		h.Adapters = append(h.Adapters, a.caAdapterStatus())
+	}
+	if a.cfg.EVMode != EVModeOff {
+		h.Adapters = append(h.Adapters, a.ev.status(time.Now()))
+	}
+	if a.cfg.EVMode == EVModeSend && a.slamActive() {
+		h.Adapters = append(h.Adapters, a.frame.status(a.ev.currentSession()))
+	}
 	a.publish(urp.SuffixHealth, h)
 }
 
@@ -343,6 +475,10 @@ func (a *Agent) eventLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case e := <-a.adapter.Events():
+			switch e.Code {
+			case "calibration.done", "calibration.failed", "calibration.cancelled":
+				a.guard.EndCalibration()
+			}
 			a.emit(e.Severity, e.Category, e.Code, e.Message, e.Attributes)
 		}
 	}
@@ -351,7 +487,7 @@ func (a *Agent) eventLoop(ctx context.Context) {
 func (a *Agent) vehicleView() VehicleView {
 	st := a.adapter.State()
 	return VehicleView{Mode: st.GetMode().GetMode(), Estop: st.GetControl().GetEstopEngaged(),
-		Armed: st.GetMode().GetArmed(), Operating: st.GetMode().GetOperatingMode()}
+		Armed: st.GetMode().GetArmed(), Operating: st.GetMode().GetOperatingMode(), Rc: st.GetMode().GetRc()}
 }
 
 func (a *Agent) onLease(msg *nats.Msg) {
@@ -359,8 +495,15 @@ func (a *Agent) onLease(msg *nats.Msg) {
 	if err := proto.Unmarshal(msg.Data, &l); err != nil {
 		return
 	}
-	if lost := a.guard.OnLease(&l, time.Now()); lost {
-		a.failSafe("control lease lost ("+l.GetAction().String()+")", "lease.lost")
+	a.ctlMu.Lock()
+	lost := a.guard.OnLease(&l, time.Now())
+	was := false
+	if lost {
+		was = a.failSafeLocked("control lease lost (" + l.GetAction().String() + ")")
+	}
+	a.ctlMu.Unlock()
+	if was {
+		a.emit(urpv1.Severity_SEVERITY_WARNING, urpv1.EventCategory_EVENT_CATEGORY_SAFETY, "lease.lost", "control lease lost; vehicle commanded to hold", nil)
 	}
 	if l.GetAction() == urpv1.LeaseAction_LEASE_ACTION_REVOKE {
 		a.clearTrip()
@@ -387,8 +530,16 @@ func (a *Agent) onSetpoint(msg *nats.Msg) {
 	if err := proto.Unmarshal(msg.Data, &env); err != nil {
 		return
 	}
+	a.ctlMu.Lock()
+	epoch := a.manualEpoch
+	transition := a.manualTransitions > 0
+	a.ctlMu.Unlock()
+	if transition {
+		a.publish(urp.SuffixAck, a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "mode change in progress"))
+		return
+	}
 	now := time.Now()
-	d := a.guard.Check(&env, now, a.adapter.Capabilities(), a.vehicleView())
+	d := a.guard.Check(&env, now, a.capabilities(), a.vehicleView())
 	if d.OK && d.Kind != urpv1.CommandKind_COMMAND_KIND_VELOCITY_SETPOINT {
 		d = Decision{Kind: d.Kind, Reason: urpv1.RejectReason_REJECT_REASON_INVALID, Message: "only velocity setpoints on the setpoint channel"}
 	}
@@ -396,12 +547,27 @@ func (a *Agent) onSetpoint(msg *nats.Msg) {
 		a.publish(urp.SuffixAck, a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, d.Reason, d.Message))
 		return
 	}
-	if err := a.adapter.ApplySetpoint(env.GetVelocity()); err != nil {
+	apply := func() error {
+		if authorized, ok := a.adapter.(adapter.AuthorizedSetpoint); ok {
+			return authorized.ApplyAuthorizedSetpoint(&env, now.Add(d.ValidFor))
+		}
+		if timed, ok := a.adapter.(adapter.TimedSetpoint); ok {
+			return timed.ApplyTimedSetpoint(env.GetVelocity(), now.Add(d.ValidFor))
+		}
+		return a.adapter.ApplySetpoint(env.GetVelocity())
+	}
+	a.ctlMu.Lock()
+	if epoch != a.manualEpoch || a.manualTransitions > 0 || !time.Now().Before(now.Add(d.ValidFor)) {
+		a.ctlMu.Unlock()
+		a.publish(urp.SuffixAck, a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "manual input invalidated or expired"))
+		return
+	}
+	if err := apply(); err != nil {
+		a.ctlMu.Unlock()
 		a.publish(urp.SuffixAck, a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, err.Error()))
 		return
 	}
-	a.ctlMu.Lock()
-	a.remoteActive = true
+	a.remoteActive = !(urp.WebSelectedModes(a.adapter.Capabilities()) && env.GetVelocity().GetInputEnd())
 	a.watchdogTrip = false
 	a.lastSetpointAt = now
 	a.setpointUntil = now.Add(d.ValidFor)
@@ -413,32 +579,139 @@ func (a *Agent) onCommand(msg *nats.Msg) {
 	if err := proto.Unmarshal(msg.Data, &env); err != nil {
 		return
 	}
-	reply := func(ack *urpv1.CommandAck) {
-		b, _ := proto.Marshal(ack)
-		_ = msg.Respond(b)
+	reply := func(ack *urpv1.CommandAck) { b, _ := proto.Marshal(ack); _ = msg.Respond(b) }
+	motion := env.GetMissionStart() != nil || env.GetMissionResume() != nil || env.GetArm() != nil
+	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, env.GetExpiresAtUnixNs()))
+	var id uint64
+	var commandID uint64
+	if env.GetStopMotion() == nil {
+		a.ctlMu.Lock()
+		if len(a.commandCancels) >= 16 {
+			a.ctlMu.Unlock()
+			cancel()
+			reply(a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "too many pending commands"))
+			return
+		}
+		if a.commandCancels == nil {
+			a.commandCancels = make(map[uint64]context.CancelFunc)
+		}
+		a.commandID++
+		commandID = a.commandID
+		a.commandCancels[commandID] = cancel
+		a.ctlMu.Unlock()
 	}
-	d := a.guard.Check(&env, time.Now(), a.adapter.Capabilities(), a.vehicleView())
+	unregister := func() {
+		if commandID != 0 {
+			a.ctlMu.Lock()
+			delete(a.commandCancels, commandID)
+			a.ctlMu.Unlock()
+		}
+	}
+	transitionRegistered := false
+	if motion {
+		// Register before Guard.Check so a concurrent lease revoke cannot fall
+		// between validation and installing the cancellation hook.
+		a.ctlMu.Lock()
+		if a.motionCancel != nil {
+			a.ctlMu.Unlock()
+			cancel()
+			reply(a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "motion/arming command already pending"))
+			unregister()
+			return
+		}
+		a.motionID++
+		id = a.motionID
+		a.motionCancel = cancel
+		a.ctlMu.Unlock()
+	}
+	cleanup := func() {
+		cancel()
+		unregister()
+		if transitionRegistered {
+			a.ctlMu.Lock()
+			a.manualTransitions--
+			a.manualEpoch++
+			a.ctlMu.Unlock()
+		}
+		if motion {
+			a.ctlMu.Lock()
+			if a.motionID == id {
+				a.motionCancel = nil
+			}
+			a.ctlMu.Unlock()
+		}
+	}
+	d := a.guard.Check(&env, time.Now(), a.capabilities(), a.vehicleView())
 	if !d.OK {
-		a.log.Info("command rejected", "kind", d.Kind.String(), "reason", d.Reason.String(), "msg", d.Message)
+		cleanup()
 		reply(a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, d.Reason, d.Message))
 		return
 	}
+	if m := a.caRejectMessage(d.Kind, time.Now()); m != "" {
+		cleanup()
+		reply(a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, m))
+		return
+	}
 	if d.Kind == urpv1.CommandKind_COMMAND_KIND_VELOCITY_SETPOINT {
+		cleanup()
 		reply(a.ack(&env, urpv1.AckStatus_ACK_STATUS_REJECTED, urpv1.RejectReason_REJECT_REASON_INVALID, "send setpoints on the setpoint channel"))
 		return
 	}
-	if d.Kind == urpv1.CommandKind_COMMAND_KIND_STOP_MOTION || d.Kind == urpv1.CommandKind_COMMAND_KIND_HOLD {
+	if d.Kind == urpv1.CommandKind_COMMAND_KIND_STOP_MOTION || d.Kind == urpv1.CommandKind_COMMAND_KIND_HOLD || d.Kind == urpv1.CommandKind_COMMAND_KIND_MISSION_PAUSE || d.Kind == urpv1.CommandKind_COMMAND_KIND_MISSION_ABORT || d.Kind == urpv1.CommandKind_COMMAND_KIND_SET_OPERATING_MODE || d.Kind == urpv1.CommandKind_COMMAND_KIND_SET_MODE || d.Kind == urpv1.CommandKind_COMMAND_KIND_ARM || d.Kind == urpv1.CommandKind_COMMAND_KIND_DISARM {
 		a.ctlMu.Lock()
+		a.guard.InvalidateManualInput()
 		a.remoteActive = false
+		a.manualEpoch++
+		a.manualTransitions++
+		transitionRegistered = true
+		a.setpointUntil = time.Time{}
+		a.lastSetpointAt = time.Time{}
+		a.watchdogTrip = false
+		for pendingID, pendingCancel := range a.commandCancels {
+			if pendingID != commandID {
+				pendingCancel()
+			}
+		}
+		if a.motionCancel != nil && !motion {
+			a.motionCancel()
+		}
 		a.ctlMu.Unlock()
 	}
-	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, env.GetExpiresAtUnixNs()))
-	defer cancel()
-	res := a.adapter.Execute(ctx, &env)
-	a.log.Info("command executed", "kind", d.Kind.String(), "status", res.Status.String(), "msg", res.Message)
-	a.emit(urpv1.Severity_SEVERITY_INFO, urpv1.EventCategory_EVENT_CATEGORY_CONTROL, "command."+res.Status.String(),
-		d.Kind.String()+": "+res.Message, map[string]string{"command_id": env.GetCommandId(), "operator_id": env.GetOperatorId()})
-	reply(a.ack(&env, res.Status, res.Reason, res.Message))
+	run := func() {
+		defer cleanup()
+		// Lease renewal cannot extend a command already in flight.
+		bounded, done := context.WithCancel(ctx)
+		if !d.Deadline.IsZero() {
+			done()
+			bounded, done = context.WithDeadline(ctx, d.Deadline)
+		}
+		defer done()
+		var res adapter.Result
+		if fa := env.GetSetFrameAlignment(); fa != nil {
+			res = a.applyFrameAlignment(fa)
+		} else if env.GetResetLocalMap() != nil {
+			res = a.resetLocalMap(bounded)
+		} else {
+			res = a.adapter.Execute(bounded, &env)
+		}
+		if cc := env.GetCompassCalibration(); cc != nil {
+			// A refused/failed start never ran; a cancel ends the run.
+			ok := res.Status == urpv1.AckStatus_ACK_STATUS_APPLIED || res.Status == urpv1.AckStatus_ACK_STATUS_ACCEPTED
+			if cc.GetCancel() == ok {
+				a.guard.EndCalibration()
+			}
+		}
+		a.log.Info("command executed", "kind", d.Kind.String(), "status", res.Status.String(), "msg", res.Message)
+		a.emit(urpv1.Severity_SEVERITY_INFO, urpv1.EventCategory_EVENT_CATEGORY_CONTROL, "command."+res.Status.String(), d.Kind.String()+": "+res.Message, map[string]string{"command_id": env.GetCommandId(), "operator_id": env.GetOperatorId()})
+		reply(a.ack(&env, res.Status, res.Reason, res.Message))
+	}
+	// Registered bounded commands wait off the serial NATS callback so STOP
+	// can cancel them even while a mode/DISARM ACK or transaction lock is pending.
+	if env.GetStopMotion() == nil {
+		go run()
+	} else {
+		run()
+	}
 }
 
 func (a *Agent) onMissionUpload(msg *nats.Msg) {
@@ -478,20 +751,57 @@ func (a *Agent) watchdogLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
-			if a.guard.Expire(now) {
-				a.failSafe("control lease expired", "lease.expired")
+			a.ctlMu.Lock()
+			if manual, ok := a.adapter.(adapter.ManualLease); ok {
+				l, live := a.guard.Lease(now)
+				if live && l.ExpiresAt > 0 {
+					manual.SetManualLease(l.ID, l.OperatorID, l.ValidUntil)
+				} else {
+					manual.SetManualLease("", "", time.Time{})
+				}
+			}
+			a.ctlMu.Unlock()
+			a.ctlMu.Lock()
+			expired := a.guard.Expire(now)
+			wasExpired := false
+			if expired {
+				wasExpired = a.failSafeLocked("control lease expired")
+			}
+			a.ctlMu.Unlock()
+			if expired {
+				if wasExpired {
+					a.emit(urpv1.Severity_SEVERITY_WARNING, urpv1.EventCategory_EVENT_CATEGORY_SAFETY, "lease.expired", "control lease expired; vehicle commanded to hold", nil)
+				}
 				a.clearTrip()
 				continue
+			}
+			if urp.WebSelectedModes(a.adapter.Capabilities()) {
+				st := a.adapter.State()
+				if urp.CheckManualAuthority(st.GetMode().GetOperatingMode(), st.GetMode().GetRc(), 0) != nil {
+					a.ctlMu.Lock()
+					was := a.remoteActive
+					if was {
+						a.guard.InvalidateManualInput()
+						a.manualEpoch++
+						a.remoteActive = false
+						a.setpointUntil = time.Time{}
+						a.watchdogTrip = false
+						a.adapter.Hold("manual authority changed")
+					}
+					a.ctlMu.Unlock()
+				}
 			}
 			a.ctlMu.Lock()
 			trip := a.remoteActive && now.After(a.setpointUntil)
 			if trip {
+				a.guard.InvalidateManualInput()
+				a.manualEpoch++
 				a.remoteActive = false
 				a.watchdogTrip = true
+				a.adapter.Hold("setpoint watchdog timeout")
 			}
 			a.ctlMu.Unlock()
 			if trip {
-				a.adapter.Hold("setpoint watchdog timeout")
 				a.emit(urpv1.Severity_SEVERITY_WARNING, urpv1.EventCategory_EVENT_CATEGORY_SAFETY, "watchdog.tripped",
 					"no fresh setpoint; vehicle commanded to hold", nil)
 			}
@@ -502,13 +812,29 @@ func (a *Agent) watchdogLoop(ctx context.Context) {
 // failSafe holds the vehicle if it is under remote control.
 func (a *Agent) failSafe(reason, code string) {
 	a.ctlMu.Lock()
-	was := a.remoteActive
-	a.remoteActive = false
+	was := a.failSafeLocked(reason)
 	a.ctlMu.Unlock()
 	if was {
-		a.adapter.Hold(reason)
 		a.emit(urpv1.Severity_SEVERITY_WARNING, urpv1.EventCategory_EVENT_CATEGORY_SAFETY, code, reason+"; vehicle commanded to hold", nil)
 	}
+}
+
+// Caller holds ctlMu, serializing lease loss with validated adapter writes.
+func (a *Agent) failSafeLocked(reason string) bool {
+	a.guard.InvalidateManualInput()
+	was := a.remoteActive || a.motionCancel != nil || len(a.commandCancels) > 0
+	for _, cancel := range a.commandCancels {
+		cancel()
+	}
+	if a.motionCancel != nil {
+		a.motionCancel()
+	}
+	a.remoteActive = false
+	a.manualEpoch++
+	if was {
+		a.adapter.Hold(reason)
+	}
+	return was
 }
 
 // outbox keeps unsent events so they survive link loss.

@@ -1,0 +1,15 @@
+[Unit]
+Description=FAST-LIO SLAM on the shared MID360 PointCloud2 (feeds orgcs-local-map)
+# Bound to the LiDAR driver: when it fails (link lost) FAST-LIO stops too, and starts fresh with it,
+# instead of drifting on IMU alone (seen 2026-12-01: pose ran off to hundreds of metres).
+BindsTo=livox-driver.service
+After=livox-driver.service
+
+[Service]
+User=ansl
+ExecStart=/home/ansl/slam_ws/orgcs/run_fastlio.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=livox-driver.service

@@ -165,6 +165,41 @@ func TestPositionInvalidWithoutFixOrWhenStale(t *testing.T) {
 	}
 }
 
+func TestHealthReportsHeartbeatAndBatterySensors(t *testing.T) {
+	a, c := newTestAdapter()
+	a.Handle(1, 1, hb(px4Manual, false))
+	c.add(time.Second)
+	a.Handle(1, 1, hb(px4Manual, false))
+	a.Handle(1, 1, &common.MessageBatteryStatus{Id: 0, BatteryRemaining: -1, CurrentBattery: -1})
+	c.add(250 * time.Millisecond)
+
+	health := a.Health()
+	sensors := make(map[string]*urpv1.SensorHealth, len(health.GetSensors()))
+	for _, sensor := range health.GetSensors() {
+		sensors[sensor.GetSensorId()] = sensor
+	}
+	heartbeat := sensors["autopilot_heartbeat"]
+	if heartbeat == nil || heartbeat.GetAvailability() != urpv1.Availability_AVAILABILITY_AVAILABLE || heartbeat.GetLastUpdateAgeMs() != 250 || heartbeat.GetRateHz() != 1 {
+		t.Fatalf("heartbeat health = %v", heartbeat)
+	}
+	if battery := sensors["battery"]; battery == nil || battery.GetAvailability() != urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE {
+		t.Fatalf("battery without valid percent or voltage = %v", battery)
+	}
+
+	a.Handle(1, 1, &common.MessageSysStatus{VoltageBattery: 24000, CurrentBattery: -1, BatteryRemaining: -1})
+	if battery := a.Health().GetSensors()[2]; battery.GetAvailability() != urpv1.Availability_AVAILABILITY_AVAILABLE {
+		t.Fatalf("battery with valid voltage = %v", battery)
+	}
+	c.add(linkTimeout)
+	heartbeat = a.Health().GetSensors()[1]
+	if heartbeat.GetAvailability() != urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE {
+		t.Fatalf("heartbeat at timeout boundary = %v", heartbeat)
+	}
+	if battery := a.Health().GetSensors()[2]; battery.GetAvailability() != urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE {
+		t.Fatalf("stale battery = %v", battery)
+	}
+}
+
 func TestEventsModeArmLinkLoss(t *testing.T) {
 	a, c := newTestAdapter()
 	a.Handle(1, 1, hb(px4Loiter, false))

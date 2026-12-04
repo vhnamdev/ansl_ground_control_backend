@@ -7,7 +7,7 @@ import (
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 )
 
-// These tests encode the edge safety invariants from plan §14.2:
+// These tests pin down the edge safety rules:
 // no stale/replayed command is ever accepted, every command needs a live
 // lease (except STOP), and bounds are enforced locally.
 
@@ -46,8 +46,8 @@ func TestGuardAcceptsValidSetpoint(t *testing.T) {
 	if !d.OK {
 		t.Fatalf("expected OK, got %v %s", d.Reason, d.Message)
 	}
-	if d.ValidFor != 300*time.Millisecond {
-		t.Fatalf("ValidFor = %v, want min(ttl, capability timeout) = 300ms", d.ValidFor)
+	if d.ValidFor != 280*time.Millisecond {
+		t.Fatalf("ValidFor = %v, want remaining absolute expiry = 280ms", d.ValidFor)
 	}
 }
 
@@ -250,5 +250,126 @@ func TestGuardSetParameterOnlyWhileDisarmed(t *testing.T) {
 	}
 	if d := g.Check(env(2), t0, c, VehicleView{Mode: "HOLD"}); !d.OK || d.Kind != urpv1.CommandKind_COMMAND_KIND_SET_PARAMETER {
 		t.Fatalf("set parameter while disarmed: %+v", d)
+	}
+}
+
+func calEnv(seq uint64, now time.Time, body any) *urpv1.CommandEnvelope {
+	e := &urpv1.CommandEnvelope{CommandId: "c", RobotId: robot, LeaseId: "L1", OperatorId: "op", Sequence: seq,
+		IssuedAtUnixNs: now.UnixNano(), ExpiresAtUnixNs: now.Add(time.Second).UnixNano()}
+	switch b := body.(type) {
+	case *urpv1.CompassCalibrationCommand:
+		e.Command = &urpv1.CommandEnvelope_CompassCalibration{CompassCalibration: b}
+	case *urpv1.ArmCommand:
+		e.Command = &urpv1.CommandEnvelope_Arm{Arm: b}
+	case *urpv1.DisarmCommand:
+		e.Command = &urpv1.CommandEnvelope_Disarm{Disarm: b}
+	case *urpv1.MissionStartCommand:
+		e.Command = &urpv1.CommandEnvelope_MissionStart{MissionStart: b}
+	case *urpv1.StopMotionCommand:
+		e.Command = &urpv1.CommandEnvelope_StopMotion{StopMotion: b}
+	}
+	return e
+}
+
+func calCaps() *urpv1.CapabilitySet {
+	c := caps()
+	for _, k := range []urpv1.CommandKind{urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION, urpv1.CommandKind_COMMAND_KIND_MISSION_START, urpv1.CommandKind_COMMAND_KIND_DISARM} {
+		c.Controls = append(c.Controls, &urpv1.ControlCapability{Kind: k})
+	}
+	return c
+}
+
+func TestGuardCompassCalibrationPreconditions(t *testing.T) {
+	idle := VehicleView{Mode: "HOLD", Operating: urpv1.OperatingMode_OPERATING_MODE_IDLE}
+	start := &urpv1.CompassCalibrationCommand{}
+	g := NewGuard(robot, 2*time.Second)
+	if d := g.Check(calEnv(1, t0, start), t0, calCaps(), idle); d.OK || d.Reason != urpv1.RejectReason_REJECT_REASON_NO_LEASE {
+		t.Fatalf("without lease: %+v", d)
+	}
+	grant(g, "L1", "op", 10*time.Second, t0)
+	if d := g.Check(calEnv(1, t0, start), t0, calCaps(), VehicleView{Mode: "HOLD", Armed: true}); d.OK || d.Reason != urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED {
+		t.Fatalf("armed: %+v", d)
+	}
+	for _, v := range []VehicleView{
+		{Mode: "AUTO", Operating: urpv1.OperatingMode_OPERATING_MODE_IDLE},
+		{Mode: "HOLD", Operating: urpv1.OperatingMode_OPERATING_MODE_MISSION},
+		{Mode: "HOLD", Operating: urpv1.OperatingMode_OPERATING_MODE_MANUAL},
+	} {
+		if d := g.Check(calEnv(1, t0, start), t0, calCaps(), v); d.OK {
+			t.Fatalf("accepted in %+v", v)
+		}
+	}
+	if d := g.Check(calEnv(1, t0, start), t0, caps(), idle); d.OK || d.Reason != urpv1.RejectReason_REJECT_REASON_NOT_SUPPORTED {
+		t.Fatalf("without capability: %+v", d)
+	}
+	if g.Calibrating(t0) {
+		t.Fatal("a rejected start must not set calibrating")
+	}
+	if d := g.Check(calEnv(1, t0, start), t0, calCaps(), idle); !d.OK {
+		t.Fatalf("valid start: %+v", d)
+	}
+}
+
+func TestGuardBlocksArmAndMissionWhileCalibrating(t *testing.T) {
+	idle := VehicleView{Mode: "HOLD", Operating: urpv1.OperatingMode_OPERATING_MODE_IDLE}
+	mission := VehicleView{Mode: "HOLD", Operating: urpv1.OperatingMode_OPERATING_MODE_MISSION}
+	g := NewGuard(robot, 2*time.Second)
+	grant(g, "L1", "op", 10*time.Minute, t0)
+	if d := g.Check(calEnv(1, t0, &urpv1.CompassCalibrationCommand{}), t0, calCaps(), idle); !d.OK {
+		t.Fatal(d.Message)
+	}
+	at := t0.Add(time.Second)
+	arm := func(seq uint64, now time.Time) Decision {
+		return g.Check(calEnv(seq, now, &urpv1.ArmCommand{}), now, calCaps(), idle)
+	}
+	ms := func(seq uint64, now time.Time) Decision {
+		return g.Check(calEnv(seq, now, &urpv1.MissionStartCommand{MissionId: "m", Version: 1, Checksum: "x"}), now, calCaps(), mission)
+	}
+	for _, d := range []Decision{arm(2, at), ms(3, at)} {
+		if d.OK || d.Message != "compass calibration in progress" {
+			t.Fatalf("not blocked: %+v", d)
+		}
+	}
+	// DISARM and STOP stay available.
+	if d := g.Check(calEnv(4, at, &urpv1.DisarmCommand{}), at, calCaps(), idle); !d.OK {
+		t.Fatalf("disarm blocked: %+v", d)
+	}
+	if d := g.Check(calEnv(0, at, &urpv1.StopMotionCommand{}), at, calCaps(), idle); !d.OK {
+		t.Fatalf("stop blocked: %+v", d)
+	}
+	// Done/failed/cancelled event clears it.
+	g.EndCalibration()
+	if d := arm(5, at); !d.OK {
+		t.Fatalf("arm after end: %+v", d)
+	}
+	// Timeout clears it too.
+	g2 := NewGuard(robot, time.Hour)
+	grant(g2, "L1", "op", 10*time.Minute, t0)
+	g2.Check(calEnv(1, t0, &urpv1.CompassCalibrationCommand{}), t0, calCaps(), idle)
+	late := t0.Add(CalibrationTimeout - time.Second)
+	if d := g2.Check(calEnv(2, late, &urpv1.ArmCommand{}), late, calCaps(), idle); d.OK {
+		t.Fatal("arm accepted before timeout")
+	}
+	late = t0.Add(CalibrationTimeout + time.Second)
+	if d := g2.Check(calEnv(3, late, &urpv1.ArmCommand{}), late, calCaps(), idle); !d.OK {
+		t.Fatalf("arm after timeout: %+v", d)
+	}
+}
+
+func TestGuardFrameAlignmentOnlyWhileDisarmed(t *testing.T) {
+	g := NewGuard(robot, 2*time.Second)
+	grant(g, "L1", "op", 10*time.Second, t0)
+	c := caps()
+	c.Controls = append(c.Controls, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT})
+	env := func(seq uint64) *urpv1.CommandEnvelope {
+		return &urpv1.CommandEnvelope{CommandId: "c", RobotId: robot, LeaseId: "L1", OperatorId: "op", Sequence: seq,
+			IssuedAtUnixNs: t0.UnixNano(), ExpiresAtUnixNs: t0.Add(time.Second).UnixNano(),
+			Command: &urpv1.CommandEnvelope_SetFrameAlignment{SetFrameAlignment: &urpv1.SetFrameAlignmentCommand{Clear: true}}}
+	}
+	if d := g.Check(env(1), t0, c, VehicleView{Mode: "HOLD", Armed: true}); d.OK || d.Reason != urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED {
+		t.Fatalf("frame alignment while armed: %+v", d)
+	}
+	if d := g.Check(env(2), t0, c, VehicleView{Mode: "HOLD"}); !d.OK || d.Kind != urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT {
+		t.Fatalf("frame alignment while disarmed: %+v", d)
 	}
 }

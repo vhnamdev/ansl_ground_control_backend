@@ -1,3 +1,6 @@
+// Camera publishers: one external process per camera, fed with a short-lived
+// LiveKit token fetched over NATS, restarted with backoff.
+
 package agent
 
 import (

@@ -8,9 +8,33 @@ package adapter
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 )
+
+var (
+	ErrLogUnsupported = errors.New("vehicle log download is unsupported")
+	ErrLogArmed       = errors.New("vehicle must be disarmed to access logs")
+	ErrLogBusy        = errors.New("another vehicle log download is already running")
+)
+
+// VehicleLog describes one log advertised by an autopilot.
+type VehicleLog struct {
+	ID        uint32
+	SizeBytes uint64
+	Time      time.Time
+}
+
+// VehicleLogs is an optional adapter capability. DownloadLog may call write
+// out of offset order and more than once for a range; consumers must use the
+// offset. Implementations must abort with ErrLogArmed if arming occurs.
+type VehicleLogs interface {
+	// ListVehicleLogs calls onEntry (may be nil) as each entry arrives; total is the count the autopilot reports.
+	ListVehicleLogs(ctx context.Context, onEntry func(entry VehicleLog, total int)) ([]VehicleLog, error)
+	DownloadVehicleLog(context.Context, VehicleLog, func(offset uint64, data []byte) error) error
+}
 
 // Result is the outcome of executing a validated command.
 type Result struct {
@@ -71,4 +95,58 @@ type Adapter interface {
 	// StoreMission stores a mission for later execution and returns the
 	// checksum computed over what was stored.
 	StoreMission(m *urpv1.Mission, uploadID string) (checksum string, err error)
+}
+
+// TimedSetpoint preserves the Guard's remaining lifetime through buffered transports.
+// Optional: existing adapters retain the direct ApplySetpoint path.
+type TimedSetpoint interface {
+	ApplyTimedSetpoint(sp *urpv1.VelocitySetpoint, validUntil time.Time) error
+}
+
+// AuthorizedSetpoint retains the identity verified by Guard through the firmware transport.
+type AuthorizedSetpoint interface {
+	ApplyAuthorizedSetpoint(env *urpv1.CommandEnvelope, validUntil time.Time) error
+}
+
+// ManualLease supplies only the existing Guard's validated monotonic lease.
+// Neutral PX4 input-source readiness never grants nominal motion authority.
+type ManualLease interface {
+	SetManualLease(leaseID, operatorID string, validUntil time.Time)
+}
+
+// ExternalVisionSample is one SLAM pose in the sensor's own frames: FLU world
+// (x forward, y left, z up) and FLU body. Velocity is in the WORLD frame and is
+// all-zero when the source does not provide a twist.
+type ExternalVisionSample struct {
+	StampUS      uint64     // source (ROS) time, unix microseconds
+	ResetCounter uint8      // increments when the SLAM estimate restarts
+	Pos          [3]float32 // m
+	Quat         [4]float32 // w, x, y, z: body in world
+	Vel          [3]float32 // m/s, world frame
+	PosVar       float32    // m^2, NaN when unknown
+	Quality      float32    // 0..100
+}
+
+// ExternalVisionOrigin is the EKF global origin (WGS84, altitude MSL metres).
+type ExternalVisionOrigin struct{ Lat, Lon, AltM float64 }
+
+// ExternalVision is implemented by adapters that can feed pose estimates to the
+// autopilot. It must refuse unless the adapter was explicitly configured to send.
+type ExternalVision interface {
+	SendExternalVision(ExternalVisionSample) error
+}
+
+// NavigationSource is optional; the agent decides when to switch, the adapter
+// verifies disarming, applies and reads back the profile, then reboots PX4.
+type NavigationSource interface {
+	NavigationState() NavigationState
+	ApplyNavigationProfile(context.Context, string, string) error
+}
+
+type NavigationState struct {
+	Profile      string // gps, slam or unknown
+	GPSGoodSince time.Time
+	Epoch        uint64 // changes on every autopilot reconnection/reboot
+	Ready        bool   // fresh heartbeat, not switching (failed transactions may be retried)
+	Armed        bool
 }

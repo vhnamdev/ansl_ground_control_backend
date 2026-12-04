@@ -1,11 +1,16 @@
+// Tuning parameters (speed, turn gain) read from PX4 and changed from the web
+// while the vehicle is disarmed.
+
 package mavlink
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"time"
 
 	"github.com/bluenviron/gomavlib/v3/pkg/dialects/common"
+	"github.com/bluenviron/gomavlib/v3/pkg/message"
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 	"github.com/ansl/ground-control/backend/internal/edge/adapter"
@@ -152,4 +157,59 @@ func (a *Adapter) setParameter(c *urpv1.SetParameterCommand) adapter.Result {
 	}
 	return adapter.Result{Status: urpv1.AckStatus_ACK_STATUS_FAILED,
 		Message: fmt.Sprintf("autopilot did not confirm %s within %s", name, paramTimeout)}
+}
+
+// PX4 uses the MAVLink bytewise encoding for integer parameters. Keep the
+// wire representation separate from the numeric value used by callers.
+func parameterWire(value float32, kind common.MAV_PARAM_TYPE) float32 {
+	if kind == common.MAV_PARAM_TYPE_INT32 {
+		return math.Float32frombits(uint32(int32(value)))
+	}
+	return value
+}
+func parameterNumber(m *common.MessageParamValue) float32 {
+	if m.ParamType == common.MAV_PARAM_TYPE_INT32 {
+		return float32(int32(math.Float32bits(m.ParamValue)))
+	}
+	return m.ParamValue
+}
+
+// Caller holds txMu. Confirm the set echo, then explicitly request a fresh
+// readback. Each timed-out or mismatched exchange retries the whole parameter.
+func (a *Adapter) writeParameterVerified(ctx context.Context, sys uint8, name string, value float32, kind common.MAV_PARAM_TYPE, write func(message.Message) error) error {
+	var last error
+	match := func(x message.Message) bool {
+		m, ok := x.(*common.MessageParamValue)
+		return ok && m.ParamId == name
+	}
+	for attempt := 0; attempt < paramAttempts; attempt++ {
+		a.drain()
+		if err := write(&common.MessageParamSet{TargetSystem: sys, TargetComponent: componentAutopilot, ParamId: name, ParamValue: parameterWire(value, kind), ParamType: kind}); err != nil {
+			return err
+		}
+		if _, last = a.awaitContext(ctx, paramTimeout, name+" set echo", match); last != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			continue
+		}
+		a.drain()
+		if err := write(&common.MessageParamRequestRead{TargetSystem: sys, TargetComponent: componentAutopilot, ParamId: name, ParamIndex: -1}); err != nil {
+			return err
+		}
+		var reply message.Message
+		reply, last = a.awaitContext(ctx, paramTimeout, name+" readback", match)
+		if last != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			continue
+		}
+		got := reply.(*common.MessageParamValue)
+		if got.ParamType == kind && parameterNumber(got) == value {
+			return nil
+		}
+		last = fmt.Errorf("%s readback differs (value %g, type %s)", name, parameterNumber(got), got.ParamType)
+	}
+	return fmt.Errorf("%s: %w", name, last)
 }

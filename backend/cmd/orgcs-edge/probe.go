@@ -36,7 +36,7 @@ func runProbe(ctx context.Context, log *slog.Logger, args []string) error {
 	fs := flag.NewFlagSet("probe", flag.ExitOnError)
 	endpoint := fs.String("mavlink-endpoint", config.String("ORGCS_EDGE_MAVLINK_ENDPOINT", ""), "MAVLink endpoint (as for run)")
 	heartbeat := fs.String("mavlink-heartbeat", config.String("ORGCS_EDGE_MAVLINK_HEARTBEAT", "auto"), "companion heartbeat: auto | on | off")
-	vehicle := fs.String("vehicle", config.String("ORGCS_EDGE_VEHICLE", "ugv"), "vehicle: ugv | usv | uav")
+	vehicle := fs.String("vehicle", config.String("ORGCS_EDGE_VEHICLE", "ugv"), "vehicle: ugv | usv | uav | quadruped")
 	robotID := fs.String("robot-id", config.String("ORGCS_EDGE_ROBOT_ID", "probe"), "robot id (label only)")
 	out := fs.String("out", "", "output directory (default ./probe-<time>)")
 	period := fs.Duration("period", time.Second, "state sample period")

@@ -1,3 +1,5 @@
+// Parsing of the camera list a MAVLink robot declares (ORGCS_EDGE_CAMERAS).
+
 package mavlink
 
 import (

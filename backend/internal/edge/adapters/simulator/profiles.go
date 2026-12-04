@@ -1,3 +1,5 @@
+// Per-vehicle simulator profiles: limits, modes, cameras and mission kinds.
+
 package simulator
 
 import (
@@ -65,6 +67,15 @@ var profiles = map[urpv1.VehicleType]profile{
 		},
 		extraCmds: []urpv1.CommandKind{urpv1.CommandKind_COMMAND_KIND_TAKEOFF, urpv1.CommandKind_COMMAND_KIND_LAND},
 		drainIdle: 0.01, drainPerMps: 0.02, cruise: 5.0, accept: 2.0,
+	},
+	urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED: {
+		model: "sim-quadruped", maxX: 1.0, maxY: 0.5, maxYawRate: 1.0, accel: 0.8, tau: 0.4,
+		manualMode: ModeManual, modes: []string{ModeManual, ModeHold, ModeAuto, ModeRTL},
+		missionKinds: []urpv1.MissionItemKind{urpv1.MissionItemKind_MISSION_ITEM_KIND_WAYPOINT, urpv1.MissionItemKind_MISSION_ITEM_KIND_LOITER, urpv1.MissionItemKind_MISSION_ITEM_KIND_RETURN_HOME},
+		cameras: []*urpv1.CameraDescriptor{
+			{CameraId: "front", Name: "Front camera", Width: 1280, Height: 720, Fps: 30, Codec: "h264", FrameId: "camera_front"},
+		},
+		drainIdle: 0.006, drainPerMps: 0.012, cruise: 0.6, accept: 1.0,
 	},
 }
 

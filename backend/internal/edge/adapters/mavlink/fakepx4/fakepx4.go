@@ -42,6 +42,16 @@ type Options struct {
 	DropAckAfter int
 	// Params the fake answers PARAM_REQUEST_READ / PARAM_SET for (REAL32).
 	Params map[string]float32
+	// ParamTypes defaults to REAL32; INT32 uses PX4 bytewise wire encoding.
+	ParamTypes map[string]common.MAV_PARAM_TYPE
+	// IgnoreParamSet echoes the old value instead of accepting this parameter.
+	IgnoreParamSet string
+	// Logs are PX4 ULog payloads keyed by MAVLink log id.
+	Logs map[uint16][]byte
+	// DropLogPacketOnce drops the first LOG_DATA frame at each listed offset.
+	DropLogPacketOnce map[uint32]bool
+	// LogEntryInterval delays each LOG_ENTRY, like PX4 reading an SD card.
+	LogEntryInterval time.Duration
 }
 
 // PX4 is a running fake.
@@ -51,19 +61,24 @@ type PX4 struct {
 	stop chan struct{}
 	done sync.WaitGroup
 
-	mu       sync.Mutex
-	armed    bool
-	mode     uint32
-	rc       []uint16
-	items    []common.MessageMissionItemInt
-	upload   []common.MessageMissionItemInt
-	expect   int // items expected in the current upload (0 = none)
-	received int
-	silent   bool
-	cur      int
-	stepAt   time.Time
-	start    time.Time
-	params   map[string]float32
+	mu               sync.Mutex
+	armed            bool
+	mode             uint32
+	rc               []uint16
+	items            []common.MessageMissionItemInt
+	upload           []common.MessageMissionItemInt
+	expect           int // items expected in the current upload (0 = none)
+	received         int
+	silent           bool
+	cur              int
+	stepAt           time.Time
+	start            time.Time
+	params           map[string]float32
+	droppedLogPacket map[uint32]bool
+	calCmds          []common.MessageCommandLong
+	rebootCmds       []common.MessageCommandLong
+	paramSets        []common.MessageParamSet
+	paramReads       map[string]int
 }
 
 // New starts the fake.
@@ -74,7 +89,7 @@ func New(o Options) (*PX4, error) {
 	if o.StepEvery <= 0 {
 		o.StepEvery = time.Second
 	}
-	p := &PX4{o: o, mode: ModeManual, rc: o.RC, stop: make(chan struct{}), start: time.Now(), params: map[string]float32{}}
+	p := &PX4{o: o, mode: ModeManual, rc: o.RC, stop: make(chan struct{}), start: time.Now(), params: map[string]float32{}, paramReads: map[string]int{}, droppedLogPacket: map[uint32]bool{}}
 	for k, v := range o.Params {
 		p.params[k] = v
 	}
@@ -142,6 +157,52 @@ func (p *PX4) handle(msg message.Message) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	switch m := msg.(type) {
+	case *common.MessageLogRequestList:
+		last := uint16(0)
+		for id := range p.o.Logs {
+			if id > last {
+				last = id
+			}
+		}
+		if len(p.o.Logs) == 0 {
+			p.write(&common.MessageLogEntry{Id: 0, NumLogs: 0})
+			return
+		}
+		send := func() {
+			for id, data := range p.o.Logs {
+				p.write(&common.MessageLogEntry{Id: id, NumLogs: uint16(len(p.o.Logs)), LastLogNum: last, TimeUtc: uint32(time.Now().Unix()), Size: uint32(len(data))})
+				if p.o.LogEntryInterval > 0 {
+					select {
+					case <-time.After(p.o.LogEntryInterval):
+					case <-p.stop:
+						return
+					}
+				}
+			}
+		}
+		if p.o.LogEntryInterval > 0 {
+			go send()
+		} else {
+			send()
+		}
+	case *common.MessageLogRequestData:
+		data, ok := p.o.Logs[m.Id]
+		if !ok {
+			return
+		}
+		end := min(uint64(m.Ofs)+uint64(m.Count), uint64(len(data)))
+		for ofs := uint64(m.Ofs); ofs < end; ofs += 90 {
+			if p.o.DropLogPacketOnce[uint32(ofs)] && !p.droppedLogPacket[uint32(ofs)] {
+				p.droppedLogPacket[uint32(ofs)] = true
+				continue
+			}
+			n := min(90, int(end-ofs))
+			var payload [90]uint8
+			copy(payload[:], data[ofs:ofs+uint64(n)])
+			p.write(&common.MessageLogData{Id: m.Id, Ofs: uint32(ofs), Count: uint8(n), Data: payload})
+		}
+	case *common.MessageLogRequestEnd:
+		// Nothing to resume in the fake.
 	case *common.MessageMissionClearAll:
 		p.items, p.cur = nil, 0
 		p.ack(common.MAV_MISSION_ACCEPTED)
@@ -183,13 +244,21 @@ func (p *PX4) handle(msg message.Message) {
 			p.write(&it)
 		}
 	case *common.MessageParamRequestRead:
+		p.paramReads[m.ParamId]++
 		if v, ok := p.params[m.ParamId]; ok {
 			p.paramValue(m.ParamId, v)
 		}
 	case *common.MessageParamSet:
 		if _, ok := p.params[m.ParamId]; ok {
-			p.params[m.ParamId] = m.ParamValue
-			p.paramValue(m.ParamId, m.ParamValue)
+			p.paramSets = append(p.paramSets, *m)
+			if p.o.IgnoreParamSet != m.ParamId {
+				if m.ParamType == common.MAV_PARAM_TYPE_INT32 {
+					p.params[m.ParamId] = float32(int32(math.Float32bits(m.ParamValue)))
+				} else {
+					p.params[m.ParamId] = m.ParamValue
+				}
+			}
+			p.paramValue(m.ParamId, p.params[m.ParamId])
 		}
 	case *common.MessageCommandLong:
 		res := common.MAV_RESULT_ACCEPTED
@@ -202,6 +271,12 @@ func (p *PX4) handle(msg message.Message) {
 			} else {
 				p.mode, p.stepAt = ModeMission, time.Now()
 			}
+		case common.MAV_CMD_PREFLIGHT_REBOOT_SHUTDOWN:
+			p.rebootCmds = append(p.rebootCmds, *m)
+			p.start = time.Now()
+		case common.MAV_CMD_PREFLIGHT_CALIBRATION:
+			p.calCmds = append(p.calCmds, *m)
+			res = common.MAV_RESULT_IN_PROGRESS // PX4 answers a calibration with IN_PROGRESS, then the result later
 		default:
 			res = common.MAV_RESULT_UNSUPPORTED
 		}
@@ -212,8 +287,29 @@ func (p *PX4) handle(msg message.Message) {
 
 // paramValue answers with one parameter. Callers hold p.mu.
 func (p *PX4) paramValue(name string, v float32) {
-	p.write(&common.MessageParamValue{ParamId: name, ParamValue: v, ParamType: common.MAV_PARAM_TYPE_REAL32,
+	kind := p.o.ParamTypes[name]
+	if kind == 0 {
+		kind = common.MAV_PARAM_TYPE_REAL32
+	}
+	if kind == common.MAV_PARAM_TYPE_INT32 {
+		v = math.Float32frombits(uint32(int32(v)))
+	}
+	p.write(&common.MessageParamValue{ParamId: name, ParamValue: v, ParamType: kind,
 		ParamCount: uint16(len(p.params)), ParamIndex: 0})
+}
+
+// CalibrationCommands returns the PREFLIGHT_CALIBRATION commands received.
+func (p *PX4) CalibrationCommands() []common.MessageCommandLong {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]common.MessageCommandLong(nil), p.calCmds...)
+}
+
+// StatusText sends a STATUSTEXT line like PX4's "[cal] progress 40".
+func (p *PX4) StatusText(text string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.write(&common.MessageStatustext{Severity: common.MAV_SEVERITY_INFO, Text: text})
 }
 
 // Param returns a parameter's current value.
@@ -296,4 +392,15 @@ func (p *PX4) position(now time.Time) (lat, lng, hdg float64) {
 	e, n := p.o.CircleRadius*math.Cos(th), p.o.CircleRadius*math.Sin(th)
 	hdg = math.Mod(math.Atan2(-math.Sin(th), math.Cos(th))*180/math.Pi+360, 360)
 	return p.o.Lat + n/111_320, p.o.Lng + e/(111_320*math.Cos(p.o.Lat*math.Pi/180)), hdg
+}
+
+// NavigationTraffic returns copies of profile writes, explicit reads and reboot requests.
+func (p *PX4) NavigationTraffic() ([]common.MessageParamSet, map[string]int, []common.MessageCommandLong) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	reads := map[string]int{}
+	for name, n := range p.paramReads {
+		reads[name] = n
+	}
+	return append([]common.MessageParamSet(nil), p.paramSets...), reads, append([]common.MessageCommandLong(nil), p.rebootCmds...)
 }

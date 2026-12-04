@@ -32,7 +32,10 @@
 //	RC_CHANNELS          -> ModeState.rc, OperatingMode MANUAL (rcmode rule)
 //	MISSION_CURRENT / MISSION_ITEM_REACHED -> MissionProgress, events
 //
-// Not implemented (needs its own hazard gate): OFFBOARD setpoints, arming.
+// ControlMissionV2Velocity is a separate opt-in for the custom UGV nominal
+// Mission V2 receiver, upstream of unchanged CA/RC arbitration. It is not
+// stock OFFBOARD and never flashes firmware. Only manual-v2 exposes normal,
+// unforced ARM/DISARM; all PX4 checks remain. Stock OFFBOARD is not implemented.
 package mavlink
 
 import (
@@ -54,8 +57,8 @@ import (
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
 	"github.com/ansl/ground-control/backend/internal/edge/adapter"
-	"github.com/ansl/ground-control/backend/internal/edge/agent"
 	"github.com/ansl/ground-control/backend/internal/edge/rcmode"
+	edgeversion "github.com/ansl/ground-control/backend/internal/edge/version"
 	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
@@ -96,6 +99,10 @@ type Config struct {
 	Heartbeat HeartbeatMode
 	// Control: ControlOff (default, telemetry only) or ControlMission.
 	Control ControlMode
+	// Private per-candidate/robot HMAC key shared only with the firmware.
+	ManualKeyFile string
+	// ManualReverse permits reverse only with ControlManualV2 and matching firmware.
+	ManualReverse bool
 	// RCManual: RC channel rule that means "the person at the transmitter
 	// drives" (ORGCS_EDGE_RC_MANUAL, e.g. "ch5<1300&&ch8>1700"). The zero
 	// rule never reports MANUAL.
@@ -109,6 +116,11 @@ type Config struct {
 	// (recording for offline checks, see orgcs-edge probe). It runs on the
 	// receive loop: keep it fast.
 	OnMessage func(sysID, compID uint8, msg message.Message)
+	// ExternalVisionSend lets the adapter transmit SLAM ODOMETRY, TIMESYNC replies and
+	// (with ExternalVisionOrigin) SET_GPS_GLOBAL_ORIGIN (ev.go). Default false: never.
+	ExternalVisionSend   bool
+	NavAuto              bool // enabled only together with ExternalVisionSend
+	ExternalVisionOrigin *adapter.ExternalVisionOrigin
 }
 
 // HeartbeatMode selects when the companion heartbeat is transmitted.
@@ -184,13 +196,21 @@ type Adapter struct {
 	// node is the open link (nil between reconnects); only mission.go
 	// writes through it, and only with ControlMission.
 	node *gomavlib.Node
-	mis  *missionState
+	// logNode is open whenever a link is, even telemetry-only: LOG_* requests
+	// only read flash and never command the vehicle.
+	logNode *gomavlib.Node
+	mis     *missionState
 
 	// txMu serialises MAVLink transactions (mission protocol, commands);
 	// inbox carries their replies from Handle.
-	txMu  sync.Mutex
-	inbox chan message.Message
+	txMu     sync.Mutex
+	inbox    chan message.Message
+	logInbox chan message.Message
 
+	nav        navState
+	ev         evState
+	manual     manualAuthority
+	velocity   nominalVelocity
 	holdLogged bool
 }
 
@@ -198,6 +218,7 @@ type Adapter struct {
 type vehicle struct {
 	sysID        uint8
 	lastHB       time.Time
+	hbRateHz     float64
 	linkUp       bool
 	mavType      common.MAV_TYPE
 	autopilot    common.MAV_AUTOPILOT
@@ -205,16 +226,17 @@ type vehicle struct {
 	mode         string
 	armed        bool
 
-	pos      *urpv1.GeoPosition
-	posAt    time.Time
-	vn, ve   float64 // NED ground velocity (m/s)
-	vd       float64
-	heading  float64
-	hasHdg   bool
-	fixType  common.GPS_FIX_TYPE
-	sats     uint8
-	gpsAt    time.Time
-	gpsCount int
+	pos          *urpv1.GeoPosition
+	posAt        time.Time
+	vn, ve       float64 // NED ground velocity (m/s)
+	vd           float64
+	heading      float64
+	hasHdg       bool
+	fixType      common.GPS_FIX_TYPE
+	sats         uint8
+	gpsAt        time.Time
+	gpsCount     int
+	gpsGoodSince time.Time
 
 	roll, pitch, yaw float64 // NED/FRD (rad)
 	p, q, r          float64 // FRD body rates (rad/s)
@@ -226,8 +248,11 @@ type vehicle struct {
 	battRemainS float64
 	battAt      time.Time
 
-	rc   []uint16 // RC_CHANNELS, index 0 = CH1 (µs)
-	rcAt time.Time
+	rc           []uint16 // RC_CHANNELS, index 0 = CH1 (µs)
+	rcAt         time.Time
+	rcLink       urpv1.RcLinkState
+	rcLinkAt     time.Time
+	rcLinkBootMs uint32
 	// selected is the operating mode chosen on the web; MANUAL
 	// from the RC switches overrides it.
 	selected urpv1.OperatingMode
@@ -254,14 +279,15 @@ func New(cfg Config) *Adapter {
 	}
 	a := &Adapter{
 		cfg: cfg, log: log.With("adapter", "mavlink"),
-		events: make(chan adapter.Event, 64),
-		inbox:  make(chan message.Message, 64),
-		now:    time.Now,
-		v:      vehicle{battPct: -1},
+		events:   make(chan adapter.Event, 64),
+		inbox:    make(chan message.Message, 64),
+		logInbox: make(chan message.Message, 512),
+		now:      time.Now,
+		v:        vehicle{battPct: -1},
 		ident: &urpv1.RobotIdentity{
 			RobotId: cfg.RobotID, DisplayName: cfg.DisplayName, VehicleType: cfg.VehicleType,
-			Model: "px4", AdapterName: "mavlink", AdapterVersion: agent.Version + "-readonly",
-			FirmwareVersion: "px4", AgentVersion: agent.Version,
+			Model: "px4", AdapterName: "mavlink", AdapterVersion: edgeversion.Value + "-readonly",
+			FirmwareVersion: "px4", AgentVersion: edgeversion.Value,
 			MinProtocol: urp.SchemaVersion, MaxProtocol: urp.SchemaVersion,
 		},
 		// No controls, no modes, no missions: the agent's Guard rejects
@@ -273,9 +299,29 @@ func New(cfg Config) *Adapter {
 		}},
 	}
 	a.caps.Cameras = cfg.Cameras
-	if cfg.Control == ControlMission {
+	if a.missionEnabled() {
 		a.caps = missionCaps(a.caps, a.rcSelects())
-		a.ident.AdapterVersion = agent.Version + "-mission"
+		if cfg.ExternalVisionSend { // executed by the agent (frame.go), which owns the EV stream
+			a.caps.Controls = append(a.caps.Controls, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT})
+		}
+		a.ident.AdapterVersion = edgeversion.Value + "-mission"
+	}
+	if cfg.Control == ControlMissionV2Velocity && a.velocityConfigError() == nil {
+		a.caps.Controls = append(a.caps.Controls, a.velocityCapability(), &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_SET_MODE})
+		a.caps.Modes = []string{"HOLD"}
+		a.ident.AdapterVersion = edgeversion.Value + "-mission-v2-velocity"
+	}
+	if cfg.Control == ControlManualV2 && a.velocityConfigError() == nil {
+		a.caps.Controls = append(a.caps.Controls, a.velocityCapability(), &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_SET_MODE})
+		a.caps.Controls = append(a.caps.Controls, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_ARM, AllowedModes: []string{"MANUAL"}}, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_DISARM})
+		a.caps.Modes = []string{"MANUAL", "HOLD"}
+		for _, c := range a.caps.Controls {
+			if c.GetKind() == urpv1.CommandKind_COMMAND_KIND_VELOCITY_SETPOINT {
+				c.AllowedModes = []string{"MANUAL"}
+			}
+		}
+		a.caps.OperatingModePolicy = urpv1.OperatingModePolicy_OPERATING_MODE_POLICY_WEB_RC_EXCLUSIVE
+		a.ident.AdapterVersion = edgeversion.Value + "-manual-v2"
 	}
 	return a
 }
@@ -291,6 +337,15 @@ func (a *Adapter) Events() <-chan adapter.Event { return a.events }
 
 // Run opens the link and consumes frames until ctx is cancelled.
 func (a *Adapter) Run(ctx context.Context) error {
+	if a.cfg.VehicleType == urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED {
+		return errors.New("mavlink adapter does not support QUADRUPED identities; use the simulator or a quadruped-specific adapter")
+	}
+	if err := a.velocityConfigError(); err != nil {
+		return err
+	}
+	if err := a.loadManualKey(); err != nil {
+		return err
+	}
 	ep, err := ParseEndpoint(a.cfg.Endpoint)
 	if err != nil {
 		return err
@@ -329,13 +384,28 @@ func (a *Adapter) runNode(ctx context.Context, ep gomavlib.EndpointConf, first, 
 		return false, fmt.Errorf("mavlink %s: %w", a.cfg.Endpoint, err)
 	}
 	defer node.Close()
-	if a.cfg.Control == ControlMission {
+	a.mu.Lock()
+	a.logNode = node
+	a.mu.Unlock()
+	defer func() { a.mu.Lock(); a.logNode = nil; a.mu.Unlock() }()
+	if a.missionEnabled() {
 		a.mu.Lock()
 		a.node = node
 		a.mu.Unlock()
 		defer func() { a.mu.Lock(); a.node = nil; a.mu.Unlock() }()
 	}
 
+	if a.cfg.ExternalVisionSend {
+		a.mu.Lock()
+		if a.navEnabled() {
+			a.resetNavigation()
+		}
+		a.ev = evState{write: node.WriteMessageAll} // new link: origin is sent again
+		a.mu.Unlock()
+		defer func() { a.mu.Lock(); a.ev = evState{}; a.mu.Unlock() }()
+	}
+	stopVelocity := a.startVelocityLoop(ctx)
+	defer stopVelocity()
 	tick := time.NewTicker(500 * time.Millisecond)
 	defer tick.Stop()
 	// gomavlib retries a missing/unopenable port silently every 2 s; tell
@@ -346,10 +416,15 @@ func (a *Adapter) runNode(ctx context.Context, ep gomavlib.EndpointConf, first, 
 		noChannel.Stop()
 	}
 	var open bool
+	rcStreamRequested := false
 	var lastRx time.Time // channel open or last valid frame
 	for {
 		select {
 		case <-ctx.Done():
+			a.stopVelocity()
+			if err := a.velocityTick(); err != nil {
+				a.log.Error("shutdown nominal stop", "err", err)
+			}
 			return false, nil
 		case <-noChannel.C:
 			hint := "check the address and that the autopilot is sending"
@@ -362,7 +437,8 @@ func (a *Adapter) runNode(ctx context.Context, ep gomavlib.EndpointConf, first, 
 			a.log.Warn("no MAVLink channel open after 5s", "endpoint", a.cfg.Endpoint, "hint", hint)
 		case <-tick.C:
 			a.checkLink()
-			if a.cfg.Control == ControlMission {
+			a.pollNavigation()
+			if a.missionEnabled() {
 				a.pollParams()
 			}
 			if serial && open && a.now().Sub(lastRx) > stallTimeout {
@@ -380,12 +456,28 @@ func (a *Adapter) runNode(ctx context.Context, ep gomavlib.EndpointConf, first, 
 					a.cfg.OnMessage(e.SystemID(), e.ComponentID(), e.Message())
 				}
 				a.Handle(e.SystemID(), e.ComponentID(), e.Message())
+				a.replyTimesync(e.SystemID(), e.ComponentID(), e.Message())
+				if a.cfg.Control == ControlManualV2 && !rcStreamRequested {
+					if hb, ok := e.Message().(*common.MessageHeartbeat); ok && isAutopilot(hb) && e.ComponentID() == componentAutopilot && a.target() == e.SystemID() {
+						rcStreamRequested = true
+						// Status-only request, once per link. Never changes parameters or arms.
+						if err := a.send(&common.MessageCommandLong{TargetSystem: e.SystemID(), TargetComponent: componentAutopilot, Command: common.MAV_CMD_SET_MESSAGE_INTERVAL, Param1: 251, Param2: 100000}); err != nil {
+							a.log.Warn("RC evidence stream request failed", "err", err)
+						}
+					}
+				}
+
 			case *gomavlib.EventChannelOpen:
 				noChannel.Stop()
 				open, lastRx = true, a.now()
 				a.log.Info("mavlink channel open", "channel", e.Channel.String())
 			case *gomavlib.EventChannelClose:
 				open = false
+				a.mu.Lock()
+				if a.navEnabled() {
+					a.resetNavigation()
+				}
+				a.mu.Unlock()
 				a.log.Warn("mavlink channel closed", "channel", e.Channel.String(), "err", e.Error)
 			case *gomavlib.EventParseError:
 				a.log.Debug("mavlink parse error", "err", e.Error)
@@ -450,6 +542,12 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		return
 	}
 	switch msg.(type) {
+	case *common.MessageLogEntry, *common.MessageLogData:
+		select {
+		case a.logInbox <- msg:
+		default:
+		}
+		return
 	case *common.MessageMissionRequestInt, *common.MessageMissionRequest, *common.MessageMissionAck,
 		*common.MessageMissionCount, *common.MessageMissionItemInt, *common.MessageCommandAck:
 		// Replies to a transaction in mission.go (dropped when none waits).
@@ -463,8 +561,23 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		return
 	}
 	switch m := msg.(type) {
+	case *common.MessageTunnel:
+		if a.cfg.Control == ControlManualV2 {
+			a.onAuthorityReply(m, now)
+		}
+	case *common.MessageNamedValueFloat:
+		if a.cfg.Control == ControlManualV2 {
+			a.onRCLink(m, now)
+		}
 	case *common.MessageParamValue:
 		a.onParamValue(m, now)
+		if a.navEnabled() {
+			a.onNavigationParam(m)
+			select {
+			case a.inbox <- m:
+			default:
+			}
+		}
 	case *common.MessageRcChannels:
 		n := int(m.Chancount)
 		all := []uint16{m.Chan1Raw, m.Chan2Raw, m.Chan3Raw, m.Chan4Raw, m.Chan5Raw, m.Chan6Raw, m.Chan7Raw, m.Chan8Raw, m.Chan9Raw,
@@ -480,6 +593,9 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		v.rc, v.rcAt = append([]uint16(nil), all[:n]...), now
 		a.maybeRCTakeover(now)
 	case *common.MessageGlobalPositionInt:
+		if a.navEnabled() {
+			a.navigationBoot(m.TimeBootMs)
+		}
 		v.pos = &urpv1.GeoPosition{
 			LatitudeDeg: float64(m.Lat) / 1e7, LongitudeDeg: float64(m.Lon) / 1e7, AltitudeM: float64(m.Alt) / 1000,
 			AltitudeReference: urpv1.AltitudeReference_ALTITUDE_REFERENCE_MSL,
@@ -490,6 +606,13 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		}
 		v.posAt = now
 	case *common.MessageGpsRawInt:
+		if a.navEnabled() {
+			if !goodGPS(m) {
+				v.gpsGoodSince = time.Time{}
+			} else if v.gpsGoodSince.IsZero() || now.Sub(v.gpsAt) > 2*time.Second {
+				v.gpsGoodSince = now
+			}
+		}
 		v.fixType, v.sats, v.gpsAt = m.FixType, m.SatellitesVisible, now
 		v.gpsCount++
 		if v.pos != nil {
@@ -510,7 +633,7 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		if m.Id != 0 {
 			return
 		}
-		v.battPct = -1
+		v.battPct, v.battV, v.battA, v.battRemainS = -1, 0, 0, 0
 		if m.BatteryRemaining >= 0 {
 			v.battPct = float64(m.BatteryRemaining)
 		}
@@ -523,13 +646,15 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		if m.TimeRemaining > 0 {
 			v.battRemainS = float64(m.TimeRemaining)
 		}
-		v.battAt = now
+		if v.battPct >= 0 || v.battV > 0 {
+			v.battAt = now
+		}
 	case *common.MessageSysStatus:
 		// Fallback when BATTERY_STATUS is not streamed.
 		if now.Sub(v.battAt) < 3*time.Second {
 			return
 		}
-		v.battPct = -1
+		v.battPct, v.battV, v.battA, v.battRemainS = -1, 0, 0, 0
 		if m.BatteryRemaining >= 0 {
 			v.battPct = float64(m.BatteryRemaining)
 		}
@@ -539,9 +664,14 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		if m.CurrentBattery >= 0 {
 			v.battA = float64(m.CurrentBattery) / 100
 		}
+		if v.battPct >= 0 || v.battV > 0 {
+			v.battAt = now
+		}
 	case *common.MessageStatustext:
 		sev := severityFromMAV(m.Severity)
-		a.emit(sev, "autopilot.statustext", strings.TrimRight(m.Text, "\x00"), map[string]string{"mav_severity": m.Severity.String()})
+		text := strings.TrimRight(m.Text, "\x00")
+		a.emit(sev, "autopilot.statustext", text, map[string]string{"mav_severity": m.Severity.String()})
+		a.calibrationEvent(text)
 	}
 }
 
@@ -553,8 +683,16 @@ func (a *Adapter) onHeartbeat(hb *common.MessageHeartbeat, now time.Time) {
 	}
 	armed := hb.BaseMode&common.MAV_MODE_FLAG_SAFETY_ARMED != 0
 	first := v.lastHB.IsZero()
+	if !first {
+		if elapsed := now.Sub(v.lastHB).Seconds(); elapsed > 0 {
+			v.hbRateHz = 1 / elapsed
+		}
+	}
 	if !v.linkUp {
 		v.linkUp = true
+		if a.navEnabled() {
+			a.resetNavigation()
+		}
 		v.params.attempts = 0 // (re)connected: read the tuning parameters again
 		if !first {
 			a.emit(urpv1.Severity_SEVERITY_INFO, "autopilot.link_restored", "autopilot heartbeat restored", nil)
@@ -583,6 +721,9 @@ func (a *Adapter) checkLink() {
 	defer a.mu.Unlock()
 	if a.v.linkUp && a.now().Sub(a.v.lastHB) > linkTimeout {
 		a.v.linkUp = false
+		if a.navEnabled() {
+			a.resetNavigation()
+		}
 		a.emit(urpv1.Severity_SEVERITY_ERROR, "autopilot.link_lost",
 			fmt.Sprintf("no autopilot heartbeat for %s", linkTimeout), nil)
 	}
@@ -605,12 +746,22 @@ func (a *Adapter) State() *urpv1.RobotState {
 	}
 	opMode, rc := a.operatingMode(now)
 	source := px4ControlSource(v.mode, v.armed)
-	if opMode == urpv1.OperatingMode_OPERATING_MODE_MANUAL {
+	if a.cfg.Control == ControlManualV2 {
+		source = urpv1.ControlSource_CONTROL_SOURCE_NONE
+		if opMode == urpv1.OperatingMode_OPERATING_MODE_MISSION && v.mode == "AUTO" && v.armed {
+			source = urpv1.ControlSource_CONTROL_SOURCE_AUTONOMOUS
+		}
+		if rc.GetLinkStateFresh() && rc.GetLinkState() == urpv1.RcLinkState_RC_LINK_STATE_ON && (opMode == urpv1.OperatingMode_OPERATING_MODE_MANUAL || v.mode == "MANUAL") {
+			source = urpv1.ControlSource_CONTROL_SOURCE_LOCAL
+		}
+	}
+
+	if opMode == urpv1.OperatingMode_OPERATING_MODE_MANUAL && (a.cfg.Control != ControlManualV2 || (rc.GetLinkStateFresh() && rc.GetLinkState() == urpv1.RcLinkState_RC_LINK_STATE_ON)) {
 		source = urpv1.ControlSource_CONTROL_SOURCE_LOCAL
 	}
 	st := &urpv1.RobotState{
 		Mode:    &urpv1.ModeState{Mode: v.mode, Armed: v.armed, OperatingMode: opMode, Rc: rc},
-		Control: &urpv1.ControlStatus{Source: source},
+		Control: &urpv1.ControlStatus{Source: source, ManualAuthorityEpoch: a.authorityEpoch(now)},
 		Quality: urpv1.DataQuality_DATA_QUALITY_MEASURED,
 		Mission: a.progress(),
 	}
@@ -618,7 +769,10 @@ func (a *Adapter) State() *urpv1.RobotState {
 	if v.pos != nil {
 		st.Position = proto.Clone(v.pos).(*urpv1.GeoPosition)
 	}
-	st.PositionValid = posFresh && v.fixType >= common.GPS_FIX_TYPE_3D_FIX
+	// Indoors there is no GPS fix: the global position then comes from SLAM (external vision) and
+	// counts as valid only while that stream is live.
+	evLive := a.cfg.ExternalVisionSend && !a.ev.sentAt.IsZero() && now.Sub(a.ev.sentAt) <= 500*time.Millisecond
+	st.PositionValid = posFresh && (v.fixType >= common.GPS_FIX_TYPE_3D_FIX || evLive)
 	if !v.gpsAt.IsZero() && now.Sub(v.gpsAt) <= positionTimeout {
 		st.Satellites = uint32(v.sats)
 	}
@@ -635,10 +789,10 @@ func (a *Adapter) State() *urpv1.RobotState {
 	}
 	if posFresh {
 		gs := math.Hypot(v.vn, v.ve)
-		st.GroundSpeedMps = gs
-		st.CourseDeg = heading
+		st.GroundSpeedMps = proto.Float64(gs)
+		st.CourseDeg = proto.Float64(heading)
 		if gs > 0.1 {
-			st.CourseDeg = urp.NormalizeHeading(math.Atan2(v.ve, v.vn) * 180 / math.Pi)
+			st.CourseDeg = proto.Float64(urp.NormalizeHeading(math.Atan2(v.ve, v.vn) * 180 / math.Pi))
 		}
 		// Ground velocity NED -> body FRD (yaw only) -> FLU.
 		c, s := math.Cos(v.yaw), math.Sin(v.yaw)
@@ -653,7 +807,7 @@ func (a *Adapter) State() *urpv1.RobotState {
 	}
 	st.Battery = b
 	switch a.cfg.VehicleType {
-	case urpv1.VehicleType_VEHICLE_TYPE_UGV:
+	case urpv1.VehicleType_VEHICLE_TYPE_UGV, urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED:
 		st.Vehicle = &urpv1.RobotState_Ugv{Ugv: &urpv1.UgvState{}}
 	case urpv1.VehicleType_VEHICLE_TYPE_USV:
 		st.Vehicle = &urpv1.RobotState_Usv{Usv: &urpv1.UsvState{}}
@@ -665,13 +819,15 @@ func (a *Adapter) State() *urpv1.RobotState {
 }
 
 // rcSelects: the RC selector chooses Mission/AI too, not only MANUAL.
-func (a *Adapter) rcSelects() bool { return a.cfg.RCMission.Enabled() || a.cfg.RCAI.Enabled() }
+func (a *Adapter) rcSelects() bool {
+	return a.cfg.Control != ControlManualV2 && (a.cfg.RCMission.Enabled() || a.cfg.RCAI.Enabled())
+}
 
 // rcTimeout: RC_CHANNELS older than this is stale (PX4 streams it at
 // several Hz on USB); a stale RC never selects MANUAL.
 const rcTimeout = time.Second
 
-// operatingMode decides who drives (spec §8.1). Callers hold a.mu.
+// operatingMode decides who drives. Callers hold a.mu.
 func (a *Adapter) operatingMode(now time.Time) (urpv1.OperatingMode, *urpv1.RcState) {
 	v := &a.v
 	rc := &urpv1.RcState{}
@@ -681,6 +837,19 @@ func (a *Adapter) operatingMode(now time.Time) (urpv1.OperatingMode, *urpv1.RcSt
 		for _, us := range v.rc {
 			rc.ChannelsUs = append(rc.ChannelsUs, uint32(us))
 		}
+	}
+	if a.cfg.Control == ControlManualV2 {
+		rc.LinkState = v.rcLink
+		age := now.Sub(v.rcLinkAt)
+		rc.LinkStateFresh = !v.rcLinkAt.IsZero() && age >= 0 && age < urp.RCLinkTimeout
+		if !v.rcLinkAt.IsZero() && age >= 0 {
+			rc.LinkStateAgeMs = uint32(min(age.Milliseconds(), int64(math.MaxUint32)))
+		}
+		mode := v.selected
+		if mode == urpv1.OperatingMode_OPERATING_MODE_UNSPECIFIED {
+			mode = urpv1.OperatingMode_OPERATING_MODE_IDLE
+		}
+		return mode, rc
 	}
 	live := rc.Present && !rc.Stale
 	switch {
@@ -711,8 +880,8 @@ func (a *Adapter) Health() *urpv1.HealthReport {
 	ok := !v.lastHB.IsZero() && now.Sub(v.lastHB) <= linkTimeout
 	msg := "waiting for autopilot heartbeat on " + a.cfg.Endpoint
 	if !v.lastHB.IsZero() {
-		msg = fmt.Sprintf("sys=%d %s %s state=%s hb_age=%dms read-only", v.sysID, v.autopilot.String(), v.mavType.String(),
-			v.systemStatus.String(), now.Sub(v.lastHB).Milliseconds())
+		msg = fmt.Sprintf("sys=%d %s %s state=%s hb_age=%dms control=%s", v.sysID, v.autopilot.String(), v.mavType.String(),
+			v.systemStatus.String(), now.Sub(v.lastHB).Milliseconds(), a.cfg.Control.String())
 	}
 	gps := &urpv1.SensorHealth{SensorId: "gps", Availability: urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE}
 	if !v.gpsAt.IsZero() {
@@ -721,15 +890,35 @@ func (a *Adapter) Health() *urpv1.HealthReport {
 			gps.Availability = urpv1.Availability_AVAILABILITY_AVAILABLE
 		}
 	}
+	heartbeat := &urpv1.SensorHealth{
+		SensorId:     "autopilot_heartbeat",
+		Availability: urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE,
+		RateHz:       v.hbRateHz,
+	}
+	if !v.lastHB.IsZero() {
+		heartbeat.LastUpdateAgeMs = now.Sub(v.lastHB).Milliseconds()
+		if now.Sub(v.lastHB) < linkTimeout {
+			heartbeat.Availability = urpv1.Availability_AVAILABILITY_AVAILABLE
+		}
+	}
+	battery := &urpv1.SensorHealth{SensorId: "battery", Availability: urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE}
+	if !v.battAt.IsZero() {
+		battery.LastUpdateAgeMs = now.Sub(v.battAt).Milliseconds()
+		valid := (v.battPct >= 0 && v.battPct <= 100) || v.battV > 0
+		if valid && now.Sub(v.battAt) < linkTimeout {
+			battery.Availability = urpv1.Availability_AVAILABILITY_AVAILABLE
+		}
+	}
+	statuses := []*urpv1.AdapterStatus{{Name: "mavlink", Healthy: ok, Message: msg}}
+	if a.navEnabled() {
+		statuses = append(statuses, a.navigationHealth())
+	}
 	return &urpv1.HealthReport{
 		Link:     &urpv1.LinkMetrics{LinkType: "mavlink"},
-		Adapters: []*urpv1.AdapterStatus{{Name: "mavlink", Healthy: ok, Message: msg}},
-		Sensors:  []*urpv1.SensorHealth{gps},
+		Adapters: statuses,
+		Sensors:  []*urpv1.SensorHealth{gps, heartbeat, battery},
 	}
 }
-
-// ApplySetpoint implements adapter.Adapter: always refused.
-func (a *Adapter) ApplySetpoint(*urpv1.VelocitySetpoint) error { return ErrReadOnly }
 
 // emit queues an event; drops (and logs) when the agent is not draining.
 // Caller holds a.mu.
@@ -771,6 +960,8 @@ func expectedMavType(vt urpv1.VehicleType) common.MAV_TYPE {
 		return common.MAV_TYPE_GROUND_ROVER
 	case urpv1.VehicleType_VEHICLE_TYPE_USV:
 		return common.MAV_TYPE_SURFACE_BOAT
+	case urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED:
+		return 0 // Run rejects this identity before opening a MAVLink endpoint.
 	}
 	return 0 // UAV: many airframe types are valid
 }

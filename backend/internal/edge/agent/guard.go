@@ -1,3 +1,6 @@
+// The edge Guard: checks every incoming command against the lease, clock,
+// sequence, mode, limits and robot state before the adapter sees it.
+
 package agent
 
 import (
@@ -8,6 +11,7 @@ import (
 	"time"
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
+	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
 // Guard is the edge-side half of the control safety contract. It is
@@ -23,9 +27,33 @@ type Guard struct {
 	robotID string
 	maxSkew time.Duration
 
-	mu      sync.Mutex
-	lease   *heldLease
-	lastSeq uint64
+	mu            sync.Mutex
+	lease         *heldLease
+	lastSeq       uint64
+	inputID       string
+	inputEpoch    uint64
+	inputSequence uint64
+	inputLeaseID  string
+	inputUntil    time.Time
+	inputs        map[string]struct{}
+	calUntil      time.Time // compass calibration running until (monotonic)
+}
+
+// CalibrationTimeout bounds how long a started compass calibration blocks ARM and MISSION_START.
+const CalibrationTimeout = 180 * time.Second
+
+// EndCalibration clears the calibration-in-progress flag (done, failed, cancelled).
+func (g *Guard) EndCalibration() {
+	g.mu.Lock()
+	g.calUntil = time.Time{}
+	g.mu.Unlock()
+}
+
+// Calibrating reports whether a compass calibration is believed to be running.
+func (g *Guard) Calibrating(now time.Time) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return now.Before(g.calUntil)
 }
 
 type heldLease struct {
@@ -40,6 +68,7 @@ type LeaseView struct {
 	ID         string
 	OperatorID string
 	ExpiresAt  int64
+	ValidUntil time.Time
 }
 
 // NewGuard returns a guard for robotID.
@@ -61,6 +90,7 @@ func (g *Guard) OnLease(l *urpv1.ControlLease, now time.Time) (lost bool) {
 	case urpv1.LeaseAction_LEASE_ACTION_REVOKE:
 		if cur != nil && cur.id == l.GetLeaseId() {
 			g.lease = nil
+			g.invalidateManualInput()
 			return valid
 		}
 		return false
@@ -68,18 +98,29 @@ func (g *Guard) OnLease(l *urpv1.ControlLease, now time.Time) (lost bool) {
 		if l.GetTtlMs() == 0 {
 			return false
 		}
-		// Ignore grants that are already expired by the server's own clock
-		// (e.g. delivered very late).
-		if l.GetExpiresAtUnixNs() > 0 && time.Unix(0, l.GetExpiresAtUnixNs()).Before(now.Add(-g.maxSkew)) {
-			return false
+		ttl := time.Duration(l.GetTtlMs()) * time.Millisecond
+		// Delivery and rebroadcast must not restart the server's lease lifetime.
+		if l.GetExpiresAtUnixNs() > 0 {
+			remaining := time.Unix(0, l.GetExpiresAtUnixNs()).Sub(now)
+			if remaining <= 0 {
+				return false
+			}
+			if remaining < ttl {
+				ttl = remaining
+			}
 		}
 		next := &heldLease{
 			id: l.GetLeaseId(), operatorID: l.GetOperatorId(),
-			validUntil: now.Add(time.Duration(l.GetTtlMs()) * time.Millisecond), expiresAt: l.GetExpiresAtUnixNs(),
+			validUntil: now.Add(ttl), expiresAt: l.GetExpiresAtUnixNs(),
 		}
 		if cur == nil || cur.id != next.id {
 			g.lastSeq = 0 // sequences are per lease
-			lost = valid  // a different lease superseded a live one
+			g.invalidateManualInput()
+			if g.inputLeaseID != next.id {
+				g.inputs = nil
+				g.inputLeaseID = next.id
+			}
+			lost = valid // a different lease superseded a live one
 		}
 		g.lease = next
 		return lost
@@ -93,9 +134,24 @@ func (g *Guard) Expire(now time.Time) bool {
 	defer g.mu.Unlock()
 	if g.lease != nil && !now.Before(g.lease.validUntil) {
 		g.lease = nil
+		g.invalidateManualInput()
 		return true
 	}
 	return false
+}
+
+// InvalidateManualInput requires a fresh BEGIN after an interruption.
+func (g *Guard) InvalidateManualInput() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.invalidateManualInput()
+}
+
+func (g *Guard) invalidateManualInput() {
+	g.inputID = ""
+	g.inputEpoch = 0
+	g.inputSequence = 0
+	g.inputUntil = time.Time{}
 }
 
 // Lease returns the current lease, if any.
@@ -105,7 +161,7 @@ func (g *Guard) Lease(now time.Time) (LeaseView, bool) {
 	if g.lease == nil || !now.Before(g.lease.validUntil) {
 		return LeaseView{}, false
 	}
-	return LeaseView{ID: g.lease.id, OperatorID: g.lease.operatorID, ExpiresAt: g.lease.expiresAt}, true
+	return LeaseView{ID: g.lease.id, OperatorID: g.lease.operatorID, ExpiresAt: g.lease.expiresAt, ValidUntil: g.lease.validUntil}, true
 }
 
 // VehicleView is the robot state the guard needs.
@@ -115,6 +171,7 @@ type VehicleView struct {
 	Armed bool
 	// Operating is who drives, as the adapter reports it (RC MANUAL wins).
 	Operating urpv1.OperatingMode
+	Rc        *urpv1.RcState
 }
 
 // Decision is the guard verdict.
@@ -125,6 +182,8 @@ type Decision struct {
 	Message string
 	// For setpoints: how long the setpoint may be acted upon.
 	ValidFor time.Duration
+	// Deadline also bounds asynchronous discrete command execution.
+	Deadline time.Time
 }
 
 func reject(kind urpv1.CommandKind, r urpv1.RejectReason, format string, args ...any) Decision {
@@ -164,6 +223,12 @@ func KindOf(env *urpv1.CommandEnvelope) urpv1.CommandKind {
 		return urpv1.CommandKind_COMMAND_KIND_SET_OPERATING_MODE
 	case *urpv1.CommandEnvelope_SetParameter:
 		return urpv1.CommandKind_COMMAND_KIND_SET_PARAMETER
+	case *urpv1.CommandEnvelope_CompassCalibration:
+		return urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION
+	case *urpv1.CommandEnvelope_ResetLocalMap:
+		return urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP
+	case *urpv1.CommandEnvelope_SetFrameAlignment:
+		return urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT
 	}
 	return urpv1.CommandKind_COMMAND_KIND_UNSPECIFIED
 }
@@ -200,13 +265,32 @@ func (g *Guard) Check(env *urpv1.CommandEnvelope, now time.Time, caps *urpv1.Cap
 	// STOP_MOTION only ever reduces hazard: accepted without a lease, in any
 	// mode, even with the e-stop engaged.
 	if isStop {
+		g.InvalidateManualInput()
 		return Decision{OK: true, Kind: kind}
 	}
 	if v.Estop {
+		g.InvalidateManualInput()
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_ESTOP_ENGAGED, "emergency stop engaged")
 	}
 	// The person at the transmitter drives: nothing remote may take over.
-	if v.Operating == urpv1.OperatingMode_OPERATING_MODE_MANUAL && takesOver(env) {
+	if env.GetVelocity() != nil && caps.GetOperatingModePolicy() != urpv1.OperatingModePolicy_OPERATING_MODE_POLICY_UNSPECIFIED && !urp.WebSelectedModes(caps) {
+		return reject(kind, urpv1.RejectReason_REJECT_REASON_NOT_SUPPORTED, "unknown manual authority policy")
+	}
+	if urp.WebSelectedModes(caps) {
+		if env.GetVelocity() != nil {
+			if !v.Armed {
+				g.InvalidateManualInput()
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "manual input requires an armed vehicle")
+			}
+			if err := urp.CheckManualAuthority(v.Operating, v.Rc, 0); err != nil {
+				g.InvalidateManualInput()
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "%s", err)
+			}
+			if err := urp.CheckManualInput(env.GetVelocity()); err != nil {
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_INVALID, "%s", err)
+			}
+		}
+	} else if v.Operating == urpv1.OperatingMode_OPERATING_MODE_MANUAL && takesOver(env) {
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "RC manual mode is active")
 	}
 
@@ -222,7 +306,10 @@ func (g *Guard) Check(env *urpv1.CommandEnvelope, now time.Time, caps *urpv1.Cap
 	case env.GetSequence() <= g.lastSeq:
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_STALE_SEQUENCE, "sequence %d <= last %d (duplicate or reordered)", env.GetSequence(), g.lastSeq)
 	}
-	// A mission runs only when the operator chose Mission mode (spec §8.2).
+	if now.Before(g.calUntil) && (kind == urpv1.CommandKind_COMMAND_KIND_ARM || kind == urpv1.CommandKind_COMMAND_KIND_MISSION_START || kind == urpv1.CommandKind_COMMAND_KIND_MISSION_RESUME) {
+		return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "compass calibration in progress")
+	}
+	// A mission runs only when the operator chose Mission mode.
 	if (kind == urpv1.CommandKind_COMMAND_KIND_MISSION_START || kind == urpv1.CommandKind_COMMAND_KIND_MISSION_RESUME) &&
 		v.Operating != urpv1.OperatingMode_OPERATING_MODE_MISSION {
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "select Mission mode first")
@@ -231,13 +318,38 @@ func (g *Guard) Check(env *urpv1.CommandEnvelope, now time.Time, caps *urpv1.Cap
 	if kind == urpv1.CommandKind_COMMAND_KIND_SET_PARAMETER && v.Armed {
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "disarm the vehicle before changing parameters")
 	}
+	// Moving the navigation frame makes PX4's position jump.
+	if kind == urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT && v.Armed {
+		return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "disarm the vehicle before changing its navigation frame")
+	}
+	// Compass calibration needs a still, disarmed, idle vehicle; while it runs
+	// nothing may arm it or start a mission (PX4 would also refuse, but the
+	// edge does not rely on that).
+	cal := env.GetCompassCalibration()
+	startsCal := cal != nil && !cal.GetCancel()
+	if startsCal {
+		switch {
+		case v.Armed:
+			return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "disarm the vehicle before calibrating the compass")
+		case v.Operating != urpv1.OperatingMode_OPERATING_MODE_IDLE && v.Operating != urpv1.OperatingMode_OPERATING_MODE_UNSPECIFIED:
+			return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "compass calibration needs Idle operating mode (now %s)", v.Operating)
+		case v.Mode == "AUTO":
+			return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "compass calibration not allowed in mode %s", v.Mode)
+		}
+	}
 	if env.GetExpectedMode() != "" && env.GetExpectedMode() != v.Mode {
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_MODE_MISMATCH, "vehicle in %s, command expects %s", v.Mode, env.GetExpectedMode())
 	}
 	if am := capability.GetAllowedModes(); len(am) > 0 && !slices.Contains(am, v.Mode) {
+		if urp.WebSelectedModes(caps) {
+			g.invalidateManualInput()
+		}
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_MODE_MISMATCH, "%s not allowed in mode %s (allowed: %v)", kind, v.Mode, am)
 	}
-	d := Decision{OK: true, Kind: kind}
+	d := Decision{OK: true, Kind: kind, Deadline: time.Unix(0, env.GetExpiresAtUnixNs())}
+	if g.lease.validUntil.Before(d.Deadline) {
+		d.Deadline = g.lease.validUntil
+	}
 	if sp := env.GetVelocity(); sp != nil {
 		if r, msg := checkVelocity(sp, capability); r != urpv1.RejectReason_REJECT_REASON_UNSPECIFIED {
 			return reject(kind, r, "%s", msg)
@@ -246,11 +358,53 @@ func (g *Guard) Check(env *urpv1.CommandEnvelope, now time.Time, caps *urpv1.Cap
 		if t := time.Duration(capability.GetSetpointTimeoutMs()) * time.Millisecond; t > 0 && (d.ValidFor == 0 || t < d.ValidFor) {
 			d.ValidFor = t
 		}
+		if remaining := time.Unix(0, env.GetExpiresAtUnixNs()).Sub(now); remaining < d.ValidFor {
+			d.ValidFor = remaining
+		}
+		if remaining := g.lease.validUntil.Sub(now); remaining < d.ValidFor {
+			d.ValidFor = remaining
+		}
 		if d.ValidFor <= 0 {
 			return reject(kind, urpv1.RejectReason_REJECT_REASON_INVALID, "setpoint without ttl")
 		}
+		if urp.WebSelectedModes(caps) {
+			if sp.GetInputExpiresAtUnixNs() <= now.UnixNano() || sp.GetInputExpiresAtUnixNs() < env.GetExpiresAtUnixNs() {
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_EXPIRED, "manual input original deadline expired or extended")
+			}
+			if g.lease.expiresAt <= 0 {
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_NO_LEASE, "manual input requires an absolute lease expiry")
+			}
+			if !now.Before(g.inputUntil) {
+				g.invalidateManualInput()
+			}
+			if sp.GetInputBegin() {
+				_, seen := g.inputs[sp.GetInputSessionId()]
+				if g.inputID != "" || seen || len(g.inputs) >= 4096 {
+					return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "input BEGIN is active or retired")
+				}
+				if g.inputs == nil {
+					g.inputs = make(map[string]struct{})
+				}
+				g.inputs[sp.GetInputSessionId()] = struct{}{}
+				g.inputID = sp.GetInputSessionId()
+				g.inputEpoch = sp.GetAuthorityEpoch()
+			} else if g.inputID == "" || g.inputID != sp.GetInputSessionId() || g.inputEpoch != sp.GetAuthorityEpoch() {
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_PRECONDITION_FAILED, "input requires a fresh BEGIN")
+			}
+			if sp.GetInputSequence() <= g.inputSequence {
+				return reject(kind, urpv1.RejectReason_REJECT_REASON_STALE_SEQUENCE, "input sample is duplicate or reordered")
+			}
+			g.inputSequence = sp.GetInputSequence()
+			g.inputUntil = now.Add(d.ValidFor)
+			if sp.GetInputEnd() {
+				g.invalidateManualInput()
+			}
+		}
 	}
 	g.lastSeq = env.GetSequence()
+	if startsCal {
+		g.calUntil = now.Add(CalibrationTimeout)
+	}
 	return d
 }
 
@@ -258,6 +412,8 @@ func (g *Guard) Check(env *urpv1.CommandEnvelope, now time.Time, caps *urpv1.Cap
 // autonomous driver.
 func takesOver(env *urpv1.CommandEnvelope) bool {
 	switch c := env.GetCommand().(type) {
+	case *urpv1.CommandEnvelope_Velocity:
+		return true
 	case *urpv1.CommandEnvelope_MissionStart, *urpv1.CommandEnvelope_MissionResume:
 		return true
 	case *urpv1.CommandEnvelope_SetOperatingMode:
@@ -287,6 +443,9 @@ func checkVelocity(sp *urpv1.VelocitySetpoint, c *urpv1.ControlCapability) (urpv
 		if math.Abs(p.v) > p.max {
 			return urpv1.RejectReason_REJECT_REASON_OUT_OF_BOUNDS, fmt.Sprintf("%s=%.3f exceeds %.3f", p.name, p.v, p.max)
 		}
+	}
+	if err := urp.CheckVelocityDirection(sp, c); err != nil {
+		return urpv1.RejectReason_REJECT_REASON_OUT_OF_BOUNDS, err.Error()
 	}
 	return urpv1.RejectReason_REJECT_REASON_UNSPECIFIED, ""
 }

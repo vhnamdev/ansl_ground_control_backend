@@ -40,7 +40,7 @@ var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: orgcs-edge <sim|run|probe|keygen|version> [flags]")
+		fmt.Fprintln(os.Stderr, "usage: orgcs-edge <sim|run|probe|keygen|enroll|version> [flags]")
 		os.Exit(2)
 	}
 	log := logging.New(config.String("ORGCS_LOG_LEVEL", "info"), config.Bool("ORGCS_LOG_JSON", false), "orgcs-edge")
@@ -60,6 +60,8 @@ func main() {
 		err = runProbe(ctx, log, os.Args[2:])
 	case "keygen":
 		err = runKeygen(os.Args[2:])
+	case "enroll":
+		err = runEnroll(ctx, os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown command %q", os.Args[1])
 	}
@@ -72,7 +74,7 @@ func main() {
 func parseVehicle(s string) (urpv1.VehicleType, error) {
 	v, ok := urpv1.VehicleType_value["VEHICLE_TYPE_"+strings.ToUpper(s)]
 	if !ok || v == 0 {
-		return 0, fmt.Errorf("vehicle must be ugv, usv or uav, got %q", s)
+		return 0, fmt.Errorf("vehicle must be ugv, usv, uav or quadruped, got %q", s)
 	}
 	return urpv1.VehicleType(v), nil
 }
@@ -83,7 +85,19 @@ type fleetFile struct {
 	HomeLat float64 `json:"home_lat"`
 	HomeLng float64 `json:"home_lng"`
 	HomeAlt float64 `json:"home_alt_msl"`
-	Robots  []struct {
+	// Targets are fake victims; only robots with "detects" can find them.
+	Targets []struct {
+		ID    string  `json:"id"`
+		Lat   float64 `json:"lat"`
+		Lon   float64 `json:"lon"`
+		Label string  `json:"label"`
+	} `json:"targets"`
+	// Obstacles are building footprints ([lat, lon] vertices) that mapping robots report.
+	Obstacles []struct {
+		ID      string       `json:"id"`
+		Polygon [][2]float64 `json:"polygon"`
+	} `json:"obstacles"`
+	Robots []struct {
 		RobotID      string  `json:"robot_id"`
 		DisplayName  string  `json:"display_name"`
 		VehicleType  string  `json:"vehicle_type"`
@@ -103,7 +117,13 @@ type fleetFile struct {
 		Latency            string  `json:"latency"`
 		CurrentEast        float64 `json:"current_east_mps"`
 		CurrentNorth       float64 `json:"current_north_mps"`
+		Detects            bool    `json:"detects"`
+		DetectRadiusM      float64 `json:"detect_radius_m"` // 0 = 15
+		MapRadiusM         float64 `json:"map_radius_m"`    // 0 = 30
+		Gazebo             bool    `json:"gazebo"`          // run kinematics in Gazebo when gazebo_addr is set
 	} `json:"robots"`
+	// GazeboAddr is sim/gazebo/bridge.py (host:port); empty = plain 2D sim.
+	GazeboAddr string `json:"gazebo_addr"`
 }
 
 func dur(s string) time.Duration {
@@ -117,6 +137,7 @@ func runFleetSim(ctx context.Context, log *slog.Logger, args []string) error {
 	natsURL := fs.String("nats", config.String("ORGCS_NATS_URL", ""), "override nats_url from the fleet file")
 	cameraCmd := fs.String("camera-cmd", config.String("ORGCS_EDGE_CAMERA_CMD", ""), "camera publisher command (sh -c); empty = no video")
 	caFile := fs.String("nats-ca", config.String("ORGCS_NATS_CA_FILE", ""), "CA certificate for tls:// NATS URLs")
+	gazeboAddr := fs.String("gazebo", config.String("ORGCS_SIM_GAZEBO_ADDR", ""), `override gazebo_addr from the fleet file (Gazebo bridge host:port, see sim/gazebo); "off" disables`)
 	_ = fs.Parse(args)
 
 	raw, err := os.ReadFile(*path)
@@ -130,7 +151,21 @@ func runFleetSim(ctx context.Context, log *slog.Logger, args []string) error {
 	if *natsURL != "" {
 		f.NATSURL = *natsURL
 	}
+	if *gazeboAddr != "" {
+		f.GazeboAddr = *gazeboAddr
+	}
+	if f.GazeboAddr == "off" {
+		f.GazeboAddr = ""
+	}
 	home := geo.Point{Lat: f.HomeLat, Lng: f.HomeLng}
+	var targets []simulator.Target
+	for _, t := range f.Targets {
+		targets = append(targets, simulator.Target{ID: t.ID, Label: t.Label, Lat: t.Lat, Lon: t.Lon})
+	}
+	var obstacles []simulator.Obstacle
+	for _, o := range f.Obstacles {
+		obstacles = append(obstacles, simulator.Obstacle{ID: o.ID, Polygon: o.Polygon})
+	}
 	var wg sync.WaitGroup
 	errs := make(chan error, len(f.Robots))
 	for _, r := range f.Robots {
@@ -145,6 +180,9 @@ func runFleetSim(ctx context.Context, log *slog.Logger, args []string) error {
 			ChargeRate: r.ChargeRate, ChargeLimit: r.ChargeLimit,
 			GPSDropoutEvery: dur(r.GPSDropoutEvery), GPSDropoutDuration: dur(r.GPSDropoutDuration),
 			CurrentEast: r.CurrentEast, CurrentNorth: r.CurrentNorth,
+			Detects: r.Detects, DetectRadiusM: r.DetectRadiusM, Targets: targets,
+			MapRadiusM: r.MapRadiusM, Obstacles: obstacles,
+			GazeboAddr: gazeboFor(r.Gazebo, f.GazeboAddr),
 		})
 		if err != nil {
 			return err
@@ -166,10 +204,17 @@ func runFleetSim(ctx context.Context, log *slog.Logger, args []string) error {
 			}
 		}()
 	}
-	log.Info("fleet simulator started", "robots", len(f.Robots), "nats", f.NATSURL)
+	log.Info("fleet simulator started", "robots", len(f.Robots), "nats", f.NATSURL, "gazebo", f.GazeboAddr)
 	wg.Wait()
 	close(errs)
 	return errors.Join(collect(errs)...)
+}
+
+func gazeboFor(enabled bool, addr string) string {
+	if enabled {
+		return addr
+	}
+	return ""
 }
 
 func collect(ch <-chan error) []error {
@@ -184,7 +229,7 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	robotID := fs.String("robot-id", config.String("ORGCS_EDGE_ROBOT_ID", ""), "robot id")
 	kind := fs.String("adapter", config.String("ORGCS_EDGE_ADAPTER", ""), "adapter (required): sim | mavlink | ros2")
-	vehicle := fs.String("vehicle", config.String("ORGCS_EDGE_VEHICLE", "ugv"), "vehicle: ugv | usv | uav")
+	vehicle := fs.String("vehicle", config.String("ORGCS_EDGE_VEHICLE", "ugv"), "vehicle: ugv | usv | uav | quadruped")
 	natsURL := fs.String("nats", config.String("ORGCS_NATS_URL", "nats://localhost:4222"), "NATS URL")
 	natsUser := fs.String("nats-user", config.String("ORGCS_NATS_USER", ""), "NATS user")
 	natsPass := os.Getenv("ORGCS_NATS_PASSWORD") // never a flag: would leak in `ps`
@@ -198,7 +243,8 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 	mavHeartbeat := fs.String("mavlink-heartbeat", config.String("ORGCS_EDGE_MAVLINK_HEARTBEAT", "auto"),
 		"companion heartbeat (only frame ever sent): auto = on for the autopilot's USB port | on | off")
 	mavControl := fs.String("mavlink-control", config.String("ORGCS_EDGE_MAVLINK_CONTROL", "off"),
-		"what the PX4 adapter may command: off (telemetry only) | mission (upload/run PX4 missions; gated by HAZARD_ANALYSIS 8b)")
+		"what the PX4 adapter may command: off (telemetry only) | mission | mission-v2-velocity (legacy RC-selector profile) | manual-v2 (web modes; exclusive RC/manual input; matching firmware required)")
+	manualReverse := manualReverseFlag(fs)
 	rcMission := fs.String("rc-mission", config.String("ORGCS_EDGE_RC_MISSION", ""),
 		`RC selector position that means Mission, e.g. "ch7<1300&&ch8>1700"; set with --rc-ai to let the RC select every mode`)
 	rcAI := fs.String("rc-ai", config.String("ORGCS_EDGE_RC_AI", ""),
@@ -209,9 +255,38 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 	displayName := fs.String("display-name", config.String("ORGCS_EDGE_DISPLAY_NAME", ""), "display name reported in identity")
 	socket := fs.String("ros2-socket", config.String("ORGCS_EDGE_ROS2_SOCKET", "/run/orgcs/ros_bridge.sock"), "ROS 2 bridge socket")
 	cameraCmd := fs.String("camera-cmd", config.String("ORGCS_EDGE_CAMERA_CMD", ""), "camera publisher command")
+	lidarUDP := config.String("ORGCS_EDGE_LIDAR_UDP", "")
+	localMapUDP := config.String("ORGCS_EDGE_LOCALMAP_UDP", "")
+	localMapResetUDP, resetSet := os.LookupEnv("ORGCS_EDGE_LOCALMAP_RESET_UDP")
+	if !resetSet {
+		localMapResetUDP = "127.0.0.1:47804"
+	}
+	// ORGCS_EDGE_CA_REQUIRED=true: robot has collision avoidance; refuse MISSION_START while it is INVALID/UNKNOWN.
+	caUDP := ""
+	if config.String("ORGCS_EDGE_CA_REQUIRED", "") == "true" {
+		caUDP = config.String("ORGCS_EDGE_CA_UDP", "127.0.0.1:47801")
+	}
+	// SLAM odometry -> PX4 external vision. off (default) never opens the socket; observe only reports
+	// in health; send also transmits MAVLink ODOMETRY (mavlink adapter only).
+	evMode, evErr := agent.ParseEVMode(config.String("ORGCS_EDGE_EV_MODE", "off"))
+	evOrigin, evOriginErr := agent.ParseEVOrigin(config.String("ORGCS_EDGE_EV_ORIGIN", ""))
+	evUDP := ""
+	if evMode != agent.EVModeOff {
+		evUDP = config.String("ORGCS_EDGE_EV_UDP", "127.0.0.1:47803")
+	}
 	cameras := fs.String("cameras", config.String("ORGCS_EDGE_CAMERAS", ""),
 		`cameras of a mavlink robot, e.g. "front:Front camera:1280x720@20" (published by --camera-cmd)`)
 	_ = fs.Parse(args)
+
+	if evErr != nil {
+		return evErr
+	}
+	if evMode == agent.EVModeSend && evOriginErr != nil {
+		return evOriginErr
+	}
+	if evMode == agent.EVModeSend && *kind != "mavlink" {
+		return errors.New("ORGCS_EDGE_EV_MODE=send requires --adapter mavlink")
+	}
 
 	// No default adapter: a misconfigured real robot must fail loudly, not
 	// silently publish simulated telemetry under its real id.
@@ -230,6 +305,9 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 	case "sim":
 		a, err = simulator.New(simulator.Config{RobotID: *robotID, VehicleType: vt, Home: geo.Point{Lat: *lat, Lng: *lng}, Seed: 1})
 	case "mavlink":
+		if vt == urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED {
+			return errors.New("mavlink adapter does not support QUADRUPED identities; use the simulator or a quadruped-specific adapter")
+		}
 		rule, rerr := rcmode.Parse(*rcManual)
 		if rerr != nil {
 			return rerr
@@ -246,6 +324,12 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 		if cerr != nil {
 			return cerr
 		}
+		if control == mavlink.ControlManualV2 && vt != urpv1.VehicleType_VEHICLE_TYPE_UGV {
+			return errors.New("manual-v2 requires UGV")
+		}
+		if control == mavlink.ControlMissionV2Velocity && (vt != urpv1.VehicleType_VEHICLE_TYPE_UGV || !rule.Enabled() || !ruleMission.Enabled()) {
+			return errors.New("mission-v2-velocity requires UGV and RC manual + mission rules")
+		}
 		if control != mavlink.ControlOff {
 			log.Warn("PX4 CONTROL ENABLED: the adapter may upload and run missions (AUTO.MISSION / AUTO.LOITER)",
 				"mavlink_control", control.String(), "rc_manual", rule.String())
@@ -259,7 +343,7 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 			return cerr
 		}
 		a = mavlink.New(mavlink.Config{RobotID: *robotID, VehicleType: vt, Endpoint: *endpoint,
-			SystemID: uint8(*mavSysID), DisplayName: *displayName, Heartbeat: hb, RCManual: rule, RCMission: ruleMission, RCAI: ruleAI, Control: control, Cameras: cams, Log: log})
+			SystemID: uint8(*mavSysID), DisplayName: *displayName, Heartbeat: hb, RCManual: rule, RCMission: ruleMission, RCAI: ruleAI, Control: control, ManualReverse: *manualReverse, Cameras: cams, Log: log, ExternalVisionSend: evMode == agent.EVModeSend, ExternalVisionOrigin: evOrigin, NavAuto: config.Bool("ORGCS_EDGE_NAV_AUTO", false), ManualKeyFile: config.String("ORGCS_EDGE_MANUAL_KEY_FILE", "")})
 	case "ros2":
 		a = ros2.New(ros2.Config{RobotID: *robotID, VehicleType: vt, SocketPath: *socket})
 	default:
@@ -269,9 +353,15 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 		return err
 	}
 	cfg := agent.Config{RobotID: *robotID, NATSURL: *natsURL, NATSUser: *natsUser, NATSPassword: natsPass,
-		NATSCredsFile: *creds, NATSNkeyFile: *nkeyFile, NATSCAFile: *caFile}
+		NATSCredsFile: *creds, NATSNkeyFile: *nkeyFile, NATSCAFile: *caFile, LidarUDPAddr: lidarUDP, LocalMapUDPAddr: localMapUDP, LocalMapResetUDPAddr: localMapResetUDP, CAUDPAddr: caUDP, EVMode: evMode, EVUDPAddr: evUDP, NavAuto: config.Bool("ORGCS_EDGE_NAV_AUTO", false),
+		ConfigStatePath: config.String("ORGCS_EDGE_CONFIG_STATE", "/var/lib/orgcs/robot-config.pb"),
+		FrameStatePath:  config.String("ORGCS_EDGE_FRAME_STATE", "/var/lib/orgcs/frame-alignment.json")}
 	if *cameraCmd != "" {
 		cfg.CameraPublisher = &agent.CameraPublisherConfig{Command: *cameraCmd}
 	}
 	return agent.New(cfg, log, a).Run(ctx)
+}
+
+func manualReverseFlag(fs *flag.FlagSet) *bool {
+	return fs.Bool("manual-reverse", config.Bool("ORGCS_EDGE_MANUAL_REVERSE", false), "allow reverse with manual-v2 (matching firmware required)")
 }

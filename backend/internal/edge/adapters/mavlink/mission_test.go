@@ -14,6 +14,7 @@ import (
 	"github.com/bluenviron/gomavlib/v3/pkg/dialects/common"
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
+	"github.com/ansl/ground-control/backend/internal/edge/adapter"
 	"github.com/ansl/ground-control/backend/internal/edge/adapters/mavlink/fakepx4"
 	"github.com/ansl/ground-control/backend/internal/edge/rcmode"
 	"github.com/ansl/ground-control/backend/internal/urp"
@@ -491,5 +492,71 @@ func TestTuningParameters(t *testing.T) {
 	}
 	if got := r.px4.Param("RO_SPEED_LIM"); got != 0.8 {
 		t.Fatalf("PX4 changed while armed: %v", got)
+	}
+}
+
+func compassCal(cancel bool) *urpv1.CommandEnvelope {
+	return &urpv1.CommandEnvelope{CommandId: "c", RobotId: "ugv-201",
+		Command: &urpv1.CommandEnvelope_CompassCalibration{CompassCalibration: &urpv1.CompassCalibrationCommand{Cancel: cancel}}}
+}
+
+// Start sends PREFLIGHT_CALIBRATION with only param2 (mag) set, cancel sends
+// zeros, and PX4's [cal] STATUSTEXT lines become calibration.* events.
+func TestCompassCalibration(t *testing.T) {
+	r := newRig(t, Config{Control: ControlMission}, fakepx4.Options{})
+	if !slices.ContainsFunc(r.a.Capabilities().GetControls(), func(c *urpv1.ControlCapability) bool {
+		return c.GetKind() == urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION
+	}) {
+		t.Fatal("COMPASS_CALIBRATION not declared with control enabled")
+	}
+	ro := newRig(t, Config{}, fakepx4.Options{})
+	for _, c := range ro.a.Capabilities().GetControls() {
+		if c.GetKind() == urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION {
+			t.Fatal("telemetry-only adapter declares COMPASS_CALIBRATION")
+		}
+	}
+	waitFor(t, 8*time.Second, "heartbeat", func() bool { return r.a.State().GetMode().GetMode() != "" })
+	ctx := context.Background()
+	if res := r.a.Execute(ctx, compassCal(false)); res.Status != urpv1.AckStatus_ACK_STATUS_ACCEPTED {
+		t.Fatalf("start: %+v", res)
+	}
+	if res := r.a.Execute(ctx, compassCal(true)); res.Status != urpv1.AckStatus_ACK_STATUS_APPLIED {
+		t.Fatalf("cancel: %+v", res)
+	}
+	cmds := r.px4.CalibrationCommands()
+	if len(cmds) != 2 || cmds[0].Command != common.MAV_CMD_PREFLIGHT_CALIBRATION || cmds[0].Param2 != 1 ||
+		cmds[0].Param1 != 0 || cmds[0].Param3 != 0 || cmds[0].Param4 != 0 || cmds[0].Param5 != 0 || cmds[0].Param6 != 0 || cmds[0].Param7 != 0 {
+		t.Fatalf("start command %+v", cmds)
+	}
+	if c := cmds[1]; c.Param1 != 0 || c.Param2 != 0 || c.Param3 != 0 || c.Param4 != 0 || c.Param5 != 0 || c.Param6 != 0 || c.Param7 != 0 {
+		t.Fatalf("cancel must be all zeros: %+v", c)
+	}
+	for _, line := range []string{"[cal] calibration started: 2 mag", "[cal] progress 40", "[cal] progress 100",
+		"[cal] mag calibration done", "[cal] calibration failed: no data", "[cal] calibration cancelled", "[cal] progress x"} {
+		r.px4.StatusText(line)
+	}
+	want := []struct{ code, percent string }{{"calibration.started", ""}, {"calibration.progress", "40"}, {"calibration.progress", "100"},
+		{"calibration.done", "100"}, {"calibration.failed", ""}, {"calibration.cancelled", ""}}
+	var got []adapter.Event
+	deadline := time.After(5 * time.Second)
+	for len(got) < len(want) {
+		select {
+		case e := <-r.a.Events():
+			if strings.HasPrefix(e.Code, "calibration.") {
+				got = append(got, e)
+			}
+		case <-deadline:
+			t.Fatalf("events so far: %+v", got)
+		}
+	}
+	for i, w := range want {
+		if got[i].Code != w.code || got[i].Attributes["percent"] != w.percent {
+			t.Errorf("event %d: %+v, want %+v", i, got[i], w)
+		}
+	}
+	r.px4.SetArmed(true)
+	waitFor(t, 3*time.Second, "armed", func() bool { return r.a.State().GetMode().GetArmed() })
+	if res := r.a.Execute(ctx, compassCal(false)); res.Status != urpv1.AckStatus_ACK_STATUS_REJECTED {
+		t.Fatalf("start while armed: %+v", res)
 	}
 }

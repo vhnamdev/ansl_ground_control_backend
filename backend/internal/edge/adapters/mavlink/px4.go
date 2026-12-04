@@ -1,3 +1,5 @@
+// PX4 custom mode decoding (main/sub mode to a readable name).
+
 package mavlink
 
 import (

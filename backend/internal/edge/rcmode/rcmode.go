@@ -1,5 +1,5 @@
 // Package rcmode decides from RC channel values whether the person holding
-// the transmitter has selected MANUAL (spec §8.1): e.g. "ch5<1300&&ch8>1700"
+// the transmitter has selected MANUAL: e.g. "ch5<1300&&ch8>1700"
 // = switch on CH5 low and switch on CH8 high. MANUAL overrides every remote
 // mode on the edge.
 package rcmode

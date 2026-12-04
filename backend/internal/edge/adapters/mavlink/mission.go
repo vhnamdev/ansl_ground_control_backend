@@ -1,3 +1,6 @@
+// Mission control on PX4: upload with read-back, start/pause/resume/abort,
+// operating modes and the RC manual takeover.
+
 package mavlink
 
 import (
@@ -17,7 +20,7 @@ import (
 	"github.com/ansl/ground-control/backend/internal/urp"
 )
 
-// PX4-native missions (spec §8.2). Gated: only with
+// PX4-native missions. Gated: only with
 // Config.Control = ControlMission (ORGCS_EDGE_MAVLINK_CONTROL=mission) is
 // anything but the companion heartbeat ever written. Even then: no arming,
 // no velocity, no parameter writes; the only mode changes are AUTO.MISSION
@@ -32,6 +35,8 @@ const (
 	ControlOff ControlMode = iota
 	// ControlMission: upload and run PX4 missions.
 	ControlMission
+	ControlMissionV2Velocity
+	ControlManualV2
 )
 
 // ParseControlMode reads ORGCS_EDGE_MAVLINK_CONTROL ("", "off", "mission").
@@ -41,11 +46,21 @@ func ParseControlMode(s string) (ControlMode, error) {
 		return ControlOff, nil
 	case "mission":
 		return ControlMission, nil
+	case "manual-v2":
+		return ControlManualV2, nil
+	case "mission-v2-velocity":
+		return ControlMissionV2Velocity, nil
 	}
-	return ControlOff, fmt.Errorf("mavlink control %q: want off or mission", s)
+	return ControlOff, fmt.Errorf("mavlink control %q: want off, mission, mission-v2-velocity or manual-v2", s)
 }
 
 func (c ControlMode) String() string {
+	if c == ControlManualV2 {
+		return "manual-v2"
+	}
+	if c == ControlMissionV2Velocity {
+		return "mission-v2-velocity"
+	}
 	if c == ControlMission {
 		return "mission"
 	}
@@ -83,6 +98,7 @@ func missionCaps(base *urpv1.CapabilitySet, rcSelects bool) *urpv1.CapabilitySet
 		urpv1.CommandKind_COMMAND_KIND_MISSION_START, urpv1.CommandKind_COMMAND_KIND_MISSION_PAUSE,
 		urpv1.CommandKind_COMMAND_KIND_MISSION_RESUME, urpv1.CommandKind_COMMAND_KIND_MISSION_ABORT,
 		urpv1.CommandKind_COMMAND_KIND_HOLD, urpv1.CommandKind_COMMAND_KIND_SET_PARAMETER,
+		urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION,
 	}
 	if !rcSelects {
 		kinds = append(kinds, urpv1.CommandKind_COMMAND_KIND_SET_OPERATING_MODE)
@@ -189,10 +205,15 @@ func (a *Adapter) drain() {
 
 // await returns the next reply accepted by match, or an error at timeout.
 func (a *Adapter) await(d time.Duration, what string, match func(message.Message) bool) (message.Message, error) {
+	return a.awaitContext(context.Background(), d, what, match)
+}
+func (a *Adapter) awaitContext(ctx context.Context, d time.Duration, what string, match func(message.Message) bool) (message.Message, error) {
 	t := time.NewTimer(d)
 	defer t.Stop()
 	for {
 		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		case m := <-a.inbox:
 			if match(m) {
 				return m, nil
@@ -213,7 +234,7 @@ func (a *Adapter) target() uint8 {
 // it back and returns the URP checksum, only if PX4 holds exactly what was
 // sent. Any failure leaves no stored checksum (a later start is refused).
 func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error) {
-	if a.cfg.Control != ControlMission {
+	if !a.missionEnabled() {
 		return "", ErrReadOnly
 	}
 	a.txMu.Lock()
@@ -344,18 +365,25 @@ func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error
 
 // command sends COMMAND_LONG and waits for its COMMAND_ACK.
 func (a *Adapter) command(cmd common.MAV_CMD, p1, p2, p3 float32) error {
+	return a.commandWithWriter(context.Background(), cmd, p1, p2, p3, a.send)
+}
+
+func (a *Adapter) commandWithWriter(ctx context.Context, cmd common.MAV_CMD, p1, p2, p3 float32, write func(message.Message) error) error {
 	a.txMu.Lock()
 	defer a.txMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	sys := a.target()
 	if sys == 0 {
 		return errors.New("autopilot not connected")
 	}
 	a.drain()
-	if err := a.send(&common.MessageCommandLong{TargetSystem: sys, TargetComponent: componentAutopilot, Command: cmd,
+	if err := write(&common.MessageCommandLong{TargetSystem: sys, TargetComponent: componentAutopilot, Command: cmd,
 		Param1: p1, Param2: p2, Param3: p3}); err != nil {
 		return err
 	}
-	msg, err := a.await(itemTimeout, cmd.String(), func(x message.Message) bool {
+	msg, err := a.awaitContext(ctx, itemTimeout, cmd.String(), func(x message.Message) bool {
 		ack, ok := x.(*common.MessageCommandAck)
 		return ok && ack.Command == cmd
 	})
@@ -375,23 +403,45 @@ func (a *Adapter) setMode(sub uint32, want string) error {
 
 // setPX4Mode switches PX4 to main/sub custom mode and waits for want.
 func (a *Adapter) setPX4Mode(main, sub uint32, want string) error {
-	if err := a.command(common.MAV_CMD_DO_SET_MODE, float32(common.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED), float32(main), float32(sub)); err != nil {
+	return a.setPX4ModeWithWriter(context.Background(), main, sub, want, a.send)
+}
+
+func (a *Adapter) setPX4ModeWithWriter(ctx context.Context, main, sub uint32, want string, write func(message.Message) error) error {
+	if err := a.commandWithWriter(ctx, common.MAV_CMD_DO_SET_MODE, float32(common.MAV_MODE_FLAG_CUSTOM_MODE_ENABLED), float32(main), float32(sub), write); err != nil {
 		return err
 	}
-	for end := time.Now().Add(modeTimeout); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+	for end := time.Now().Add(modeTimeout); time.Now().Before(end); {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
 		a.mu.Lock()
 		mode := a.v.mode
 		a.mu.Unlock()
 		if mode == want {
 			return nil
 		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 	return fmt.Errorf("autopilot did not enter %s within %s", want, modeTimeout)
 }
 
 // Execute implements adapter.Adapter. ControlOff refuses everything.
-func (a *Adapter) Execute(_ context.Context, env *urpv1.CommandEnvelope) adapter.Result {
-	if a.cfg.Control != ControlMission {
+func (a *Adapter) Execute(ctx context.Context, env *urpv1.CommandEnvelope) adapter.Result {
+	epoch := a.velocity.stopEpoch.Load()
+	pendingStop := false
+	if env.GetStopMotion() != nil || env.GetHold() != nil || env.GetMissionPause() != nil || env.GetMissionAbort() != nil {
+		pendingStop, epoch = a.interruptVelocityEpoch()
+		if a.velocityEnabled() || pendingStop {
+			go a.nominalStopMode(epoch)
+		}
+	}
+	if !a.missionEnabled() {
 		return adapter.Rejected(urpv1.RejectReason_REJECT_REASON_NOT_SUPPORTED, ErrReadOnly.Error())
 	}
 	pre := func(msg string) adapter.Result {
@@ -407,9 +457,32 @@ func (a *Adapter) Execute(_ context.Context, env *urpv1.CommandEnvelope) adapter
 	manual := op == urpv1.OperatingMode_OPERATING_MODE_MANUAL
 
 	switch c := env.GetCommand().(type) {
+	case *urpv1.CommandEnvelope_Arm:
+		return a.setManualArmed(ctx, env, true)
+	case *urpv1.CommandEnvelope_Disarm:
+		return a.setManualArmed(ctx, env, false)
+	case *urpv1.CommandEnvelope_SetMode:
+		if a.cfg.Control == ControlManualV2 {
+			if err := a.prepareManualMode(ctx, c.SetMode.GetMode()); err != nil {
+				return failed(err)
+			}
+			return adapter.Applied("PX4 mode observed; operating mode and input source remain separate")
+		}
+		if a.cfg.Control != ControlMissionV2Velocity || c.SetMode.GetMode() != "HOLD" {
+			return pre("this profile only selects HOLD explicitly")
+		}
+		if err := a.nominalHoldMode(); err != nil {
+			return failed(err)
+		}
+		return adapter.Applied("PX4 HOLD observed; nominal motion and stopping are separate")
 	case *urpv1.CommandEnvelope_SetParameter:
 		return a.setParameter(c.SetParameter)
+	case *urpv1.CommandEnvelope_CompassCalibration:
+		return a.compassCalibration(c.CompassCalibration.GetCancel())
 	case *urpv1.CommandEnvelope_SetOperatingMode:
+		if a.cfg.Control == ControlManualV2 {
+			return a.selectWebOperatingMode(ctx, c.SetOperatingMode.GetMode())
+		}
 		if a.rcSelects() {
 			return pre("the operating mode is selected with the RC switch")
 		}
@@ -446,7 +519,7 @@ func (a *Adapter) Execute(_ context.Context, env *urpv1.CommandEnvelope) adapter
 	case *urpv1.CommandEnvelope_MissionStart, *urpv1.CommandEnvelope_MissionResume:
 		start, isStart := c.(*urpv1.CommandEnvelope_MissionStart)
 		switch {
-		case manual:
+		case manual && a.cfg.Control != ControlManualV2:
 			return pre("RC manual mode is active")
 		case mis == nil:
 			return pre("no mission stored on the autopilot")
@@ -460,22 +533,60 @@ func (a *Adapter) Execute(_ context.Context, env *urpv1.CommandEnvelope) adapter
 		case !isStart && mis.run != urpv1.MissionRunState_MISSION_RUN_STATE_PAUSED:
 			return pre("no paused mission")
 		}
-		if err := a.setMode(px4SubMission, "AUTO"); err != nil {
+		ctx, cleanup, epoch, err := a.beginNativeMission(ctx, epoch)
+		if err != nil {
+			return failed(err)
+		}
+		defer cleanup()
+		if a.cfg.Control == ControlMissionV2Velocity {
+			// First-trial boundary: observed disarm after any nominal input.
+			a.velocity.mu.Lock()
+			used := a.velocity.used
+			if !used {
+				a.velocity.suspended = true
+			}
+			a.velocity.mu.Unlock()
+			if used {
+				return pre("disarm after teleop before preparing a native mission")
+			}
+		}
+		stopOnExpiry := context.AfterFunc(ctx, func() { a.expireNativeMission(epoch) })
+		defer stopOnExpiry()
+		write := a.nativeMissionWriter(ctx, env, epoch)
+		if err := a.setPX4ModeWithWriter(ctx, px4MainAuto, px4SubMission, "AUTO", write); err != nil {
 			return failed(err)
 		}
 		if isStart {
 			// From the first item (param1 = 0), even if PX4 kept an old index.
-			if err := a.command(common.MAV_CMD_MISSION_START, 0, 0, 0); err != nil {
+			if err := a.commandWithWriter(ctx, common.MAV_CMD_MISSION_START, 0, 0, 0, write); err != nil {
+				return failed(err)
+			}
+			if err := a.checkNativeMission(ctx, env, epoch); err != nil {
 				return failed(err)
 			}
 			a.setRun(urpv1.MissionRunState_MISSION_RUN_STATE_ACTIVE, "mission.started", "mission started")
 			return adapter.Applied("mission started")
 		}
+		if err := a.checkNativeMission(ctx, env, epoch); err != nil {
+			return failed(err)
+		}
 		a.setRun(urpv1.MissionRunState_MISSION_RUN_STATE_ACTIVE, "mission.resumed", "mission resumed")
 		return adapter.Applied("mission resumed")
 	case *urpv1.CommandEnvelope_MissionPause, *urpv1.CommandEnvelope_Hold, *urpv1.CommandEnvelope_StopMotion,
 		*urpv1.CommandEnvelope_MissionAbort:
+		if a.stopVelocity() {
+			if err := a.velocityTick(); err != nil {
+				return failed(err)
+			}
+			switch env.GetCommand().(type) {
+			case *urpv1.CommandEnvelope_StopMotion, *urpv1.CommandEnvelope_Hold:
+				return adapter.Accepted("nominal stop transmitted; physical stopping not confirmed")
+			}
+		}
 		if manual || (mode != "AUTO" && mode != "HOLD") {
+			if pendingStop && !manual {
+				return adapter.Accepted("native transition cancelled; HOLD requested, stopping not confirmed")
+			}
 			// The RC pilot (or a non-autonomous mode) has the vehicle: never take it.
 			return adapter.Applied("no autonomous motion to stop")
 		}
@@ -495,10 +606,26 @@ func (a *Adapter) Execute(_ context.Context, env *urpv1.CommandEnvelope) adapter
 // Hold implements adapter.Adapter: with ControlMission an autonomous PX4
 // is switched to AUTO.LOITER; the RC pilot is never overridden. Never blocks.
 func (a *Adapter) Hold(reason string) {
+	if a.missionEnabled() {
+		pending, epoch := a.interruptVelocityEpoch()
+		if a.velocityEnabled() || pending {
+			go a.nominalStopMode(epoch)
+			return
+		}
+	}
+	a.holdControl(reason)
+}
+func (a *Adapter) holdControl(reason string) {
+	if a.stopVelocity() {
+		if err := a.velocityTick(); err != nil {
+			a.log.Error("nominal hold write failed", "err", err)
+		}
+		return
+	}
 	a.mu.Lock()
 	op, _ := a.operatingMode(a.now())
 	auto := a.v.mode == "AUTO"
-	if a.cfg.Control != ControlMission {
+	if !a.missionEnabled() {
 		if !a.holdLogged {
 			a.holdLogged = true
 			a.log.Warn("hold requested but adapter is read-only; vehicle NOT commanded", "reason", reason)
@@ -602,6 +729,9 @@ func autonomousMode(mode string) bool {
 // back to MANUAL so the person at the transmitter drives. Only with
 // ControlMission; the read-only adapter never writes. Callers hold a.mu.
 func (a *Adapter) maybeRCTakeover(now time.Time) {
+	if a.cfg.Control == ControlManualV2 {
+		return
+	}
 	v := &a.v
 	manual := a.cfg.RCManual.Manual(v.rc)
 	// React to the selector being flipped INTO manual (retrying for a few
@@ -613,7 +743,7 @@ func (a *Adapter) maybeRCTakeover(now time.Time) {
 	// The first frame after a (re)start is the existing selector position,
 	// not a flip.
 	v.rcWasManual, v.rcSeen = manual, true
-	if a.cfg.Control != ControlMission || !manual || now.After(v.takeoverUntil) || !autonomousMode(v.mode) {
+	if !a.missionEnabled() || !manual || now.After(v.takeoverUntil) || !autonomousMode(v.mode) {
 		return
 	}
 	if now.Sub(v.lastTakeover) < time.Second {

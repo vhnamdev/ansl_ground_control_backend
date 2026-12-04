@@ -1,3 +1,5 @@
+// `orgcs-edge keygen`: creates a robot nkey seed file and prints its public key.
+
 package main
 
 import (
@@ -21,15 +23,7 @@ func runKeygen(args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: orgcs-edge keygen [--account] <seed-file>")
 	}
-	kp, err := create()
-	if err != nil {
-		return err
-	}
-	seed, err := kp.Seed()
-	if err != nil {
-		return err
-	}
-	pub, err := kp.PublicKey()
+	seed, pub, err := generateNKey(create)
 	if err != nil {
 		return err
 	}
@@ -46,4 +40,20 @@ func runKeygen(args []string) error {
 	}
 	fmt.Println(pub)
 	return nil
+}
+
+func generateNKey(create func() (nkeys.KeyPair, error)) ([]byte, string, error) {
+	kp, err := create()
+	if err != nil {
+		return nil, "", err
+	}
+	seed, err := kp.Seed()
+	if err != nil {
+		return nil, "", err
+	}
+	pub, err := kp.PublicKey()
+	if err != nil {
+		return nil, "", err
+	}
+	return seed, pub, nil
 }

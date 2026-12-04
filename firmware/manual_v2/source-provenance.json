@@ -1,0 +1,23 @@
+{
+  "originalModelFilename": "5f1bdcd3-UGV_experiment_for_systemID_260402_CA_NUC_DOCK_V2_DEV.slx",
+  "originalModelSha256": "a9aa5134ac790e0aabecbb95755003d82d9f9340e8fd8d0468b31d0d78e1dfe0",
+  "modelModified": false,
+  "historicalIntegrationReference": "mission_v2_manual.diff",
+  "referenceSha256": "adf00d6dc69087a8b76c3c062eadc0e6cdc7bef58443a37a908afb5777c2fa57",
+  "currentInstalledFirmwareIdentityVerified": false,
+  "targetControllerGeneratedOrBuilt": false,
+  "firmwareFlashed": false,
+  "newlySuppliedModel": {
+    "path": "/home/ansl/Downloads/UGV_experiment_for_systemID_260402_CA_NUC_DOCK_V2_DEV.slx",
+    "sha256": "eeb3dba9ebb921d4c526ba61655380739927577a7fb6e9ae2e6c016127a9a398",
+    "modified": false
+  },
+  "suppliedBinary": {
+    "path": "/home/ansl/Downloads/px4_fmu-v6x_multicopter.px4",
+    "sha256": "658fc8c64d87b7076717ae60e6c899c7c97317620131af651ed7e7c024ffc2f8",
+    "boardId": 53,
+    "gitIdentity": "v1.14.3",
+    "gitHash": "1dacb4cdef2d7145754fc788fa8dc482eed74b40",
+    "isRebuildableSource": false
+  }
+}

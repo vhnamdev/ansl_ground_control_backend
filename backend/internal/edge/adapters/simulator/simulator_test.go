@@ -2,10 +2,13 @@ package simulator
 
 import (
 	"context"
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
+	"github.com/ansl/ground-control/backend/internal/edge/adapter"
 	"github.com/ansl/ground-control/backend/internal/geo"
 	"github.com/ansl/ground-control/backend/internal/urp"
 )
@@ -268,5 +271,80 @@ func TestAIModePausesRunningMission(t *testing.T) {
 	}
 	if st.GetMission().GetState() != urpv1.MissionRunState_MISSION_RUN_STATE_PAUSED {
 		t.Fatalf("mission %v, want PAUSED", st.GetMission().GetState())
+	}
+}
+
+func detectEvents(s *Sim) (n int, last adapter.Event) {
+	for {
+		select {
+		case ev := <-s.Events():
+			if ev.Code == "detection.found" {
+				n++
+				last = ev
+			}
+		default:
+			return
+		}
+	}
+}
+
+func TestDetectOncePerTargetWithinRadius(t *testing.T) {
+	near := geo.OffsetENU(home, 5, 0)
+	far := geo.OffsetENU(home, 500, 0)
+	mk := func(detects bool) *Sim {
+		s, err := New(Config{RobotID: "sim-1", VehicleType: urpv1.VehicleType_VEHICLE_TYPE_UGV, Home: home, Seed: 1, Detects: detects,
+			Targets: []Target{{ID: "t1", Label: "person", Lat: near.Lat, Lon: near.Lng}, {ID: "t2", Label: "person", Lat: far.Lat, Lon: far.Lng}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := mk(true)
+	run(s, 1)
+	run(s, 1)
+	n, ev := detectEvents(s)
+	if n != 1 || ev.Attributes["target_id"] != "t1" || ev.Attributes["confidence"] != "0.90" || ev.Category != urpv1.EventCategory_EVENT_CATEGORY_MISSION {
+		t.Fatalf("want one t1 detection, got n=%d %+v", n, ev)
+	}
+	if ev.Attributes["lat"] != fmt.Sprintf("%.7f", near.Lat) {
+		t.Fatalf("lat attr %q", ev.Attributes["lat"])
+	}
+	s = mk(false)
+	run(s, 1)
+	if n, _ := detectEvents(s); n != 0 {
+		t.Fatalf("non-detecting robot emitted %d", n)
+	}
+}
+
+func TestObstacleReportedOnceWithinMapRadius(t *testing.T) {
+	box := func(e, n float64) [][2]float64 {
+		var out [][2]float64
+		for _, c := range [][2]float64{{e, n}, {e + 20, n}, {e + 20, n + 20}, {e, n + 20}} {
+			p := geo.OffsetENU(home, c[0], c[1])
+			out = append(out, [2]float64{p.Lat, p.Lng})
+		}
+		return out
+	}
+	s, err := New(Config{RobotID: "sim-1", VehicleType: urpv1.VehicleType_VEHICLE_TYPE_UAV, Home: home, Seed: 1, Detects: true,
+		Obstacles: []Obstacle{{ID: "near", Polygon: box(20, -10)}, {ID: "far", Polygon: box(300, 0)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(s, 1)
+	run(s, 1)
+	var got []adapter.Event
+	for len(s.Events()) > 0 {
+		if ev := <-s.Events(); ev.Code == "obstacle.found" {
+			got = append(got, ev)
+		}
+	}
+	if len(got) != 1 || got[0].Attributes["obstacle_id"] != "near" || strings.Count(got[0].Attributes["polygon"], ";") != 3 {
+		t.Fatalf("want one 'near' obstacle with 4 vertices, got %+v", got)
+	}
+	if d := polygonDistance(home, box(-10, -10)); d != 0 {
+		t.Fatalf("inside distance %v", d)
+	}
+	if d := polygonDistance(home, box(20, -10)); math.Abs(d-20) > 0.1 {
+		t.Fatalf("edge distance %v, want 20", d)
 	}
 }

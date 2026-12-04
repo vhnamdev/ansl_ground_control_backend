@@ -1,3 +1,5 @@
+// Parsing of MAVLink endpoint strings (serial, udp, tcp) into gomavlib endpoints.
+
 package mavlink
 
 import (

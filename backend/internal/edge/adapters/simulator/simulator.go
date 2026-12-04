@@ -1,7 +1,7 @@
 // Package simulator is a deterministic robot simulator implementing
-// adapter.Adapter for UGV, USV and UAV. It speaks exactly the protocol a real
+// adapter.Adapter for UGV, USV, UAV and quadruped vehicles. It speaks exactly the protocol a real
 // robot speaks, so the whole platform (including the control safety path)
-// can be developed and tested without hardware (plan §7.3, Stage 2).
+// can be developed and tested without hardware.
 //
 // Models are kinematic with first-order velocity response: good enough to
 // exercise UI, missions, watchdogs and fault handling; not a physics sim.
@@ -9,20 +9,35 @@ package simulator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"net"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/ansl/ground-control/backend/internal/edge/adapter"
 	"github.com/ansl/ground-control/backend/internal/edge/agent"
 	"github.com/ansl/ground-control/backend/internal/geo"
 	"github.com/ansl/ground-control/backend/internal/urp"
 )
+
+// ListVehicleLogs explicitly reports that the simulator has no PX4 logs.
+func (s *Sim) ListVehicleLogs(context.Context, func(adapter.VehicleLog, int)) ([]adapter.VehicleLog, error) {
+	return nil, adapter.ErrLogUnsupported
+}
+
+// DownloadVehicleLog explicitly reports that the simulator has no PX4 logs.
+func (s *Sim) DownloadVehicleLog(context.Context, adapter.VehicleLog, func(uint64, []byte) error) error {
+	return adapter.ErrLogUnsupported
+}
 
 // StepInterval is the fixed physics step.
 const StepInterval = 50 * time.Millisecond
@@ -49,6 +64,46 @@ type Config struct {
 	GPSDropoutDuration time.Duration
 	// Water current for USV (m/s, ENU).
 	CurrentEast, CurrentNorth float64
+
+	// Simulated victims. A robot with Detects set reports each target once
+	// (detection.found) when within DetectRadiusM horizontally; 0 = 15 m.
+	Detects       bool
+	DetectRadiusM float64
+	Targets       []Target
+	// Simulated buildings. A robot with Detects also maps: it reports each
+	// obstacle once (obstacle.found) when within MapRadiusM of its outline; 0 = 30 m.
+	MapRadiusM float64
+	Obstacles  []Obstacle
+
+	// GazeboAddr (host:port of sim/gazebo/bridge.py) moves the kinematics to
+	// Gazebo: the sim sends its velocities there and takes the returned pose
+	// instead of integrating, so buildings really block ground robots. Empty = 2D only.
+	GazeboAddr string
+}
+
+// gazeboTimeoutS: without a Gazebo pose for this long the sim integrates again.
+const gazeboTimeoutS = 2.0
+
+// gazeboPose is the bridge -> sim packet: pose in this robot's home frame.
+type gazeboPose struct {
+	RobotID string  `json:"robot_id"`
+	E       float64 `json:"e"`
+	N       float64 `json:"n"`
+	U       float64 `json:"u"`
+	Yaw     float64 `json:"yaw"`
+}
+
+// Obstacle is a building footprint only the simulator knows about; ground
+// robots are not stopped by it (unless Gazebo runs them), the team planner routes around it.
+type Obstacle struct {
+	ID      string
+	Polygon [][2]float64 // [lat, lon] vertices
+}
+
+// Target is a fake victim only the simulator knows about.
+type Target struct {
+	ID, Label string
+	Lat, Lon  float64
 }
 
 // Sim is a simulated robot.
@@ -81,9 +136,16 @@ type Sim struct {
 	missionState urpv1.MissionRunState
 	idx          int
 	holdUntil    float64
+	found        map[string]bool // target IDs already reported
+
+	gz      *net.UDPConn // nil = no Gazebo
+	gzAddr  *net.UDPAddr
+	gzPose  gazeboPose
+	gzT     float64 // sim time of the last pose; < 0 = none yet
+	gzState int     // 0 starting, 1 Gazebo pose in use, 2 lost (integrating)
 }
 
-// New creates a simulator. VehicleType must be UGV, USV or UAV.
+// New creates a simulator for a supported vehicle type.
 func New(cfg Config) (*Sim, error) {
 	p, ok := profiles[cfg.VehicleType]
 	if !ok {
@@ -97,6 +159,12 @@ func New(cfg Config) (*Sim, error) {
 	}
 	if cfg.ChargeLimit <= 0 || cfg.ChargeLimit > 100 {
 		cfg.ChargeLimit = 100
+	}
+	if cfg.DetectRadiusM <= 0 {
+		cfg.DetectRadiusM = 15
+	}
+	if cfg.MapRadiusM <= 0 {
+		cfg.MapRadiusM = 30
 	}
 	if cfg.DisplayName == "" {
 		cfg.DisplayName = cfg.RobotID + " (sim)"
@@ -114,6 +182,19 @@ func New(cfg Config) (*Sim, error) {
 		mode:    ModeHold,
 		battery: cfg.InitialBattery,
 		landed:  cfg.VehicleType == urpv1.VehicleType_VEHICLE_TYPE_UAV,
+		gzT:     -1,
+	}
+	if cfg.GazeboAddr != "" {
+		raddr, err := net.ResolveUDPAddr("udp", cfg.GazeboAddr)
+		if err != nil {
+			return nil, fmt.Errorf("gazebo addr: %w", err)
+		}
+		// Unconnected: from docker the bridge's replies come from the bridge network
+		// gateway, not the address we send to, and a connected socket drops them.
+		s.gzAddr = raddr
+		if s.gz, err = net.ListenUDP("udp", nil); err != nil {
+			return nil, fmt.Errorf("gazebo addr: %w", err)
+		}
 	}
 	return s, nil
 }
@@ -131,6 +212,9 @@ func (s *Sim) Events() <-chan adapter.Event { return s.events }
 
 // Run implements adapter.Adapter.
 func (s *Sim) Run(ctx context.Context) error {
+	if s.gz != nil {
+		go s.recvGazebo(ctx)
+	}
 	t := time.NewTicker(StepInterval)
 	defer t.Stop()
 	for {
@@ -164,6 +248,60 @@ func (s *Sim) approach(v, target, dt float64) float64 {
 	step := (target - v) * math.Min(1, dt/s.prof.tau)
 	lim := s.prof.accel * dt
 	return v + clamp(step, -lim, lim)
+}
+
+// recvGazebo stores the poses sent back by the Gazebo bridge until ctx ends.
+func (s *Sim) recvGazebo(ctx context.Context) {
+	stop := context.AfterFunc(ctx, func() { s.gz.Close() })
+	defer stop()
+	buf := make([]byte, 2048)
+	for {
+		n, _, err := s.gz.ReadFromUDP(buf)
+		if errors.Is(err, net.ErrClosed) {
+			return
+		}
+		var p gazeboPose
+		if err != nil || json.Unmarshal(buf[:n], &p) != nil || p.RobotID != s.cfg.RobotID ||
+			!finite(p.E, p.N, p.U, p.Yaw) {
+			continue // bridge not up yet (ECONNREFUSED) or a bad packet
+		}
+		s.mu.Lock()
+		s.gzPose, s.gzT = p, s.t
+		s.mu.Unlock()
+	}
+}
+
+func finite(v ...float64) bool {
+	for _, x := range v {
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// gazebo sends the commanded velocities and returns the Gazebo pose to use,
+// or nil to integrate (no Gazebo, or no pose for gazeboTimeoutS).
+func (s *Sim) gazebo() *gazeboPose {
+	if s.gz == nil {
+		return nil
+	}
+	if b, err := json.Marshal(map[string]any{"robot_id": s.cfg.RobotID, "vx": s.vx, "vy": s.vy, "vz": s.vz, "wz": s.wz}); err == nil {
+		_, _ = s.gz.WriteToUDP(b, s.gzAddr) // lost packets are fine: the bridge zeroes stale commands
+	}
+	if s.gzT >= 0 && s.t-s.gzT <= gazeboTimeoutS {
+		if s.gzState == 2 {
+			s.emit(urpv1.Severity_SEVERITY_INFO, urpv1.EventCategory_EVENT_CATEGORY_SYSTEM, "gazebo.pose_restored", "Gazebo pose restored", nil)
+		}
+		s.gzState = 1
+		return &s.gzPose
+	}
+	if s.gzState != 2 && s.t > gazeboTimeoutS {
+		s.gzState = 2
+		s.emit(urpv1.Severity_SEVERITY_WARNING, urpv1.EventCategory_EVENT_CATEGORY_SYSTEM, "gazebo.pose_lost",
+			"no pose from Gazebo bridge; falling back to 2D integration", map[string]string{"gazebo_addr": s.cfg.GazeboAddr})
+	}
+	return nil
 }
 
 // Step advances the simulation by dt seconds. Exported for tests.
@@ -208,10 +346,22 @@ func (s *Sim) Step(dt float64) {
 		ve += s.cfg.CurrentEast
 		vn += s.cfg.CurrentNorth
 	}
-	s.e += ve * dt
-	s.n += vn * dt
+	if gz := s.gazebo(); gz != nil {
+		s.e, s.n, s.yaw = gz.E, gz.N, gz.Yaw
+		if s.isUAV() {
+			s.u = gz.U
+			if s.u < 0.1 { // resting on its skids in Gazebo counts as ground
+				s.u = 0
+			}
+		}
+	} else {
+		s.e += ve * dt
+		s.n += vn * dt
+		if s.isUAV() {
+			s.u += s.vz * dt
+		}
+	}
 	if s.isUAV() {
-		s.u += s.vz * dt
 		if s.u <= 0 {
 			s.u, s.vz = 0, 0
 			if !s.landed && s.mode == ModeLand || (!s.landed && tz <= 0 && s.mode != ModeTakeoff) {
@@ -221,6 +371,8 @@ func (s *Sim) Step(dt float64) {
 			s.landed = false
 		}
 	}
+
+	s.detect()
 
 	speed := math.Hypot(s.vx, s.vy)
 	if s.charging(speed) {
@@ -237,6 +389,70 @@ func (s *Sim) Step(dt float64) {
 		}
 		s.emit(urpv1.Severity_SEVERITY_CRITICAL, urpv1.EventCategory_EVENT_CATEGORY_SAFETY, "battery.depleted", "battery depleted; local failsafe engaged", nil)
 	}
+}
+
+// detect emits one detection.found per target the first time it is in range.
+func (s *Sim) detect() {
+	if !s.cfg.Detects {
+		return
+	}
+	pos := geo.OffsetENU(s.cfg.Home, s.e, s.n)
+	for _, t := range s.cfg.Targets {
+		if s.found[t.ID] || geo.Distance(pos, geo.Point{Lat: t.Lat, Lng: t.Lon}) > s.cfg.DetectRadiusM {
+			continue
+		}
+		if s.found == nil {
+			s.found = map[string]bool{}
+		}
+		s.found[t.ID] = true
+		s.emit(urpv1.Severity_SEVERITY_INFO, urpv1.EventCategory_EVENT_CATEGORY_MISSION, "detection.found", t.Label+" detected", map[string]string{
+			"target_id": t.ID, "label": t.Label, "lat": fmt.Sprintf("%.7f", t.Lat), "lon": fmt.Sprintf("%.7f", t.Lon), "confidence": "0.90",
+		})
+	}
+	for _, o := range s.cfg.Obstacles {
+		key := "obstacle:" + o.ID
+		if s.found[key] || len(o.Polygon) < 3 || polygonDistance(pos, o.Polygon) > s.cfg.MapRadiusM {
+			continue
+		}
+		if s.found == nil {
+			s.found = map[string]bool{}
+		}
+		s.found[key] = true
+		pts := make([]string, len(o.Polygon))
+		for i, p := range o.Polygon {
+			pts[i] = fmt.Sprintf("%.7f,%.7f", p[0], p[1])
+		}
+		s.emit(urpv1.Severity_SEVERITY_INFO, urpv1.EventCategory_EVENT_CATEGORY_MISSION, "obstacle.found", "obstacle "+o.ID+" mapped", map[string]string{
+			"obstacle_id": o.ID, "polygon": strings.Join(pts, ";"),
+		})
+	}
+}
+
+// polygonDistance is the horizontal distance in metres from p to the polygon
+// (0 inside), on a local flat projection around p.
+func polygonDistance(p geo.Point, poly [][2]float64) float64 {
+	k := math.Cos(p.Lat * math.Pi / 180)
+	xy := func(v [2]float64) (float64, float64) {
+		return (v[1] - p.Lng) * k * 111320, (v[0] - p.Lat) * 111320
+	}
+	inside, best := false, math.Inf(1)
+	for i := range poly {
+		x1, y1 := xy(poly[i])
+		x2, y2 := xy(poly[(i+1)%len(poly)])
+		if (y1 > 0) != (y2 > 0) && 0 < x1+(0-y1)*(x2-x1)/(y2-y1) {
+			inside = !inside
+		}
+		dx, dy := x2-x1, y2-y1
+		t := 0.0
+		if l := dx*dx + dy*dy; l > 0 {
+			t = math.Max(0, math.Min(1, -(x1*dx+y1*dy)/l))
+		}
+		best = math.Min(best, math.Hypot(x1+t*dx, y1+t*dy))
+	}
+	if inside {
+		return 0
+	}
+	return best
 }
 
 // charging reports whether the vehicle sits on the simulated charger.
@@ -665,8 +881,8 @@ func (s *Sim) State() *urpv1.RobotState {
 		AttitudeEulerDeg:         &urpv1.Vector3{X: 0, Y: 0, Z: heading},
 		LinearVelocityBodyMps:    &urpv1.Vector3{X: s.vx, Y: s.vy, Z: s.vz},
 		AngularVelocityBodyRadps: &urpv1.Vector3{Z: s.wz},
-		GroundSpeedMps:           gs,
-		CourseDeg:                course,
+		GroundSpeedMps:           proto.Float64(gs),
+		CourseDeg:                proto.Float64(course),
 		Battery: &urpv1.BatteryState{
 			Percent: s.battery, VoltageV: 22.2 + 3.0*s.battery/100, CurrentA: 2 + 8*math.Hypot(s.vx, s.vy),
 			RemainingS: s.battery / s.prof.drainIdle, Availability: urpv1.Availability_AVAILABILITY_AVAILABLE,
@@ -700,9 +916,9 @@ func (s *Sim) State() *urpv1.RobotState {
 		st.Mission = &urpv1.MissionProgress{State: urpv1.MissionRunState_MISSION_RUN_STATE_IDLE}
 	}
 	switch s.cfg.VehicleType {
-	case urpv1.VehicleType_VEHICLE_TYPE_UGV:
+	case urpv1.VehicleType_VEHICLE_TYPE_UGV, urpv1.VehicleType_VEHICLE_TYPE_QUADRUPED:
 		const track = 0.5
-		st.Vehicle = &urpv1.RobotState_Ugv{Ugv: &urpv1.UgvState{LeftWheelMps: s.vx - s.wz*track/2, RightWheelMps: s.vx + s.wz*track/2}}
+		st.Vehicle = &urpv1.RobotState_Ugv{Ugv: &urpv1.UgvState{LeftWheelMps: proto.Float64(s.vx - s.wz*track/2), RightWheelMps: proto.Float64(s.vx + s.wz*track/2)}}
 	case urpv1.VehicleType_VEHICLE_TYPE_USV:
 		// Clearance to a fixed simulated buoy 60 m north-east of home.
 		st.Vehicle = &urpv1.RobotState_Usv{Usv: &urpv1.UsvState{
@@ -733,15 +949,19 @@ func (s *Sim) Health() *urpv1.HealthReport {
 		gps = urpv1.Availability_AVAILABILITY_TEMPORARILY_UNAVAILABLE
 	}
 	h := &urpv1.HealthReport{
-		CpuPercent:    20 + 10*math.Sin(s.t/30) + s.rng.Float64()*3,
-		MemoryPercent: 35 + s.rng.Float64()*2,
-		TemperatureC:  45 + 5*math.Hypot(s.vx, s.vy),
+		CpuPercent:    proto.Float64(20 + 10*math.Sin(s.t/30) + s.rng.Float64()*3),
+		MemoryPercent: proto.Float64(35 + s.rng.Float64()*2),
+		TemperatureC:  proto.Float64(45 + 5*math.Hypot(s.vx, s.vy)),
 		Link:          &urpv1.LinkMetrics{LinkType: "sim"},
 		Adapters:      []*urpv1.AdapterStatus{{Name: "simulator", Healthy: true, Message: s.prof.model}},
 		Sensors: []*urpv1.SensorHealth{
 			{SensorId: "gps", Availability: gps, RateHz: 10},
 			{SensorId: "imu", Availability: urpv1.Availability_AVAILABILITY_AVAILABLE, RateHz: 10},
 		},
+	}
+	if s.gz != nil {
+		msg := map[int]string{0: "waiting for Gazebo pose", 1: "pose from Gazebo", 2: "no Gazebo pose: 2D integration"}[s.gzState]
+		h.Adapters = append(h.Adapters, &urpv1.AdapterStatus{Name: "gazebo", Healthy: s.gzState == 1, Message: msg})
 	}
 	for _, c := range s.prof.cameras {
 		h.Sensors = append(h.Sensors, &urpv1.SensorHealth{SensorId: c.GetCameraId(), Availability: urpv1.Availability_AVAILABILITY_AVAILABLE, RateHz: float64(c.GetFps())})
