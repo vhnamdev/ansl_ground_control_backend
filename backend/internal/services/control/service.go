@@ -20,8 +20,10 @@ import (
 	"github.com/ansl/ground-control/backend/internal/app"
 	"github.com/ansl/ground-control/backend/internal/fleetview"
 	"github.com/ansl/ground-control/backend/internal/platform/auditlog"
+	"github.com/ansl/ground-control/backend/internal/platform/auth"
 	"github.com/ansl/ground-control/backend/internal/platform/config"
 	"github.com/ansl/ground-control/backend/internal/platform/database"
+	"github.com/ansl/ground-control/backend/internal/platform/keycloak"
 	"github.com/ansl/ground-control/backend/internal/platform/metrics"
 	"github.com/ansl/ground-control/backend/internal/platform/natsx"
 	"github.com/ansl/ground-control/backend/internal/platform/pubsub"
@@ -47,11 +49,38 @@ type controlEvent struct {
 	resp    *apiv1.WatchControlResponse
 }
 
+// leaseTransferer is the store call TransferLease needs; tests replace it
+// where no database is available.
+type leaseTransferer interface {
+	liveByID(ctx context.Context, leaseID string) (*leaseRow, error)
+	transfer(ctx context.Context, leaseID, fromOp, toOp, toName string, ttl time.Duration) (old, next *leaseRow, err error)
+}
+
+// roleLookup resolves an account's role (Keycloak in production, the dev user
+// table with ORGCS_AUTH_MODE=dev). It lets TransferLease apply the same
+// control.lease role check to the target that AcquireLease applies to a caller.
+type roleLookup interface {
+	RoleOf(ctx context.Context, subject string) (string, error)
+}
+
+type devRoles struct{}
+
+func (devRoles) RoleOf(_ context.Context, subject string) (string, error) {
+	for _, u := range auth.DevUsers {
+		if u.Subject == subject && len(u.Roles) > 0 {
+			return u.Roles[0], nil
+		}
+	}
+	return "", keycloak.ErrNotFound
+}
+
 // Service is the control service.
 type Service struct {
 	log          *slog.Logger
 	cfg          config.ControlConfig
 	store        *store
+	roles        roleLookup
+	xfer         leaseTransferer // nil = store; tests inject a fake
 	fleet        fleetview.Reader
 	nc           *nats.Conn
 	audit        auditlog.Logger
@@ -78,7 +107,13 @@ func Register(ctx context.Context, d *app.Deps) error {
 	if err != nil {
 		return err
 	}
+	var roles roleLookup = devRoles{}
+	if d.Cfg.Auth.Mode != config.AuthModeDev {
+		kc := d.Cfg.Keycloak
+		roles = keycloak.NewAdmin(kc.AdminURL, kc.Realm, kc.ClientID, kc.ClientSecret, nil)
+	}
 	s := &Service{
+		roles: roles,
 		log:   d.Log.With("component", serviceName),
 		cfg:   d.Cfg.Control,
 		store: &store{db: pool},
@@ -101,6 +136,9 @@ func Register(ctx context.Context, d *app.Deps) error {
 
 // publishLease sends a lease grant/renew/revoke to the edge.
 func (s *Service) publishLease(l *leaseRow, action urpv1.LeaseAction) {
+	if s.nc == nil {
+		return
+	}
 	ttl := time.Until(l.ExpiresAt)
 	if action == urpv1.LeaseAction_LEASE_ACTION_REVOKE || ttl < 0 {
 		ttl = 0

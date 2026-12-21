@@ -1,0 +1,60 @@
+{"id": "h-000", "lang": "en", "text": "could you please have the drone fly over this region and look around", "kind": "task", "acts": ["scout_area"], "slots": [["TYPE", "drone"], ["AREA", "this region"]]}
+{"id": "h-001", "lang": "en", "text": "uav-001, survey the marked zone", "kind": "task", "acts": ["scout_area"], "slots": [["ROBOT", "uav-001"], ["AREA", "the marked zone"]]}
+{"id": "h-002", "lang": "en", "text": "i need the quadruped to walk over to victim-1", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "quadruped"], ["TARGET", "victim-1"]]}
+{"id": "h-003", "lang": "en", "text": "move the ground vehicle next to the victim please", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "ground vehicle"], ["TARGET", "the victim"]]}
+{"id": "h-004", "lang": "en", "text": "bring qd-001 back to where it started", "kind": "task", "acts": ["return_home"], "slots": [["ROBOT", "qd-001"]]}
+{"id": "h-005", "lang": "en", "text": "everyone head back to base now", "kind": "task", "acts": ["return_home"], "slots": [["TEAM", "everyone"]]}
+{"id": "h-006", "lang": "en", "text": "ugv-001 stay put until further notice", "kind": "task", "acts": ["hold"], "slots": [["ROBOT", "ugv-001"]]}
+{"id": "h-007", "lang": "en", "text": "freeze the drone where it is", "kind": "task", "acts": ["hold"], "slots": [["TYPE", "drone"]]}
+{"id": "h-008", "lang": "en", "text": "what targets have we spotted so far", "kind": "task", "acts": ["list_detections"], "slots": []}
+{"id": "h-009", "lang": "en", "text": "any detections yet?", "kind": "task", "acts": ["list_detections"], "slots": []}
+{"id": "h-010", "lang": "en", "text": "get everybody to converge at victim-1", "kind": "skill", "acts": ["regroup"], "slots": [["TEAM", "everybody"], ["TARGET", "victim-1"]]}
+{"id": "h-011", "lang": "en", "text": "start a rescue operation for victim-1", "kind": "skill", "acts": ["rescue"], "slots": [["TARGET", "victim-1"]]}
+{"id": "h-012", "lang": "en", "text": "pull all units back to me", "kind": "skill", "acts": ["recall"], "slots": [["TEAM", "all units"]]}
+{"id": "h-013", "lang": "en", "text": "can you make the robot dog go to the person we found", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "robot dog"], ["TARGET", "the person we found"]]}
+{"id": "h-014", "lang": "en", "text": "fly the uav around the drawn area and then return", "kind": "task", "acts": ["scout_area", "return_home"], "slots": [["TYPE", "uav"], ["AREA", "the drawn area"]]}
+{"id": "h-015", "lang": "en", "text": "scout the area with the drone, afterwards send the rover to victim-1", "kind": "task", "acts": ["scout_area", "go_to"], "slots": [["AREA", "the area"], ["TYPE", "drone"], ["TYPE", "rover"], ["TARGET", "victim-1"]]}
+{"id": "h-016", "lang": "en", "text": "what is the weather like in hanoi", "kind": "refuse", "acts": [], "slots": []}
+{"id": "h-017", "lang": "en", "text": "write me a poem about robots", "kind": "refuse", "acts": [], "slots": []}
+{"id": "h-018", "lang": "en", "text": "sure, do it", "kind": "yes", "acts": [], "slots": []}
+{"id": "h-019", "lang": "en", "text": "no, leave it", "kind": "no", "acts": [], "slots": []}
+{"id": "h-020", "lang": "en", "text": "forget what i said", "kind": "cancel", "acts": [], "slots": []}
+{"id": "h-021", "lang": "en", "text": "have a look at the blue car with the drone", "kind": "task", "acts": ["scout_area"], "slots": [["TYPE", "drone"]]}
+{"id": "h-022", "lang": "vi", "text": "nhờ drone bay một vòng quanh khu vực này nhé", "kind": "task", "acts": ["scout_area"], "slots": [["TYPE", "drone"], ["AREA", "khu vực này"]]}
+{"id": "h-023", "lang": "vi", "text": "cho con chó máy chạy tới chỗ nạn nhân đi", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "con chó máy"], ["TARGET", "nạn nhân"]]}
+{"id": "h-024", "lang": "vi", "text": "xe mặt đất tiến đến victim-1", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "xe mặt đất"], ["TARGET", "victim-1"]]}
+{"id": "h-025", "lang": "vi", "text": "qd-001 quay về điểm xuất phát", "kind": "task", "acts": ["return_home"], "slots": [["ROBOT", "qd-001"]]}
+{"id": "h-026", "lang": "vi", "text": "tất cả quay về căn cứ ngay", "kind": "task", "acts": ["return_home"], "slots": [["TEAM", "tất cả"]]}
+{"id": "h-027", "lang": "vi", "text": "ugv-001 đứng yên đó đi", "kind": "task", "acts": ["hold"], "slots": [["ROBOT", "ugv-001"]]}
+{"id": "h-028", "lang": "vi", "text": "dừng drone lại giữ nguyên chỗ", "kind": "task", "acts": ["hold"], "slots": [["TYPE", "drone"]]}
+{"id": "h-029", "lang": "vi", "text": "đã phát hiện được gì chưa", "kind": "task", "acts": ["list_detections"], "slots": []}
+{"id": "h-030", "lang": "vi", "text": "cả đội tập trung về chỗ victim-1", "kind": "skill", "acts": ["regroup"], "slots": [["TEAM", "cả đội"], ["TARGET", "victim-1"]]}
+{"id": "h-031", "lang": "vi", "text": "tiến hành cứu hộ victim-1 đi", "kind": "skill", "acts": ["rescue"], "slots": [["TARGET", "victim-1"]]}
+{"id": "h-032", "lang": "vi", "text": "gọi mọi robot về chỗ tôi", "kind": "skill", "acts": ["recall"], "slots": [["TEAM", "mọi robot"]]}
+{"id": "h-033", "lang": "vi", "text": "hôm nay trời có mưa không", "kind": "refuse", "acts": [], "slots": []}
+{"id": "h-034", "lang": "vi", "text": "kể cho tôi nghe một câu chuyện cười", "kind": "refuse", "acts": [], "slots": []}
+{"id": "h-035", "lang": "vi", "text": "ừ làm đi", "kind": "yes", "acts": [], "slots": []}
+{"id": "h-036", "lang": "vi", "text": "thôi đừng làm nữa", "kind": "cancel", "acts": [], "slots": []}
+{"id": "h-037", "lang": "vi", "text": "drone quét khu vực rồi cho xe tới nạn nhân", "kind": "task", "acts": ["scout_area", "go_to"], "slots": [["TYPE", "drone"], ["AREA", "khu vực"], ["TYPE", "xe"], ["TARGET", "nạn nhân"]]}
+{"id": "h-038", "lang": "ko", "text": "드론으로 이 지역을 한 바퀴 살펴봐 줘", "kind": "task", "acts": ["scout_area"], "slots": [["TYPE", "드론"], ["AREA", "이 지역"]]}
+{"id": "h-039", "lang": "ko", "text": "로봇 개를 victim-1 쪽으로 보내 줘", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "로봇 개"], ["TARGET", "victim-1"]]}
+{"id": "h-040", "lang": "ko", "text": "지상 차량은 피해자한테 가라", "kind": "task", "acts": ["go_to"], "slots": [["TYPE", "지상 차량"], ["TARGET", "피해자"]]}
+{"id": "h-041", "lang": "ko", "text": "qd-001 출발 지점으로 돌아와", "kind": "task", "acts": ["return_home"], "slots": [["ROBOT", "qd-001"]]}
+{"id": "h-042", "lang": "ko", "text": "모두 기지로 복귀해", "kind": "task", "acts": ["return_home"], "slots": [["TEAM", "모두"]]}
+{"id": "h-043", "lang": "ko", "text": "ugv-001 그 자리에 가만히 있어", "kind": "task", "acts": ["hold"], "slots": [["ROBOT", "ugv-001"]]}
+{"id": "h-044", "lang": "ko", "text": "드론 지금 위치에서 멈춰 있어", "kind": "task", "acts": ["hold"], "slots": [["TYPE", "드론"]]}
+{"id": "h-045", "lang": "ko", "text": "지금까지 뭐 발견했어", "kind": "task", "acts": ["list_detections"], "slots": []}
+{"id": "h-046", "lang": "ko", "text": "전원 victim-1에 집결해", "kind": "skill", "acts": ["regroup"], "slots": [["TEAM", "전원"], ["TARGET", "victim-1"]]}
+{"id": "h-047", "lang": "ko", "text": "victim-1 구조 작전 시작해", "kind": "skill", "acts": ["rescue"], "slots": [["TARGET", "victim-1"]]}
+{"id": "h-048", "lang": "ko", "text": "모든 로봇 나한테 불러와", "kind": "skill", "acts": ["recall"], "slots": [["TEAM", "모든 로봇"]]}
+{"id": "h-049", "lang": "ko", "text": "오늘 점심 뭐 먹을까", "kind": "refuse", "acts": [], "slots": []}
+{"id": "h-050", "lang": "ko", "text": "응 그렇게 해", "kind": "yes", "acts": [], "slots": []}
+{"id": "h-051", "lang": "ko", "text": "아니 하지 마", "kind": "no", "acts": [], "slots": []}
+{"id": "h-052", "lang": "ko", "text": "그만 취소해", "kind": "cancel", "acts": [], "slots": []}
+{"id": "h-053", "lang": "en", "text": "drone go check the victim then come home", "kind": "task", "acts": ["go_to", "return_home"], "slots": [["TYPE", "drone"], ["TARGET", "the victim"]]}
+{"id": "h-054", "lang": "en", "text": "please sweep this area using uav-001 and keep the others where they are", "kind": "task", "acts": ["scout_area", "hold"], "slots": [["AREA", "this area"], ["ROBOT", "uav-001"]]}
+{"id": "h-055", "lang": "en", "text": "take the rover over to victim-1 and wait there", "kind": "task", "acts": ["go_to", "hold"], "slots": [["TYPE", "rover"], ["TARGET", "victim-1"]]}
+{"id": "h-056", "lang": "en", "text": "how about the drone looks around here", "kind": "task", "acts": ["scout_area"], "slots": [["TYPE", "drone"], ["AREA", "here"]]}
+{"id": "h-057", "lang": "en", "text": "lets get the team back together at victim-1", "kind": "skill", "acts": ["regroup"], "slots": [["TEAM", "the team"], ["TARGET", "victim-1"]]}
+{"id": "h-058", "lang": "vi", "text": "bay lên kiểm tra khu này giùm cái", "kind": "task", "acts": ["scout_area"], "slots": [["AREA", "khu này"]]}
+{"id": "h-059", "lang": "ko", "text": "저기 가서 확인해 봐", "kind": "task", "acts": ["go_to"], "slots": []}

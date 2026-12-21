@@ -1,6 +1,7 @@
 """Interpreter pipeline: stop rule -> team parser (alone only when sure) -> team NLU -> UGV NLU model (optional) -> LLM fallback (optional) -> clarify.
 Never guesses: anything not understood becomes a clarify."""
 import logging
+import threading
 import unicodedata
 
 from .team import parser as tp
@@ -52,7 +53,15 @@ class Interpreter:
             self.nlu = self._load_nlu(cfg.nlu_model)
         if llm is None and cfg.llm_model:
             from .ugv_nlu.llm import structured_chat
-            self.llm = lambda m, s: structured_chat(m, s, model=cfg.llm_model, host=cfg.ollama_url)
+            self.llm = lambda m, s, timeout=30: structured_chat(m, s, model=cfg.llm_model, host=cfg.ollama_url, keep_alive=-1, timeout=timeout)
+            # Load the model onto the GPU now and keep it there: a cold first request outlasts the 30 s call timeout.
+            threading.Thread(target=self._warm, daemon=True).start()
+
+    def _warm(self):
+        try:
+            self.llm([{'role': 'user', 'content': 'ok'}], {'type': 'object', 'properties': {}})
+        except Exception as exc:          # ollama not running yet: the fallback just stays unavailable
+            log.warning('LLM warm-up failed: %r', exc)
 
     @staticmethod
     def _load_nlu(path):

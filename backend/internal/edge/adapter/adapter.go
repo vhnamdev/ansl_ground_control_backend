@@ -114,6 +114,15 @@ type ManualLease interface {
 	SetManualLease(leaseID, operatorID string, validUntil time.Time)
 }
 
+// OnboardReverse lets the edge back the robot up on its own (no web lease or session): Begin takes the
+// manual path internally and refuses while an operator manual session exists; Frame sends one setpoint
+// (body FLU, yaw left-positive); End stops, ends the session and restores the previous mode (HOLD).
+type OnboardReverse interface {
+	ReverseBegin(ctx context.Context) error
+	ReverseFrame(x, yaw float64) error
+	ReverseEnd(ctx context.Context)
+}
+
 // ExternalVisionSample is one SLAM pose in the sensor's own frames: FLU world
 // (x forward, y left, z up) and FLU body. Velocity is in the WORLD frame and is
 // all-zero when the source does not provide a twist.
@@ -146,7 +155,11 @@ type NavigationSource interface {
 type NavigationState struct {
 	Profile      string // gps, slam or unknown
 	GPSGoodSince time.Time
-	Epoch        uint64 // changes on every autopilot reconnection/reboot
-	Ready        bool   // fresh heartbeat, not switching (failed transactions may be retried)
+	GPSBadSince  time.Time // start of the current run of received, not-good GPS samples; zero when none
+	GPSAt        time.Time // last GPS_RAW_INT of any quality; zero if none
+	GPSSeen      bool      // any GPS_RAW_INT received since the adapter started
+	StartedAt    time.Time // adapter start, for the no-GPS-hardware timeout
+	Epoch        uint64    // changes on every autopilot reconnection/reboot
+	Ready        bool      // fresh heartbeat, not switching (failed transactions may be retried)
 	Armed        bool
 }

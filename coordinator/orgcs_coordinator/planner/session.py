@@ -48,6 +48,7 @@ class Session:
         self.goals, self.roots, self.proposals = [], [], {}
         self.nodes, self.seen = {}, set()
         self.targets = {}                           # target id -> respond Node
+        self.options, self.options_pub = {}, []     # plan options B/C of the last interpret (planner/options.py)
         self.map = None                             # GridMap, built once the area is known
         self.last_used, self.lang = time.time(), 'en'
         self._p = self._n = self._g = 0

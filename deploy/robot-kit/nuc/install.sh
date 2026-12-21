@@ -4,6 +4,8 @@ set -euo pipefail
 KIT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd -- "$KIT_DIR/../../.." && pwd)
 MAP_DIR="$REPO_ROOT/edge/ros/orgcs_local_map"
+NAV_DIR="$REPO_ROOT/edge/ros/orgcs_nav"
+WITH_NAV=false
 MODE=dry-run
 EDGE_BINARY=''
 EDGE_SHA256=''
@@ -15,10 +17,13 @@ usage() {
 Usage: install.sh [--dry-run | --apply] --edge-binary PATH
                   [--edge-sha256 FULL_SHA256] [--robot-user LOGIN]
                   --ros-domain-id NUMBER [--edge-env PATH]
+                  [--with-nav]
 Default: print all actions. --apply requires root and an independently trusted
 full SHA-256. Existing edge.env and ros.env are preserved unless --edge-env is
 explicitly supplied (edge.env only). No service is started or restarted.
 An existing ros.env must contain the same ROS_DOMAIN_ID as the required flag.
+--with-nav copies the offline navigation module and installs its dry-run unit.
+The navigation unit is never enabled or started by this installer.
 EOF
 }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
@@ -26,6 +31,7 @@ while (( $# )); do
     case $1 in
         --dry-run) MODE=dry-run; shift ;;
         --apply) MODE=apply; shift ;;
+        --with-nav) WITH_NAV=true; shift ;;
         --edge-binary|--edge-sha256|--robot-user|--ros-domain-id|--edge-env)
             (( $# >= 2 )) || die "missing value for $1"
             case $1 in
@@ -52,6 +58,12 @@ for source in "$MAP_DIR/orgcs_local_map.py" "$MAP_DIR/local_map_core.py" "$MAP_D
     "$KIT_DIR/slam/run.sh.template" "$KIT_DIR/slam/mid360_pc2.yaml"; do
     [[ -f $source && -r $source ]] || die "missing source: $source; install from the repository checkout"
 done
+if [[ $WITH_NAV == true ]]; then
+    for source in "$NAV_DIR/node.py" "$NAV_DIR/sim.py" "$NAV_DIR/orgcs-nav.service" "$NAV_DIR/README.md" \
+        "$NAV_DIR"/core/*.py; do
+        [[ -f $source && -r $source ]] || die "missing source: $source; install from the repository checkout"
+    done
+fi
 check_ros_domain() {
     python3 - "$1" "$ROS_DOMAIN_ID" <<'PY'
 import pathlib, re, shlex, sys
@@ -99,6 +111,9 @@ if [[ $MODE == apply ]]; then
             die "$unit is active; disarm and stop this stack separately before installation"
         fi
     done
+    if [[ $WITH_NAV == true ]] && systemctl is-active --quiet orgcs-nav; then
+        die 'orgcs-nav is active; stop it separately before installation'
+    fi
 fi
 STAMP=$(date -u +%Y%m%dT%H%M%S%N)
 run() {
@@ -176,6 +191,17 @@ put "$KIT_DIR/systemd/state.conf" /etc/systemd/system/orgcs-edge.service.d/state
 for node in orgcs_local_map.py local_map_core.py; do
     put "$MAP_DIR/$node" "/opt/orgcs/local_map/$node" 0644 root
 done
+if [[ $WITH_NAV == true ]]; then
+    run install -d -m 0755 /opt/orgcs/nav /opt/orgcs/nav/core
+    for source in "$NAV_DIR/node.py" "$NAV_DIR/sim.py" "$NAV_DIR/README.md"; do
+        put "$source" "/opt/orgcs/nav/${source##*/}" 0644 root
+    done
+    for source in "$NAV_DIR"/core/*.py; do
+        put "$source" "/opt/orgcs/nav/core/${source##*/}" 0644 root
+    done
+    put "$NAV_DIR/orgcs-nav.service" /etc/systemd/system/orgcs-nav.service 0644 root true
+    printf 'Navigation installed in dry-run mode; orgcs-nav remains disabled. Mapper nav_udp_port is opt-in.\n'
+fi
 put "$MAP_DIR/run_fastlio.sh" "$ROBOT_HOME/slam_ws/orgcs/run_fastlio.sh" 0755 "$ROBOT_GROUP" false "$ROBOT_USER"
 put "$KIT_DIR/slam/run.sh.template" "$ROBOT_HOME/slam_ws/orgcs/run.sh" 0755 "$ROBOT_GROUP" true "$ROBOT_USER"
 put "$KIT_DIR/slam/mid360_pc2.yaml" "$ROBOT_HOME/slam_ws/orgcs/mid360_pc2.yaml" 0644 "$ROBOT_GROUP" false "$ROBOT_USER"

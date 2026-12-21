@@ -84,6 +84,24 @@ class InstallerTest(unittest.TestCase):
         self.assertIn('--ros-domain-id is required', result.stderr)
         self.assertNotIn('+ install', result.stdout)
 
+    def test_optional_navigation_installed_without_enable(self):
+        result = self.run_installer('--with-nav')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('/opt/orgcs/nav/core/navigation.py', result.stdout)
+        self.assertIn('/etc/systemd/system/orgcs-nav.service', result.stdout)
+        enable = next(line for line in result.stdout.splitlines() if line.startswith('+ systemctl enable'))
+        self.assertNotIn('orgcs-nav', enable)
+        self.assertNotIn('systemctl start', result.stdout)
+        self.assertIn('remains disabled', result.stdout)
+        unit = self.script.parents[3] / 'edge/ros/orgcs_nav/orgcs-nav.service'
+        rendered = self.run_functions(['render'], 'render "$1"', unit,
+                                      ROBOT_USER='robot', ROBOT_HOME='/home/robot', ROS_DOMAIN_ID='43')
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        self.assertIn('User=robot', rendered.stdout)
+        self.assertIn('EnvironmentFile=/etc/orgcs/ros.env', rendered.stdout)
+        self.assertIn('--dry-run', rendered.stdout)
+        self.assertIn('Restart=on-failure', rendered.stdout)
+
     def test_live_launch_artifacts(self):
         kit = self.script.parent
         self.assertFalse((kit / 'local_map').exists())

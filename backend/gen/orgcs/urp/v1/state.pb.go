@@ -983,7 +983,8 @@ type RobotState struct {
 	Satellites uint32 `protobuf:"varint,16,opt,name=satellites,proto3" json:"satellites,omitempty"`
 	// Autopilot tuning parameters the operator may change while disarmed,
 	// with their current values (read back from the autopilot).
-	Parameters []*ParameterValue `protobuf:"bytes,17,rep,name=parameters,proto3" json:"parameters,omitempty"`
+	Parameters  []*ParameterValue `protobuf:"bytes,17,rep,name=parameters,proto3" json:"parameters,omitempty"`
+	NavProgress *NavProgress      `protobuf:"bytes,18,opt,name=nav_progress,json=navProgress,proto3" json:"nav_progress,omitempty"`
 	// Types that are valid to be assigned to Vehicle:
 	//
 	//	*RobotState_Ugv
@@ -1143,6 +1144,13 @@ func (x *RobotState) GetParameters() []*ParameterValue {
 	return nil
 }
 
+func (x *RobotState) GetNavProgress() *NavProgress {
+	if x != nil {
+		return x.NavProgress
+	}
+	return nil
+}
+
 func (x *RobotState) GetVehicle() isRobotState_Vehicle {
 	if x != nil {
 		return x.Vehicle
@@ -1203,7 +1211,7 @@ var File_orgcs_urp_v1_state_proto protoreflect.FileDescriptor
 
 const file_orgcs_urp_v1_state_proto_rawDesc = "" +
 	"\n" +
-	"\x18orgcs/urp/v1/state.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\x1a\x1aorgcs/urp/v1/mission.proto\"\xc3\x01\n" +
+	"\x18orgcs/urp/v1/state.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\x1a\x1aorgcs/urp/v1/mission.proto\x1a\x16orgcs/urp/v1/nav.proto\"\xc3\x01\n" +
 	"\fBatteryState\x12\x18\n" +
 	"\apercent\x18\x01 \x01(\x01R\apercent\x12\x1b\n" +
 	"\tvoltage_v\x18\x02 \x01(\x01R\bvoltageV\x12\x1b\n" +
@@ -1269,7 +1277,7 @@ const file_orgcs_urp_v1_state_proto_rawDesc = "" +
 	"\x04unit\x18\x03 \x01(\tR\x04unit\x12\x14\n" +
 	"\x05value\x18\x04 \x01(\x01R\x05value\x12\x10\n" +
 	"\x03min\x18\x05 \x01(\x01R\x03min\x12\x10\n" +
-	"\x03max\x18\x06 \x01(\x01R\x03max\"\xc6\b\n" +
+	"\x03max\x18\x06 \x01(\x01R\x03max\"\x84\t\n" +
 	"\n" +
 	"RobotState\x12,\n" +
 	"\x06header\x18\x01 \x01(\v2\x14.orgcs.urp.v1.HeaderR\x06header\x125\n" +
@@ -1295,7 +1303,8 @@ const file_orgcs_urp_v1_state_proto_rawDesc = "" +
 	"satellites\x12<\n" +
 	"\n" +
 	"parameters\x18\x11 \x03(\v2\x1c.orgcs.urp.v1.ParameterValueR\n" +
-	"parameters\x12*\n" +
+	"parameters\x12<\n" +
+	"\fnav_progress\x18\x12 \x01(\v2\x19.orgcs.urp.v1.NavProgressR\vnavProgress\x12*\n" +
 	"\x03ugv\x18\x14 \x01(\v2\x16.orgcs.urp.v1.UgvStateH\x00R\x03ugv\x12*\n" +
 	"\x03usv\x18\x15 \x01(\v2\x16.orgcs.urp.v1.UsvStateH\x00R\x03usv\x12*\n" +
 	"\x03uav\x18\x16 \x01(\v2\x16.orgcs.urp.v1.UavStateH\x00R\x03uavB\t\n" +
@@ -1363,6 +1372,7 @@ var file_orgcs_urp_v1_state_proto_goTypes = []any{
 	(*Quaternion)(nil),      // 18: orgcs.urp.v1.Quaternion
 	(*Vector3)(nil),         // 19: orgcs.urp.v1.Vector3
 	(DataQuality)(0),        // 20: orgcs.urp.v1.DataQuality
+	(*NavProgress)(nil),     // 21: orgcs.urp.v1.NavProgress
 }
 var file_orgcs_urp_v1_state_proto_depIdxs = []int32{
 	14, // 0: orgcs.urp.v1.BatteryState.availability:type_name -> orgcs.urp.v1.Availability
@@ -1385,14 +1395,15 @@ var file_orgcs_urp_v1_state_proto_depIdxs = []int32{
 	8,  // 17: orgcs.urp.v1.RobotState.mission:type_name -> orgcs.urp.v1.MissionProgress
 	20, // 18: orgcs.urp.v1.RobotState.quality:type_name -> orgcs.urp.v1.DataQuality
 	12, // 19: orgcs.urp.v1.RobotState.parameters:type_name -> orgcs.urp.v1.ParameterValue
-	9,  // 20: orgcs.urp.v1.RobotState.ugv:type_name -> orgcs.urp.v1.UgvState
-	10, // 21: orgcs.urp.v1.RobotState.usv:type_name -> orgcs.urp.v1.UsvState
-	11, // 22: orgcs.urp.v1.RobotState.uav:type_name -> orgcs.urp.v1.UavState
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	21, // 20: orgcs.urp.v1.RobotState.nav_progress:type_name -> orgcs.urp.v1.NavProgress
+	9,  // 21: orgcs.urp.v1.RobotState.ugv:type_name -> orgcs.urp.v1.UgvState
+	10, // 22: orgcs.urp.v1.RobotState.usv:type_name -> orgcs.urp.v1.UsvState
+	11, // 23: orgcs.urp.v1.RobotState.uav:type_name -> orgcs.urp.v1.UavState
+	24, // [24:24] is the sub-list for method output_type
+	24, // [24:24] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_urp_v1_state_proto_init() }
@@ -1402,6 +1413,7 @@ func file_orgcs_urp_v1_state_proto_init() {
 	}
 	file_orgcs_urp_v1_common_proto_init()
 	file_orgcs_urp_v1_mission_proto_init()
+	file_orgcs_urp_v1_nav_proto_init()
 	file_orgcs_urp_v1_state_proto_msgTypes[5].OneofWrappers = []any{}
 	file_orgcs_urp_v1_state_proto_msgTypes[9].OneofWrappers = []any{
 		(*RobotState_Ugv)(nil),

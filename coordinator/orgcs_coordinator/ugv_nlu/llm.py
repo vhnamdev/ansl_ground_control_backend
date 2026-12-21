@@ -1,5 +1,5 @@
 # Vendored from multi_agent_ugv/ugv_ws/src/ugv_coordinator/ugv_coordinator/llm.py, copied 2026-11-30.
-# Modifications: none to logic; only the package name in the (relative) imports is unchanged. No ROS dependency.
+# Modifications: structured_chat takes keep_alive (team coordinator keeps the GCS model loaded: -1). No ROS dependency.
 """Streaming chat with a local LLM through ollama's HTTP API (stdlib only)."""
 import json
 import urllib.request
@@ -37,13 +37,13 @@ def warm_up(model='qwen3:4b-instruct', host=HOST, num_thread=0, system=False):
         pass
 
 
-def structured_chat(messages,schema,model='qwen3:1.7b',host=HOST,cancel=lambda:False,num_thread=3):
+def structured_chat(messages,schema,model='qwen3:1.7b',host=HOST,cancel=lambda:False,num_thread=3,keep_alive='30m',timeout=30):
     """Constrained JSON generation for control proposals, separate from streamed spoken chat."""
     if cancel(): return None
-    body=json.dumps(dict(model=model,messages=messages,stream=False,think=False,format=schema,keep_alive='30m',
+    body=json.dumps(dict(model=model,messages=messages,stream=False,think=False,format=schema,keep_alive=keep_alive,
                          options=dict(temperature=0.,num_ctx=4096,num_predict=512,num_thread=num_thread))).encode()
     request=urllib.request.Request(host+'/api/chat',data=body,headers={'Content-Type':'application/json'})
-    with urllib.request.urlopen(request,timeout=30) as response:
+    with urllib.request.urlopen(request,timeout=timeout) as response:
         answer=json.load(response)
     if cancel(): return None
     return json.loads(answer['message']['content'])

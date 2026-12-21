@@ -31,6 +31,7 @@ type manualAuthority struct {
 	readinessInput      [16]byte
 	readinessSequence   uint64
 	preparingMode       bool
+	internalLease       bool // set by a robot-side reverse (reverse.go)
 }
 
 // All sync fields are guarded by a.mu; session fields by velocity.mu.
@@ -316,6 +317,9 @@ func (a *Adapter) manualAuthorityTick() error {
 func (a *Adapter) SetManualLease(leaseID, operatorID string, until time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if leaseID == "" && a.manual.internalLease {
+		return // robot-side reverse keeps its own neutral-source lease while no web lease exists
+	}
 	a.manual.leaseID, a.manual.operatorID, a.manual.leaseUntil = leaseID, operatorID, until
 }
 

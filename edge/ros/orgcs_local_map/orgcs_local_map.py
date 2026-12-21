@@ -34,6 +34,8 @@ class LocalMap(Node):
         p = self.declare_parameter
         host, port = p("udp_host", "127.0.0.1").value, p("udp_port", 47802).value
         self.addr = (host, int(port))
+        nav_port = int(p("nav_udp_port", 0).value)
+        self.nav_addr = ("127.0.0.1", nav_port) if nav_port > 0 else None
         self.grid = Grid(p("resolution_m", 0.10).value, p("extent_m", 200.0).value,
                          p("band_min_m", -0.35).value, p("band_max_m", 1.2).value,
                          p("min_range_m", 0.3).value, p("max_range_m", 25.0).value,
@@ -147,10 +149,13 @@ class LocalMap(Node):
         self.grid.integrate(cloud_xyz(m), self.pose)
 
     def _send(self, b):
-        try:
-            self.sock.sendto(b, self.addr)
-        except OSError as e:
-            self.get_logger().warn("udp send failed: %s" % e, throttle_duration_sec=10.0)
+        for addr in (self.addr, self.nav_addr):
+            if addr is None:
+                continue
+            try:
+                self.sock.sendto(b, addr)
+            except OSError as e:
+                self.get_logger().warn("udp send failed: %s" % e, throttle_duration_sec=10.0)
 
     def send_pose(self):
         if self.pose is None:

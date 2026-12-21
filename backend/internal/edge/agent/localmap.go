@@ -28,11 +28,24 @@ var localMapMagic = [4]byte{'O', 'L', 'M', '2'}
 // Agent-owned controls must be identical in announcements and local guard checks.
 func (a *Agent) capabilities() *urpv1.CapabilitySet {
 	caps := a.adapter.Capabilities()
-	if caps == nil || a.cfg.LocalMapUDPAddr == "" || a.cfg.LocalMapResetUDPAddr == "" {
+	if caps == nil {
 		return caps
 	}
 	caps = proto.Clone(caps).(*urpv1.CapabilitySet)
-	caps.Controls = append(caps.Controls, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP})
+	// These capabilities belong to the agent, never to an adapter declaration.
+	controls := caps.Controls[:0]
+	for _, c := range caps.Controls {
+		if c.Kind != urpv1.CommandKind_COMMAND_KIND_NAV_TASK && c.Kind != urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP {
+			controls = append(controls, c)
+		}
+	}
+	caps.Controls = controls
+	if a.cfg.LocalMapUDPAddr != "" && a.cfg.LocalMapResetUDPAddr != "" {
+		caps.Controls = append(caps.Controls, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP})
+	}
+	if a.cfg.NavUDPAddr != "" {
+		caps.Controls = append(caps.Controls, &urpv1.ControlCapability{Kind: urpv1.CommandKind_COMMAND_KIND_NAV_TASK})
+	}
 	return caps
 }
 

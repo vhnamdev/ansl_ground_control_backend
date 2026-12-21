@@ -143,6 +143,7 @@ func (a *Adapter) selectWebOperatingMode(ctx context.Context, mode urpv1.Operati
 	}
 	a.mu.Lock()
 	a.v.selected = mode
+	a.v.selectSeq++
 	a.mu.Unlock()
 	v.mu.Unlock()
 	if err := ctx.Err(); err != nil {

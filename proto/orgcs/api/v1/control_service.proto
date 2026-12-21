@@ -10,6 +10,7 @@ package orgcs.api.v1;
 import "google/protobuf/timestamp.proto";
 import "orgcs/urp/v1/command.proto";
 import "orgcs/urp/v1/identity.proto";
+import "orgcs/urp/v1/nav.proto";
 
 service ControlService {
   // Acquire the exclusive teleop lease for a robot. Fails with
@@ -22,6 +23,15 @@ service ControlService {
   // bypass any edge-side safety check.
   rpc RevokeLease(RevokeLeaseRequest) returns (RevokeLeaseResponse);
   rpc GetLease(GetLeaseRequest) returns (GetLeaseResponse);
+  // Hand the caller's live lease to another operator who may drive the same
+  // robot. Only the current holder may call it. The lease_id CHANGES: the
+  // edge sees the old lease revoked and a new one granted, so it commands
+  // hold and drops the old operator's manual input. Audited, including
+  // denials. The target then has to take over (renew) like a fresh grant.
+  rpc TransferLease(TransferLeaseRequest) returns (TransferLeaseResponse);
+  // Operators (other than the caller) that could take this robot's lease:
+  // the owner and DRIVE grantees. Subject + display name only.
+  rpc ListEligibleOperators(ListEligibleOperatorsRequest) returns (ListEligibleOperatorsResponse);
   // Velocity setpoint, fire-and-forget with a short TTL. Never retried.
   // Call at a steady rate (e.g. 10-20 Hz) while the dead-man is held; stop
   // calling to let the edge watchdog bring the vehicle to HOLD.
@@ -106,6 +116,32 @@ message RevokeLeaseRequest {
 
 message RevokeLeaseResponse {}
 
+message TransferLeaseRequest {
+  // The caller's current lease.
+  string lease_id = 1;
+  // Subject of the operator who receives the lease.
+  string to_subject = 2;
+  string reason = 3;
+}
+
+message TransferLeaseResponse {
+  // The new lease, now held by to_subject (new lease_id, fresh expiry).
+  Lease lease = 1;
+}
+
+message ListEligibleOperatorsRequest {
+  string robot_id = 1;
+}
+
+message EligibleOperator {
+  string subject = 1;
+  string display_name = 2;
+}
+
+message ListEligibleOperatorsResponse {
+  repeated EligibleOperator operators = 1;
+}
+
 message GetLeaseRequest {
   string robot_id = 1;
 }
@@ -157,6 +193,7 @@ message IssueCommandRequest {
     orgcs.urp.v1.CompassCalibrationCommand compass_calibration = 34;
     orgcs.urp.v1.SetFrameAlignmentCommand set_frame_alignment = 35;
     orgcs.urp.v1.ResetLocalMapCommand reset_local_map = 36;
+    orgcs.urp.v1.NavTaskCommand nav_task = 37;
   }
 }
 

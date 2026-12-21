@@ -61,6 +61,40 @@ func TestGPSQualificationAndContinuity(t *testing.T) {
 	}
 }
 
+func TestGPSBadSinceTracksReceivedBadSamples(t *testing.T) {
+	a, _ := newTestAdapter()
+	a.cfg.NavAuto, a.cfg.ExternalVisionSend = true, true
+	now := time.Unix(1800000000, 0)
+	a.now = func() time.Time { return now }
+	a.v.sysID = 1
+	if s := a.NavigationState(); s.GPSSeen || !s.GPSBadSince.IsZero() {
+		t.Fatal("no GPS received yet must not look bad")
+	}
+	bad := common.MessageGpsRawInt{FixType: common.GPS_FIX_TYPE_NO_FIX}
+	a.Handle(1, 1, &bad)
+	first := now
+	now = now.Add(5 * time.Second)
+	a.Handle(1, 1, &bad)
+	if s := a.NavigationState(); !s.GPSSeen || s.GPSBadSince != first {
+		t.Fatalf("bad run start %v", s.GPSBadSince)
+	}
+	a.Handle(1, 1, &common.MessageGpsRawInt{FixType: common.GPS_FIX_TYPE_3D_FIX, SatellitesVisible: 8, HAcc: 1000})
+	if !a.NavigationState().GPSBadSince.IsZero() {
+		t.Fatal("good sample must end the bad run")
+	}
+}
+
+func TestResetNavigationClearsGPSBadSince(t *testing.T) {
+	a, _ := newTestAdapter()
+	a.v.gpsBadSince = time.Unix(1800000000, 0)
+	a.mu.Lock()
+	a.resetNavigation()
+	a.mu.Unlock()
+	if !a.v.gpsBadSince.IsZero() {
+		t.Fatal("reset kept bad run")
+	}
+}
+
 func navFakeOptions() fakepx4.Options {
 	p, _ := navigationProfile("gps")
 	o := fakepx4.Options{Params: map[string]float32{}, ParamTypes: map[string]common.MAV_PARAM_TYPE{}}
@@ -187,7 +221,7 @@ func TestNavigationTransaction(t *testing.T) {
 			defer cancel()
 			// Expected values come directly from the requested PX4 profiles.
 			values := map[string]float32{"EKF2_GPS_CTRL": 7, "EKF2_MAG_TYPE": 1, "EKF2_HGT_REF": 1, "EKF2_EV_CTRL": 15, "EKF2_EV_DELAY": 0, "NAV_ACC_RAD": 0.3, "EKF2_NOAID_TOUT": 5000000, "SYS_HAS_GPS": 1}
-			target := map[string]float32{"EKF2_GPS_CTRL": 0, "EKF2_MAG_TYPE": 5, "EKF2_HGT_REF": 3, "EKF2_EV_CTRL": 11, "EKF2_EV_DELAY": 80, "NAV_ACC_RAD": 0.4, "EKF2_NOAID_TOUT": 1000000, "SYS_HAS_GPS": 0}
+			target := map[string]float32{"EKF2_GPS_CTRL": 0, "EKF2_MAG_TYPE": 5, "EKF2_HGT_REF": 3, "EKF2_EV_CTRL": 11, "EKF2_EV_DELAY": 80, "NAV_ACC_RAD": 0.4, "EKF2_NOAID_TOUT": 3000000, "SYS_HAS_GPS": 0}
 			profile := "slam"
 			if scenario == "gps" {
 				profile = "gps"

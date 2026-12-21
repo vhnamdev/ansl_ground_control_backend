@@ -10,6 +10,8 @@ MAX_DATAGRAM = 60000
 RAY_STEP_M = 0.05
 
 
+GROUND_DEPTH_M = 0.7      # ground band below band_min that clears rays
+
 class Grid:
     def __init__(self, resolution=0.10, extent=200.0, band_min=-0.35, band_max=1.2,
                  min_range=0.3, max_range=25.0, max_points=3000,
@@ -37,12 +39,17 @@ class Grid:
         dx, dy = pts[:, 0] - px, pts[:, 1] - py
         dz = pts[:, 2] - pz
         r = np.hypot(dx, dy)
-        ok = (dz >= self.band_min) & (dz <= self.band_max) & (r >= self.min_range) \
-            & (r <= self.max_range) & np.isfinite(r) & np.isfinite(dz)
-        dx, dy, r = dx[ok], dy[ok], r[ok]
-        if len(r) > self.max_points:
-            sel = self.rng.choice(len(r), self.max_points, replace=False)
-            dx, dy, r = dx[sel], dy[sel], r[sel]
+        rng = (r >= self.min_range) & (r <= self.max_range) & np.isfinite(r) & np.isfinite(dz)
+        ok = rng & (dz >= self.band_min) & (dz <= self.band_max)
+        # Ground returns (just below the band) clear their ray but never mark a wall: outdoors the open
+        # directions only return ground, and without this they stay unknown (= blocked for nav).
+        # Deeper returns (drop-offs) are ignored so a ditch stays unknown.
+        gnd = rng & (dz < self.band_min) & (dz >= self.band_min - GROUND_DEPTH_M)
+        def cap(idx, k):   # walls keep their full budget; ground gets its own half budget
+            return self.rng.choice(idx, k, replace=False) if len(idx) > k else idx
+        sel = np.concatenate([cap(np.flatnonzero(ok), self.max_points), cap(np.flatnonzero(gnd), self.max_points // 2)])
+        is_hit = ok[sel]
+        dx, dy, r = dx[sel], dy[sel], r[sel]
         if len(r) == 0:
             return 0
         res, n = self.res, self.n
@@ -57,11 +64,11 @@ class Grid:
         ux, uy = dx / r, dy / r
         steps = int(self.max_range / RAY_STEP_M) + 1
         t = np.arange(steps, dtype=np.float32) * RAY_STEP_M
-        valid = t[None, :] < (r - res)[:, None]  # end cell excluded
+        valid = t[None, :] < np.where(is_hit, r - res, r)[:, None]  # wall end cell excluded
         ix = ((px + ux[:, None] * t[None, :] - self.ox) / res).astype(np.int32)[valid]
         iy = ((py + uy[:, None] * t[None, :] - self.oy) / res).astype(np.int32)[valid]
-        hx = ((px + dx - self.ox) / res).astype(np.int32)
-        hy = ((py + dy - self.oy) / res).astype(np.int32)
+        hx = ((px + dx[is_hit] - self.ox) / res).astype(np.int32)
+        hy = ((py + dy[is_hit] - self.oy) / res).astype(np.int32)
         h, w = y1 - y0, x1 - x0
         miss = np.zeros((h, w), bool)
         hit = np.zeros((h, w), bool)
@@ -80,7 +87,18 @@ class Grid:
         """uint8 map: 0 unknown, 1 free, 2 occupied."""
         m = np.zeros(self.logodds.shape, np.uint8)
         m[self.logodds < -self.l_occ] = 1
-        m[self.logodds > self.l_occ] = 2
+        occ = self.logodds > self.l_occ
+        # Isolated single occupied cells (grass tufts, LiDAR speckle) read as free for planning; a real
+        # obstacle almost always fills 2+ adjacent cells at 0.1 m. CA still sees every return.
+        iy, ix = np.nonzero(occ)              # sparse: only the occupied cells are checked
+        h, w = occ.shape
+        nb = np.zeros(len(iy), np.int32)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy or dx:
+                    y, x = np.clip(iy + dy, 0, h - 1), np.clip(ix + dx, 0, w - 1)
+                    nb += occ[y, x] & ((y != iy) | (x != ix))
+        m[iy, ix] = np.where(nb > 0, 2, 1)
         return m
 
 

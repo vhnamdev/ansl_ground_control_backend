@@ -4,6 +4,7 @@ syntax = "proto3";
 package orgcs.urp.v1;
 
 import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/nav.proto";
 
 enum Severity {
   SEVERITY_UNSPECIFIED = 0;
@@ -33,4 +34,5 @@ message RobotEvent {
   string code = 5;
   string message = 6;
   map<string, string> attributes = 7;
+  NavRequest nav_request = 8;
 }

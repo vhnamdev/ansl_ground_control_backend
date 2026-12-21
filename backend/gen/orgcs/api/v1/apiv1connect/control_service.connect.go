@@ -53,6 +53,12 @@ const (
 	ControlServiceRevokeLeaseProcedure = "/orgcs.api.v1.ControlService/RevokeLease"
 	// ControlServiceGetLeaseProcedure is the fully-qualified name of the ControlService's GetLease RPC.
 	ControlServiceGetLeaseProcedure = "/orgcs.api.v1.ControlService/GetLease"
+	// ControlServiceTransferLeaseProcedure is the fully-qualified name of the ControlService's
+	// TransferLease RPC.
+	ControlServiceTransferLeaseProcedure = "/orgcs.api.v1.ControlService/TransferLease"
+	// ControlServiceListEligibleOperatorsProcedure is the fully-qualified name of the ControlService's
+	// ListEligibleOperators RPC.
+	ControlServiceListEligibleOperatorsProcedure = "/orgcs.api.v1.ControlService/ListEligibleOperators"
 	// ControlServiceSendSetpointProcedure is the fully-qualified name of the ControlService's
 	// SendSetpoint RPC.
 	ControlServiceSendSetpointProcedure = "/orgcs.api.v1.ControlService/SendSetpoint"
@@ -79,6 +85,15 @@ type ControlServiceClient interface {
 	// bypass any edge-side safety check.
 	RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error)
 	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
+	// Hand the caller's live lease to another operator who may drive the same
+	// robot. Only the current holder may call it. The lease_id CHANGES: the
+	// edge sees the old lease revoked and a new one granted, so it commands
+	// hold and drops the old operator's manual input. Audited, including
+	// denials. The target then has to take over (renew) like a fresh grant.
+	TransferLease(context.Context, *connect.Request[v1.TransferLeaseRequest]) (*connect.Response[v1.TransferLeaseResponse], error)
+	// Operators (other than the caller) that could take this robot's lease:
+	// the owner and DRIVE grantees. Subject + display name only.
+	ListEligibleOperators(context.Context, *connect.Request[v1.ListEligibleOperatorsRequest]) (*connect.Response[v1.ListEligibleOperatorsResponse], error)
 	// Velocity setpoint, fire-and-forget with a short TTL. Never retried.
 	// Call at a steady rate (e.g. 10-20 Hz) while the dead-man is held; stop
 	// calling to let the edge watchdog bring the vehicle to HOLD.
@@ -131,6 +146,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("GetLease")),
 			connect.WithClientOptions(opts...),
 		),
+		transferLease: connect.NewClient[v1.TransferLeaseRequest, v1.TransferLeaseResponse](
+			httpClient,
+			baseURL+ControlServiceTransferLeaseProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("TransferLease")),
+			connect.WithClientOptions(opts...),
+		),
+		listEligibleOperators: connect.NewClient[v1.ListEligibleOperatorsRequest, v1.ListEligibleOperatorsResponse](
+			httpClient,
+			baseURL+ControlServiceListEligibleOperatorsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ListEligibleOperators")),
+			connect.WithClientOptions(opts...),
+		),
 		sendSetpoint: connect.NewClient[v1.SendSetpointRequest, v1.SendSetpointResponse](
 			httpClient,
 			baseURL+ControlServiceSendSetpointProcedure,
@@ -160,15 +187,17 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // controlServiceClient implements ControlServiceClient.
 type controlServiceClient struct {
-	acquireLease *connect.Client[v1.AcquireLeaseRequest, v1.AcquireLeaseResponse]
-	renewLease   *connect.Client[v1.RenewLeaseRequest, v1.RenewLeaseResponse]
-	releaseLease *connect.Client[v1.ReleaseLeaseRequest, v1.ReleaseLeaseResponse]
-	revokeLease  *connect.Client[v1.RevokeLeaseRequest, v1.RevokeLeaseResponse]
-	getLease     *connect.Client[v1.GetLeaseRequest, v1.GetLeaseResponse]
-	sendSetpoint *connect.Client[v1.SendSetpointRequest, v1.SendSetpointResponse]
-	issueCommand *connect.Client[v1.IssueCommandRequest, v1.IssueCommandResponse]
-	listCommands *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
-	watchControl *connect.Client[v1.WatchControlRequest, v1.WatchControlResponse]
+	acquireLease          *connect.Client[v1.AcquireLeaseRequest, v1.AcquireLeaseResponse]
+	renewLease            *connect.Client[v1.RenewLeaseRequest, v1.RenewLeaseResponse]
+	releaseLease          *connect.Client[v1.ReleaseLeaseRequest, v1.ReleaseLeaseResponse]
+	revokeLease           *connect.Client[v1.RevokeLeaseRequest, v1.RevokeLeaseResponse]
+	getLease              *connect.Client[v1.GetLeaseRequest, v1.GetLeaseResponse]
+	transferLease         *connect.Client[v1.TransferLeaseRequest, v1.TransferLeaseResponse]
+	listEligibleOperators *connect.Client[v1.ListEligibleOperatorsRequest, v1.ListEligibleOperatorsResponse]
+	sendSetpoint          *connect.Client[v1.SendSetpointRequest, v1.SendSetpointResponse]
+	issueCommand          *connect.Client[v1.IssueCommandRequest, v1.IssueCommandResponse]
+	listCommands          *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
+	watchControl          *connect.Client[v1.WatchControlRequest, v1.WatchControlResponse]
 }
 
 // AcquireLease calls orgcs.api.v1.ControlService.AcquireLease.
@@ -194,6 +223,16 @@ func (c *controlServiceClient) RevokeLease(ctx context.Context, req *connect.Req
 // GetLease calls orgcs.api.v1.ControlService.GetLease.
 func (c *controlServiceClient) GetLease(ctx context.Context, req *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error) {
 	return c.getLease.CallUnary(ctx, req)
+}
+
+// TransferLease calls orgcs.api.v1.ControlService.TransferLease.
+func (c *controlServiceClient) TransferLease(ctx context.Context, req *connect.Request[v1.TransferLeaseRequest]) (*connect.Response[v1.TransferLeaseResponse], error) {
+	return c.transferLease.CallUnary(ctx, req)
+}
+
+// ListEligibleOperators calls orgcs.api.v1.ControlService.ListEligibleOperators.
+func (c *controlServiceClient) ListEligibleOperators(ctx context.Context, req *connect.Request[v1.ListEligibleOperatorsRequest]) (*connect.Response[v1.ListEligibleOperatorsResponse], error) {
+	return c.listEligibleOperators.CallUnary(ctx, req)
 }
 
 // SendSetpoint calls orgcs.api.v1.ControlService.SendSetpoint.
@@ -228,6 +267,15 @@ type ControlServiceHandler interface {
 	// bypass any edge-side safety check.
 	RevokeLease(context.Context, *connect.Request[v1.RevokeLeaseRequest]) (*connect.Response[v1.RevokeLeaseResponse], error)
 	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
+	// Hand the caller's live lease to another operator who may drive the same
+	// robot. Only the current holder may call it. The lease_id CHANGES: the
+	// edge sees the old lease revoked and a new one granted, so it commands
+	// hold and drops the old operator's manual input. Audited, including
+	// denials. The target then has to take over (renew) like a fresh grant.
+	TransferLease(context.Context, *connect.Request[v1.TransferLeaseRequest]) (*connect.Response[v1.TransferLeaseResponse], error)
+	// Operators (other than the caller) that could take this robot's lease:
+	// the owner and DRIVE grantees. Subject + display name only.
+	ListEligibleOperators(context.Context, *connect.Request[v1.ListEligibleOperatorsRequest]) (*connect.Response[v1.ListEligibleOperatorsResponse], error)
 	// Velocity setpoint, fire-and-forget with a short TTL. Never retried.
 	// Call at a steady rate (e.g. 10-20 Hz) while the dead-man is held; stop
 	// calling to let the edge watchdog bring the vehicle to HOLD.
@@ -276,6 +324,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("GetLease")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceTransferLeaseHandler := connect.NewUnaryHandler(
+		ControlServiceTransferLeaseProcedure,
+		svc.TransferLease,
+		connect.WithSchema(controlServiceMethods.ByName("TransferLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceListEligibleOperatorsHandler := connect.NewUnaryHandler(
+		ControlServiceListEligibleOperatorsProcedure,
+		svc.ListEligibleOperators,
+		connect.WithSchema(controlServiceMethods.ByName("ListEligibleOperators")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServiceSendSetpointHandler := connect.NewUnaryHandler(
 		ControlServiceSendSetpointProcedure,
 		svc.SendSetpoint,
@@ -312,6 +372,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRevokeLeaseHandler.ServeHTTP(w, r)
 		case ControlServiceGetLeaseProcedure:
 			controlServiceGetLeaseHandler.ServeHTTP(w, r)
+		case ControlServiceTransferLeaseProcedure:
+			controlServiceTransferLeaseHandler.ServeHTTP(w, r)
+		case ControlServiceListEligibleOperatorsProcedure:
+			controlServiceListEligibleOperatorsHandler.ServeHTTP(w, r)
 		case ControlServiceSendSetpointProcedure:
 			controlServiceSendSetpointHandler.ServeHTTP(w, r)
 		case ControlServiceIssueCommandProcedure:
@@ -347,6 +411,14 @@ func (UnimplementedControlServiceHandler) RevokeLease(context.Context, *connect.
 
 func (UnimplementedControlServiceHandler) GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.ControlService.GetLease is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) TransferLease(context.Context, *connect.Request[v1.TransferLeaseRequest]) (*connect.Response[v1.TransferLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.ControlService.TransferLease is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ListEligibleOperators(context.Context, *connect.Request[v1.ListEligibleOperatorsRequest]) (*connect.Response[v1.ListEligibleOperatorsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.ControlService.ListEligibleOperators is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) SendSetpoint(context.Context, *connect.Request[v1.SendSetpointRequest]) (*connect.Response[v1.SendSetpointResponse], error) {

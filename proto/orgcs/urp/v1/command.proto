@@ -11,6 +11,7 @@ syntax = "proto3";
 package orgcs.urp.v1;
 
 import "orgcs/urp/v1/common.proto";
+import "orgcs/urp/v1/nav.proto";
 import "orgcs/urp/v1/state.proto";
 
 enum LeaseAction {
@@ -154,6 +155,7 @@ message CommandEnvelope {
     CompassCalibrationCommand compass_calibration = 35;
     SetFrameAlignmentCommand set_frame_alignment = 36;
     ResetLocalMapCommand reset_local_map = 37;
+    NavTaskCommand nav_task = 38;
   }
 }
 

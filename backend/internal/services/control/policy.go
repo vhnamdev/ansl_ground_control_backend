@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	apiv1 "github.com/ansl/ground-control/backend/gen/orgcs/api/v1"
 	urpv1 "github.com/ansl/ground-control/backend/gen/orgcs/urp/v1"
@@ -108,6 +109,12 @@ func commandFromRequest(req *apiv1.IssueCommandRequest, env *urpv1.CommandEnvelo
 		}
 		env.Command = &urpv1.CommandEnvelope_ResetLocalMap{ResetLocalMap: c.ResetLocalMap}
 		return urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP, nil
+	case *apiv1.IssueCommandRequest_NavTask:
+		if err := urp.ValidateNavTask(c.NavTask, time.Now()); err != nil {
+			return 0, err
+		}
+		env.Command = &urpv1.CommandEnvelope_NavTask{NavTask: c.NavTask}
+		return urpv1.CommandKind_COMMAND_KIND_NAV_TASK, nil
 	case *apiv1.IssueCommandRequest_SetFrameAlignment:
 		a := c.SetFrameAlignment
 		if !a.GetClear() {

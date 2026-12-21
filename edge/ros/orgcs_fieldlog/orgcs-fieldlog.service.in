@@ -1,0 +1,17 @@
+[Unit]
+Description=ORGCS onboard field logger (CA, odometry, nav, throttled LiDAR -> ~/field-data/auto)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ansl
+Environment=ROS_DOMAIN_ID=@DOMAIN@
+Environment=FASTRTPS_DEFAULT_PROFILES_FILE=/home/ansl/p5e_b1_dds_diagnostic_20261020/fastdds_udp_only.xml
+Environment=FASTDDS_DEFAULT_PROFILES_FILE=/home/ansl/p5e_b1_dds_diagnostic_20261020/fastdds_udp_only.xml
+ExecStart=/bin/bash -lc 'source /opt/ros/humble/setup.bash && exec python3 /opt/orgcs/fieldlog/fieldlog.py'
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

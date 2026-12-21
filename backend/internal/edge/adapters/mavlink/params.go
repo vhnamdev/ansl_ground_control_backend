@@ -62,6 +62,7 @@ const (
 // paramState is guarded by Adapter.mu (inside vehicle).
 type paramState struct {
 	values   map[string]float64
+	failsafe map[string]float64   // link-loss parameters, see failsafe.go
 	at       map[string]time.Time // last PARAM_VALUE per name
 	askedAt  time.Time
 	attempts int
@@ -70,10 +71,17 @@ type paramState struct {
 // onParamValue records a PARAM_VALUE (a read reply, a set echo, or PX4
 // announcing a change made elsewhere, e.g. QGC). Callers hold a.mu.
 func (a *Adapter) onParamValue(m *common.MessageParamValue, now time.Time) {
+	p := &a.v.params
+	if isFailsafeName(m.ParamId) {
+		if p.failsafe == nil {
+			p.failsafe = map[string]float64{}
+		}
+		p.failsafe[m.ParamId] = float64(parameterNumber(m))
+		return
+	}
 	if _, ok := findTuning(m.ParamId); !ok {
 		return
 	}
-	p := &a.v.params
 	if p.values == nil {
 		p.values, p.at = map[string]float64{}, map[string]time.Time{}
 	}
@@ -97,6 +105,11 @@ func (a *Adapter) pollParams() {
 	for _, t := range tunings {
 		if _, ok := v.params.values[t.name]; !ok {
 			missing = append(missing, t.name)
+		}
+	}
+	for _, n := range failsafeNames {
+		if _, ok := v.params.failsafe[n]; !ok {
+			missing = append(missing, n)
 		}
 	}
 	a.mu.Unlock()

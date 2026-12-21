@@ -15,9 +15,23 @@ service TeamService {
   // Speech to text only: the transcript is shown to the user, never acted on directly.
   rpc Transcribe(TranscribeRequest) returns (TranscribeResponse);
   rpc PostEvent(PostEventRequest) returns (PostEventResponse);
+  // Audit only: records that the caller approved a proposed plan (audit action
+  // team.plan.approve). It does not start anything and does not touch the coordinator.
+  rpc RecordApproval(RecordApprovalRequest) returns (RecordApprovalResponse);
   // Every tool and skill the coordinator has, for the explanation view.
   rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
 }
+
+message RecordApprovalRequest {
+  string session_id = 1;
+  repeated string proposal_ids = 2;
+  // Must all be robots of the session.
+  repeated string robot_ids = 3;
+  // The plan option the operator picked, if the plan had options.
+  string plan_option_id = 4;
+}
+
+message RecordApprovalResponse {}
 
 message GetCatalogRequest {
   // "vi", "en" or "ko" for the descriptions; empty = "en".
@@ -102,6 +116,9 @@ message InterpretRequest {
   bool pending = 6;
   // v2: the server builds the robot state itself; only detections and area come from here.
   string session_id = 7;
+  // Choose one of the PlanOption ids from the last response (text may then be empty). "A" is a no-op.
+  // The chosen plan's proposals replace the default plan's pending ones (listed in `superseded`).
+  string select_option = 8;
 }
 
 message TeamTask {
@@ -135,6 +152,28 @@ message InterpretResponse {
   repeated Step steps = 14;
   // The map agent's grid (UAV-observed ground and obstacles); empty until a search area is set.
   TeamMap team_map = 12;
+  // Up to three alternative plans for one goal command; options[0] ("A") equals `proposals`. Empty when
+  // the command is unclear or no real alternative exists.
+  repeated PlanOption options = 15;
+}
+
+message PlanOption {
+  // "A", "B", "C". Send it back in InterpretRequest.select_option.
+  string id = 1;
+  // "Plan A".
+  string label = 2;
+  // One line: why this plan.
+  string summary = 3;
+  repeated string robot_ids = 4;
+  // Longest robot travel time to its target, seconds; 0 = unknown.
+  double est_time_s = 5;
+  // low, medium, high.
+  string risk = 6;
+  string risk_why = 7;
+  // 0..1 understanding confidence, -1 = unknown.
+  double confidence = 8;
+  string confidence_basis = 9;
+  repeated TeamProposal proposals = 10;
 }
 
 message TeamMap {

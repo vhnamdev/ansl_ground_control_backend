@@ -1,0 +1,17 @@
+[Unit]
+Description=ORGCS web (Next.js production server on :3000)
+After=network-online.target
+
+[Service]
+# Build dir: rsync frontend/ there (without node_modules/.next), symlink node_modules, `npm run build`.
+# Change ORGCS_WEB_DIR in ~/.config/orgcs/web.env to switch builds (rollback = point at an older build dir).
+Environment=ORGCS_WEB_DIR=%h/.local/state/ansl-ui-multi-20261211/frontend
+EnvironmentFile=-%h/.config/orgcs/web.env
+Environment=PATH=%h/.local/opt/node-v22.23.2-linux-x64/bin:/usr/bin:/bin
+WorkingDirectory=%h
+ExecStart=/bin/sh -c 'cd "$ORGCS_WEB_DIR" && exec node node_modules/next/dist/bin/next start -H 0.0.0.0 -p 3000'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -325,3 +325,62 @@ func TestInterpretDecodesNluAndSteps(t *testing.T) {
 		t.Fatalf("nlu %v steps %v", n, st)
 	}
 }
+
+func TestInterpretPlanOptions(t *testing.T) {
+	var got map[string]any
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"outcome":"call","reply":"r","superseded":["p1"],"options":[
+			{"id":"A","label":"Plan A","summary":"s","robot_ids":["uav-001"],"est_time_s":12.5,"risk":"low","risk_why":"ok","confidence":-1,"confidence_basis":"b",
+			 "proposals":[{"id":"p1","tool":"scout_area","robot_id":"uav-001","args":{"area":[[1,2]]},"reason":"x","after":[]}]},
+			{"id":"B","label":"Plan B","robot_ids":["ugv-001","qd-001"],"risk":"medium","confidence":0.45}]}`))
+	}))
+	defer fake.Close()
+	s, _ := newSvc(fake.URL)
+	s.now = time.Now
+	s.sessions = map[string]*session{"s1": {owner: "u1", at: time.Now()}}
+	resp, err := s.Interpret(member(), connect.NewRequest(&apiv1.InterpretRequest{SessionId: "s1", SelectOption: "B"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["select_option"] != "B" || got["session_id"] != "s1" {
+		t.Fatalf("body = %v", got)
+	}
+	o := resp.Msg.GetOptions()
+	if len(o) != 2 || o[0].GetEstTimeS() != 12.5 || o[0].GetProposals()[0].GetRobotId() != "uav-001" || o[0].GetConfidence() != -1 ||
+		o[1].GetRobotIds()[1] != "qd-001" || o[1].GetRisk() != "medium" || o[1].GetConfidence() != 0.45 {
+		t.Fatalf("options %v", o)
+	}
+	if _, err := s.Interpret(member(), connect.NewRequest(&apiv1.InterpretRequest{SelectOption: "B"})); err == nil {
+		t.Fatal("select_option without a session must be rejected")
+	}
+}
+
+func TestRecordApprovalAudits(t *testing.T) {
+	s, r := v2Svc("http://unused")
+	s.sessions["s1"] = &session{owner: "u1", team: []*apiv1.TeamMember{{RobotId: "ugv-1"}}, at: time.Now()}
+	ctx := member()
+	ok := &apiv1.RecordApprovalRequest{SessionId: "s1", ProposalIds: []string{"p1", "p2"}, RobotIds: []string{"ugv-1"}, PlanOptionId: "o2"}
+	if _, err := s.RecordApproval(ctx, connect.NewRequest(ok)); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.got) != 1 || r.got[0].Action != "team.plan.approve" || r.got[0].Principal == nil ||
+		r.got[0].Details["plan_option_id"] != "o2" || len(r.got[0].Details["proposal_ids"].([]string)) != 2 {
+		t.Fatalf("audit = %+v", r.got)
+	}
+	for name, m := range map[string]*apiv1.RecordApprovalRequest{
+		"foreign robot": {SessionId: "s1", ProposalIds: []string{"p1"}, RobotIds: []string{"other"}},
+		"no proposals":  {SessionId: "s1"},
+	} {
+		if _, err := s.RecordApproval(ctx, connect.NewRequest(m)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s -> %v", name, err)
+		}
+	}
+	intruder := auth.WithPrincipal(context.Background(), &auth.Principal{Subject: "u2", Roles: []string{auth.RoleMember}})
+	if _, err := s.RecordApproval(intruder, connect.NewRequest(ok)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("other owner -> %v", err)
+	}
+	if len(r.got) != 1 {
+		t.Errorf("rejected calls were audited: %+v", r.got)
+	}
+}

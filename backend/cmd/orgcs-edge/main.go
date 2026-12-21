@@ -257,6 +257,11 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 	cameraCmd := fs.String("camera-cmd", config.String("ORGCS_EDGE_CAMERA_CMD", ""), "camera publisher command")
 	lidarUDP := config.String("ORGCS_EDGE_LIDAR_UDP", "")
 	localMapUDP := config.String("ORGCS_EDGE_LOCALMAP_UDP", "")
+	navUDP, navSet := os.LookupEnv("ORGCS_EDGE_NAV_UDP")
+	if !navSet {
+		navUDP = "127.0.0.1:47806"
+	}
+	navListenUDP := config.String("ORGCS_EDGE_NAV_LISTEN_UDP", "127.0.0.1:47807")
 	localMapResetUDP, resetSet := os.LookupEnv("ORGCS_EDGE_LOCALMAP_RESET_UDP")
 	if !resetSet {
 		localMapResetUDP = "127.0.0.1:47804"
@@ -353,9 +358,10 @@ func runOne(ctx context.Context, log *slog.Logger, args []string) error {
 		return err
 	}
 	cfg := agent.Config{RobotID: *robotID, NATSURL: *natsURL, NATSUser: *natsUser, NATSPassword: natsPass,
-		NATSCredsFile: *creds, NATSNkeyFile: *nkeyFile, NATSCAFile: *caFile, LidarUDPAddr: lidarUDP, LocalMapUDPAddr: localMapUDP, LocalMapResetUDPAddr: localMapResetUDP, CAUDPAddr: caUDP, EVMode: evMode, EVUDPAddr: evUDP, NavAuto: config.Bool("ORGCS_EDGE_NAV_AUTO", false),
+		NATSCredsFile: *creds, NATSNkeyFile: *nkeyFile, NATSCAFile: *caFile, LidarUDPAddr: lidarUDP, LocalMapUDPAddr: localMapUDP, LocalMapResetUDPAddr: localMapResetUDP, CAUDPAddr: caUDP, ChecksUDPAddr: config.String("ORGCS_EDGE_CHECKS_UDP", ""), EVOrigin: evOrigin, EVMode: evMode, EVUDPAddr: evUDP, NavAuto: config.Bool("ORGCS_EDGE_NAV_AUTO", false),
 		ConfigStatePath: config.String("ORGCS_EDGE_CONFIG_STATE", "/var/lib/orgcs/robot-config.pb"),
-		FrameStatePath:  config.String("ORGCS_EDGE_FRAME_STATE", "/var/lib/orgcs/frame-alignment.json")}
+		NavUDPAddr:      navUDP, NavListenUDPAddr: navListenUDP,
+		FrameStatePath: config.String("ORGCS_EDGE_FRAME_STATE", "/var/lib/orgcs/frame-alignment.json")}
 	if *cameraCmd != "" {
 		cfg.CameraPublisher = &agent.CameraPublisherConfig{Command: *cameraCmd}
 	}

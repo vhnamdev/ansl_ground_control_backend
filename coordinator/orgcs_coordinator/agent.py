@@ -1,13 +1,17 @@
 """API v2: sessions, interpretation (stop rule -> team NLU -> parser -> ask back) and events. Every action goes through
 the harness; PROPOSE tools only return proposals, STOP returns an immediate stop. Nothing here executes a robot command."""
+import copy
 import logging
 import re
 import unicodedata
 
+from . import onboard, teamskills
+from .team.llm_intents import detector_note, llm_intents
 from .harness import Harness, State
 from .harness.geo import centroid, resolve_target as geo_target, square
 from .planner.constraints import parse_constraints
-from .planner.nlu_goals import intents_from_pred
+from .planner.nlu_goals import decisive, intents_from_pred
+from .planner import options
 from .planner.catalog import catalog
 from .planner.gridmap import fit
 from .planner.planner import ACTIVE_STATES, PERSON, Planner, render
@@ -24,7 +28,8 @@ from .ugv_nlu.lang import detect
 log = logging.getLogger('orgcs_coordinator')
 NEAREST = re.compile(r'gan .*nhat|ai gan|nearest|closest|가장 가까|제일 가까')
 ETA = re.compile(r'bao lau|\beta\b|how long|mat bao nhieu|얼마나 걸|몇 분')
-DIRECT = ('scout_area', 'go_to', 'hold', 'return_home')
+DIRECT = ('scout_area', 'go_to', 'hold', 'return_home', 'takeoff', 'land', 'pause_mission', 'resume_mission',
+          'orbit', 'spiral_search', 'patrol', 'deliver')
 MAX_TEAM, MAX_TEXT = 64, 500
 COORDS = re.compile(r'(-?\d{1,3}\.\d+)[\s,;]+(-?\d{1,3}\.\d+)')      # decimals only, so "2 robots" is not a point
 DEFAULT_RADIUS_M, MAX_RADIUS_M = 200., 2000
@@ -106,14 +111,14 @@ class Agent:
                 if r['vehicle_type'] == 'uav' and r['online'] and r['lat'] is not None and r['mission_state'] in ACTIVE_STATES:
                     sess.map.observe(r['lat'], r['lon'], self.cfg.map_sensor_m)
 
-    def _response(self, sess, st, h, pl, outcome, text, source, goal=None, pred=None):
+    def _response(self, sess, st, h, pl, outcome, text, source, goal=None, pred=None, opts=()):
         sess.seen |= {str(d['id']) for d in st.detections}
         g = goal or next((g for g in reversed(sess.goals) if g.status == 'active'), None)
         return dict(outcome=outcome, reply=text, lang=st.lang, source=source,
                     goal=dict(name=g.name, args=g.args, constraints=g.constraints) if g else dict(name=None, args={}, constraints={}),
                     plan=dict(tree=[render(n) for n in sess.roots]), proposals=h.proposals, trace=h.trace,
                     superseded=pl.superseded, team_map=sess.map.public() if sess.map is not None else None,
-                    nlu=None if source == 'event' else self._nlu(source, st.lang, outcome, pred), steps=h.steps)
+                    nlu=None if source == 'event' else self._nlu(source, st.lang, outcome, pred), steps=h.steps, options=list(opts))
 
     @staticmethod
     def _nlu(source, lang, outcome, pred):
@@ -131,10 +136,19 @@ class Agent:
             sess = self.store.get(req['session_id']) if isinstance(req.get('session_id'), str) else None
             lang = req.get('lang') if req.get('lang') in ('vi', 'en', 'ko') else getattr(sess, 'lang', 'en')
             sess, st, h, pl, _ = self._setup(req, lang)
-            outcome, text = pl.on_event(ev)
+            if ev['code'] == 'nav.request':          # a self-driving ground robot asks for its next task
+                outcome, text = onboard.answer(sess, h, ev, lang, self.interp.llm)
+            else:
+                outcome, text = pl.on_event(ev)
+            # The world moved on: earlier plan options are stale. The 3 s map.tick only counts when it changed the
+            # plan, else the operator could never pick a card more than 3 s after the answer.
+            if ev['code'] != 'map.tick' or h.proposals or pl.superseded:
+                sess.options, sess.options_pub = {}, []
             return self._response(sess, st, h, pl, outcome, text, 'event')
 
     def interpret(self, req):
+        if isinstance(req, dict) and req.get('select_option'):
+            return self._select(req)
         text = req.get('text') if isinstance(req, dict) else None
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
             raise ValueError('text is required (max %d chars)' % MAX_TEXT)
@@ -144,6 +158,9 @@ class Agent:
         with self.store.lock:
             sess, st, h, pl, ctx = self._setup(req, lang)
             sess.lang = lang
+            sess.options, sess.options_pub = {}, []
+            # Sandbox base for plan options B/C: the session as it was before the default plan ran (>= 2 online robots).
+            snap = copy.deepcopy(sess) if sum(r['online'] for r in st.robots.values()) >= 2 else None
             def stop(source):
                 pl.cancel_all()
                 h.call('stop', {'robot_id': 'all'}, tx('r_stop', lang))
@@ -154,7 +171,25 @@ class Agent:
             clean = clean or text
             source = 'parser'
             try:
-                intents, source = self._intents(clean, ctx, pred)
+                try:
+                    intents, source = self._intents(clean, ctx, pred)     # fast NLU/parser reading (~10 ms)
+                except Reply as nlu_reply:             # NLU says chat / nothing pending: the LLM still reads it
+                    if self.interp.llm is None or nlu_reply.outcome == 'stop':
+                        raise
+                    intents, source = None, 'nlu'
+                llm_note = ''
+                # 2026-12-14 owner: not everything via Qwen. A decisive NLU reading (see Config.nlu_first_min) answers alone.
+                sure = (self.cfg.nlu_first and source == 'nlu' and bool(intents) and decisive(pred, self.cfg.nlu_first_min))
+                if self.interp.llm is not None and not sure:
+                    # The LLM understands every command (2026-12-07 owner: the AI must understand, no patched rules),
+                    # with the NLU reading as a hint. Measured: sealed set 94 % vs NLU 98 %, unseen phrasings 100 %
+                    # vs NLU 63 % (NLU 7 confident wrong executions, LLM 0). LLM unavailable -> the NLU answer stands.
+                    got = llm_intents(self.interp.llm, clean, ctx, st, pred)
+                    if got is not None:
+                        h.step('skill', 'llm', got[1] or '-')
+                        intents, source, llm_note = got[0], 'llm', got[1]
+                        if not intents:
+                            raise Reply('clarify', got[1] or v1_reply('clarify', lang))
                 if intents is None:
                     raise Reply(*self._unclear(clean, ctx))
                 goal, texts, after = None, [], []
@@ -167,7 +202,14 @@ class Agent:
                     goal = g or goal
                     after = [p['id'] for p in h.proposals[n0:]] or after
                 outcome = 'call' if h.proposals else 'answer'
-                return self._response(sess, st, h, pl, outcome, ' '.join(texts), source, goal, pred)
+                if llm_note:
+                    texts.insert(0, llm_note)       # e.g. what part of the request this team cannot do
+                warn = detector_note(intents, st, lang)
+                if warn:
+                    texts.append(warn)
+                reply = ' '.join(texts)
+                opts = options.build(self, snap, sess, st, goal, cons, h, pl, source, pred, reply) if len(intents) == 1 else []
+                return self._response(sess, st, h, pl, outcome, reply, source, goal, pred, opts)
             except Reply as r:
                 if r.outcome == 'stop':
                     return stop('nlu')
@@ -179,6 +221,35 @@ class Agent:
                 del h.proposals[:]
                 # keep who understood the sentence (NLU or parser) even when the plan then asks back
                 return self._response(sess, st, h, pl, r.outcome, r.text, source, pred=pred)
+
+    def _select(self, req):
+        """Choose plan option `select_option` of the last interpret. A = no-op (same options back). B/C: the option's
+        sandbox becomes the live session; the default plan's still-pending proposals are reported as superseded."""
+        lang = req.get('lang') if req.get('lang') in ('vi', 'en', 'ko') else 'en'
+        with self.store.lock:
+            sess = self.store.get(req['session_id']) if isinstance(req.get('session_id'), str) else None
+            if sess is None:
+                raise ValueError('session_id is required')
+            oid = str(req['select_option']).upper()
+            opt = getattr(sess, 'options', {}).get(oid)
+            if opt is None:
+                raise ValueError('unknown or expired plan option')
+            lang = req['lang'] if req.get('lang') in ('vi', 'en', 'ko') else sess.lang
+            default = sess.options['A']
+            if opt['sandbox'] is None:
+                keep, superseded, pub = dict(sess.options), [], sess.options_pub
+            else:
+                a_pids = [p['id'] for p in default['proposals'] if sess.proposals.get(p['id'], {}).get('status') == 'proposed']
+                sb, keep, pub = opt['sandbox'], {}, []
+                sb.id, sb.last_used, sb.lang, sb.area, sb.options = sess.id, sess.last_used, sess.lang, sess.area, {}
+                sess.__dict__.update(sb.__dict__)           # same object in the Store, now holding plan B/C
+                superseded = a_pids + [x for x in opt['superseded'] if x not in a_pids]
+            sess, st, h, pl, _ = self._setup(req, lang)
+            sess.options = keep
+            h.proposals[:] = opt['proposals']
+            pl.superseded = superseded
+            sess.options_pub = pub if keep else []
+            return self._response(sess, st, h, pl, 'call', opt['reply'], opt['source'], None, opt['pred'], sess.options_pub)
 
     # ---------------------------------------------------------------- understanding
     def _intents(self, text, ctx, pred):
@@ -227,6 +298,14 @@ class Agent:
             return 'refuse', v1_reply('nothing_pending', lang), None
         if it.kind == 'stop':
             raise Reply('stop', '')
+        if n == 'scout_area' and onboard.ground_team(st):
+            # Understood "scout / explore this area" for a ground team: each robot explores on its own.
+            only = resolve_robot(it.robot_text, ctx)[1] if rstatus == 'ok' else None
+            h.step('skill', 'explore', 'ground team: each robot explores with onboard navigation')
+            return onboard.assign(sess, st, h, lang, only)
+        if n in ('triage', 'perimeter'):
+            outcome, out = teamskills.run(n, st, h, lang)
+            return outcome, out, None
         goal = None
         if n == 'rescue' and sess.mode == 'known':
             pts = [(float(a), float(b)) for a, b in COORDS.findall(text) if abs(float(a)) <= 90 and abs(float(b)) <= 180]

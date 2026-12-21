@@ -148,6 +148,7 @@ type RobotEvent struct {
 	Code          string            `protobuf:"bytes,5,opt,name=code,proto3" json:"code,omitempty"`
 	Message       string            `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
 	Attributes    map[string]string `protobuf:"bytes,7,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	NavRequest    *NavRequest       `protobuf:"bytes,8,opt,name=nav_request,json=navRequest,proto3" json:"nav_request,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -231,11 +232,18 @@ func (x *RobotEvent) GetAttributes() map[string]string {
 	return nil
 }
 
+func (x *RobotEvent) GetNavRequest() *NavRequest {
+	if x != nil {
+		return x.NavRequest
+	}
+	return nil
+}
+
 var File_orgcs_urp_v1_event_proto protoreflect.FileDescriptor
 
 const file_orgcs_urp_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x18orgcs/urp/v1/event.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\"\xf9\x02\n" +
+	"\x18orgcs/urp/v1/event.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\x1a\x16orgcs/urp/v1/nav.proto\"\xb4\x03\n" +
 	"\n" +
 	"RobotEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12,\n" +
@@ -246,7 +254,9 @@ const file_orgcs_urp_v1_event_proto_rawDesc = "" +
 	"\amessage\x18\x06 \x01(\tR\amessage\x12H\n" +
 	"\n" +
 	"attributes\x18\a \x03(\v2(.orgcs.urp.v1.RobotEvent.AttributesEntryR\n" +
-	"attributes\x1a=\n" +
+	"attributes\x129\n" +
+	"\vnav_request\x18\b \x01(\v2\x18.orgcs.urp.v1.NavRequestR\n" +
+	"navRequest\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*x\n" +
@@ -286,17 +296,19 @@ var file_orgcs_urp_v1_event_proto_goTypes = []any{
 	(*RobotEvent)(nil), // 2: orgcs.urp.v1.RobotEvent
 	nil,                // 3: orgcs.urp.v1.RobotEvent.AttributesEntry
 	(*Header)(nil),     // 4: orgcs.urp.v1.Header
+	(*NavRequest)(nil), // 5: orgcs.urp.v1.NavRequest
 }
 var file_orgcs_urp_v1_event_proto_depIdxs = []int32{
 	4, // 0: orgcs.urp.v1.RobotEvent.header:type_name -> orgcs.urp.v1.Header
 	0, // 1: orgcs.urp.v1.RobotEvent.severity:type_name -> orgcs.urp.v1.Severity
 	1, // 2: orgcs.urp.v1.RobotEvent.category:type_name -> orgcs.urp.v1.EventCategory
 	3, // 3: orgcs.urp.v1.RobotEvent.attributes:type_name -> orgcs.urp.v1.RobotEvent.AttributesEntry
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	5, // 4: orgcs.urp.v1.RobotEvent.nav_request:type_name -> orgcs.urp.v1.NavRequest
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_urp_v1_event_proto_init() }
@@ -305,6 +317,7 @@ func file_orgcs_urp_v1_event_proto_init() {
 		return
 	}
 	file_orgcs_urp_v1_common_proto_init()
+	file_orgcs_urp_v1_nav_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -1,6 +1,10 @@
 """Tool specs and per-task validators. A task: {id, tool, robot_id, args, after}."""
-TOOLS = ('scout_area', 'go_to', 'hold', 'return_home', 'stop', 'status', 'list_detections')
-ALLOWED_TYPES = {'scout_area': ('uav',), 'go_to': ('ugv', 'quadruped', 'uav'), 'hold': None, 'return_home': None}
+TOOLS = ('scout_area', 'go_to', 'hold', 'return_home', 'stop', 'status', 'list_detections',
+         'takeoff', 'land', 'pause_mission', 'resume_mission', 'orbit', 'spiral_search', 'patrol', 'deliver')
+ALLOWED_TYPES = {'scout_area': ('uav',), 'go_to': ('ugv', 'quadruped', 'uav'), 'hold': None, 'return_home': None,
+                 'takeoff': ('uav',), 'land': ('uav',), 'pause_mission': None, 'resume_mission': None,
+                 'orbit': ('ugv', 'quadruped', 'uav'), 'spiral_search': ('uav',), 'patrol': None, 'deliver': ('ugv', 'quadruped')}
+TARGETED = ('go_to', 'orbit', 'spiral_search', 'deliver')
 TEAMWIDE = ('stop', 'status', 'list_detections')
 
 
@@ -36,9 +40,9 @@ def validate_task(task, ctx):
     if allowed is not None and robot.vehicle_type not in allowed:
         raise Invalid('refuse', 'not_allowed', tool=tool, robot=rid, vtype=robot.vehicle_type)
     args = task.get('args') or {}
-    if tool == 'scout_area' and not valid_area(args.get('area')):
+    if tool in ('scout_area', 'patrol') and not valid_area(args.get('area')):
         raise Invalid('clarify', 'need_area')
-    if tool == 'go_to':
+    if tool in TARGETED:
         t = str(args.get('target', ''))
         kind, _, val = t.partition(':')
         if kind == 'detection':

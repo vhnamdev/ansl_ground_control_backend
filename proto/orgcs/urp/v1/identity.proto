@@ -48,6 +48,7 @@ enum CommandKind {
   // Align the robot's SLAM frame to a shared team frame (SetFrameAlignmentCommand). Disarmed only.
   COMMAND_KIND_SET_FRAME_ALIGNMENT = 17;
   COMMAND_KIND_RESET_LOCAL_MAP = 18;
+  COMMAND_KIND_NAV_TASK = 19;
 }
 
 message VelocityLimits {

@@ -1,0 +1,14 @@
+[Unit]
+Description=ORGCS onboard navigation (dry-run by default)
+After=orgcs-local-map.service
+
+[Service]
+User=@ROBOT_USER@
+EnvironmentFile=/etc/orgcs/ros.env
+WorkingDirectory=/opt/orgcs/nav
+ExecStart=/bin/bash -lc 'source /opt/ros/humble/setup.bash && exec python3 /opt/orgcs/nav/node.py --dry-run'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

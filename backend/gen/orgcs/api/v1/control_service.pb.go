@@ -697,6 +697,253 @@ func (*RevokeLeaseResponse) Descriptor() ([]byte, []int) {
 	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{9}
 }
 
+type TransferLeaseRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The caller's current lease.
+	LeaseId string `protobuf:"bytes,1,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	// Subject of the operator who receives the lease.
+	ToSubject     string `protobuf:"bytes,2,opt,name=to_subject,json=toSubject,proto3" json:"to_subject,omitempty"`
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferLeaseRequest) Reset() {
+	*x = TransferLeaseRequest{}
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferLeaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferLeaseRequest) ProtoMessage() {}
+
+func (x *TransferLeaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferLeaseRequest.ProtoReflect.Descriptor instead.
+func (*TransferLeaseRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *TransferLeaseRequest) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+func (x *TransferLeaseRequest) GetToSubject() string {
+	if x != nil {
+		return x.ToSubject
+	}
+	return ""
+}
+
+func (x *TransferLeaseRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type TransferLeaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The new lease, now held by to_subject (new lease_id, fresh expiry).
+	Lease         *Lease `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TransferLeaseResponse) Reset() {
+	*x = TransferLeaseResponse{}
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TransferLeaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TransferLeaseResponse) ProtoMessage() {}
+
+func (x *TransferLeaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TransferLeaseResponse.ProtoReflect.Descriptor instead.
+func (*TransferLeaseResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *TransferLeaseResponse) GetLease() *Lease {
+	if x != nil {
+		return x.Lease
+	}
+	return nil
+}
+
+type ListEligibleOperatorsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEligibleOperatorsRequest) Reset() {
+	*x = ListEligibleOperatorsRequest{}
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEligibleOperatorsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEligibleOperatorsRequest) ProtoMessage() {}
+
+func (x *ListEligibleOperatorsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEligibleOperatorsRequest.ProtoReflect.Descriptor instead.
+func (*ListEligibleOperatorsRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListEligibleOperatorsRequest) GetRobotId() string {
+	if x != nil {
+		return x.RobotId
+	}
+	return ""
+}
+
+type EligibleOperator struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Subject       string                 `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EligibleOperator) Reset() {
+	*x = EligibleOperator{}
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EligibleOperator) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EligibleOperator) ProtoMessage() {}
+
+func (x *EligibleOperator) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EligibleOperator.ProtoReflect.Descriptor instead.
+func (*EligibleOperator) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *EligibleOperator) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *EligibleOperator) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+type ListEligibleOperatorsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Operators     []*EligibleOperator    `protobuf:"bytes,1,rep,name=operators,proto3" json:"operators,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListEligibleOperatorsResponse) Reset() {
+	*x = ListEligibleOperatorsResponse{}
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListEligibleOperatorsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListEligibleOperatorsResponse) ProtoMessage() {}
+
+func (x *ListEligibleOperatorsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListEligibleOperatorsResponse.ProtoReflect.Descriptor instead.
+func (*ListEligibleOperatorsResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListEligibleOperatorsResponse) GetOperators() []*EligibleOperator {
+	if x != nil {
+		return x.Operators
+	}
+	return nil
+}
+
 type GetLeaseRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RobotId       string                 `protobuf:"bytes,1,opt,name=robot_id,json=robotId,proto3" json:"robot_id,omitempty"`
@@ -706,7 +953,7 @@ type GetLeaseRequest struct {
 
 func (x *GetLeaseRequest) Reset() {
 	*x = GetLeaseRequest{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[10]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -718,7 +965,7 @@ func (x *GetLeaseRequest) String() string {
 func (*GetLeaseRequest) ProtoMessage() {}
 
 func (x *GetLeaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[10]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -731,7 +978,7 @@ func (x *GetLeaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLeaseRequest.ProtoReflect.Descriptor instead.
 func (*GetLeaseRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{10}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetLeaseRequest) GetRobotId() string {
@@ -751,7 +998,7 @@ type GetLeaseResponse struct {
 
 func (x *GetLeaseResponse) Reset() {
 	*x = GetLeaseResponse{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +1010,7 @@ func (x *GetLeaseResponse) String() string {
 func (*GetLeaseResponse) ProtoMessage() {}
 
 func (x *GetLeaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +1023,7 @@ func (x *GetLeaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLeaseResponse.ProtoReflect.Descriptor instead.
 func (*GetLeaseResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{11}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetLeaseResponse) GetLease() *Lease {
@@ -797,7 +1044,7 @@ type SendSetpointRequest struct {
 
 func (x *SendSetpointRequest) Reset() {
 	*x = SendSetpointRequest{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -809,7 +1056,7 @@ func (x *SendSetpointRequest) String() string {
 func (*SendSetpointRequest) ProtoMessage() {}
 
 func (x *SendSetpointRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -822,7 +1069,7 @@ func (x *SendSetpointRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendSetpointRequest.ProtoReflect.Descriptor instead.
 func (*SendSetpointRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{12}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SendSetpointRequest) GetRobotId() string {
@@ -857,7 +1104,7 @@ type SendSetpointResponse struct {
 
 func (x *SendSetpointResponse) Reset() {
 	*x = SendSetpointResponse{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +1116,7 @@ func (x *SendSetpointResponse) String() string {
 func (*SendSetpointResponse) ProtoMessage() {}
 
 func (x *SendSetpointResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +1129,7 @@ func (x *SendSetpointResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendSetpointResponse.ProtoReflect.Descriptor instead.
 func (*SendSetpointResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{13}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SendSetpointResponse) GetCommandId() string {
@@ -937,6 +1184,7 @@ type IssueCommandRequest struct {
 	//	*IssueCommandRequest_CompassCalibration
 	//	*IssueCommandRequest_SetFrameAlignment
 	//	*IssueCommandRequest_ResetLocalMap
+	//	*IssueCommandRequest_NavTask
 	Command       isIssueCommandRequest_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -944,7 +1192,7 @@ type IssueCommandRequest struct {
 
 func (x *IssueCommandRequest) Reset() {
 	*x = IssueCommandRequest{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1204,7 @@ func (x *IssueCommandRequest) String() string {
 func (*IssueCommandRequest) ProtoMessage() {}
 
 func (x *IssueCommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1217,7 @@ func (x *IssueCommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueCommandRequest.ProtoReflect.Descriptor instead.
 func (*IssueCommandRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{14}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *IssueCommandRequest) GetRobotId() string {
@@ -1167,6 +1415,15 @@ func (x *IssueCommandRequest) GetResetLocalMap() *v1.ResetLocalMapCommand {
 	return nil
 }
 
+func (x *IssueCommandRequest) GetNavTask() *v1.NavTaskCommand {
+	if x != nil {
+		if x, ok := x.Command.(*IssueCommandRequest_NavTask); ok {
+			return x.NavTask
+		}
+	}
+	return nil
+}
+
 type isIssueCommandRequest_Command interface {
 	isIssueCommandRequest_Command()
 }
@@ -1239,6 +1496,10 @@ type IssueCommandRequest_ResetLocalMap struct {
 	ResetLocalMap *v1.ResetLocalMapCommand `protobuf:"bytes,36,opt,name=reset_local_map,json=resetLocalMap,proto3,oneof"`
 }
 
+type IssueCommandRequest_NavTask struct {
+	NavTask *v1.NavTaskCommand `protobuf:"bytes,37,opt,name=nav_task,json=navTask,proto3,oneof"`
+}
+
 func (*IssueCommandRequest_Hold) isIssueCommandRequest_Command() {}
 
 func (*IssueCommandRequest_StopMotion) isIssueCommandRequest_Command() {}
@@ -1273,6 +1534,8 @@ func (*IssueCommandRequest_SetFrameAlignment) isIssueCommandRequest_Command() {}
 
 func (*IssueCommandRequest_ResetLocalMap) isIssueCommandRequest_Command() {}
 
+func (*IssueCommandRequest_NavTask) isIssueCommandRequest_Command() {}
+
 type IssueCommandResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Command       *CommandRecord         `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
@@ -1282,7 +1545,7 @@ type IssueCommandResponse struct {
 
 func (x *IssueCommandResponse) Reset() {
 	*x = IssueCommandResponse{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1294,7 +1557,7 @@ func (x *IssueCommandResponse) String() string {
 func (*IssueCommandResponse) ProtoMessage() {}
 
 func (x *IssueCommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1307,7 +1570,7 @@ func (x *IssueCommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueCommandResponse.ProtoReflect.Descriptor instead.
 func (*IssueCommandResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{15}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *IssueCommandResponse) GetCommand() *CommandRecord {
@@ -1327,7 +1590,7 @@ type ListCommandsRequest struct {
 
 func (x *ListCommandsRequest) Reset() {
 	*x = ListCommandsRequest{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[16]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1602,7 @@ func (x *ListCommandsRequest) String() string {
 func (*ListCommandsRequest) ProtoMessage() {}
 
 func (x *ListCommandsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[16]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1615,7 @@ func (x *ListCommandsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommandsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommandsRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{16}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListCommandsRequest) GetRobotId() string {
@@ -1378,7 +1641,7 @@ type ListCommandsResponse struct {
 
 func (x *ListCommandsResponse) Reset() {
 	*x = ListCommandsResponse{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[17]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1390,7 +1653,7 @@ func (x *ListCommandsResponse) String() string {
 func (*ListCommandsResponse) ProtoMessage() {}
 
 func (x *ListCommandsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[17]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1403,7 +1666,7 @@ func (x *ListCommandsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommandsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommandsResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{17}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListCommandsResponse) GetCommands() []*CommandRecord {
@@ -1422,7 +1685,7 @@ type WatchControlRequest struct {
 
 func (x *WatchControlRequest) Reset() {
 	*x = WatchControlRequest{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[18]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1434,7 +1697,7 @@ func (x *WatchControlRequest) String() string {
 func (*WatchControlRequest) ProtoMessage() {}
 
 func (x *WatchControlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[18]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1447,7 +1710,7 @@ func (x *WatchControlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchControlRequest.ProtoReflect.Descriptor instead.
 func (*WatchControlRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{18}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WatchControlRequest) GetRobotId() string {
@@ -1470,7 +1733,7 @@ type LeaseChange struct {
 
 func (x *LeaseChange) Reset() {
 	*x = LeaseChange{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[19]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1482,7 +1745,7 @@ func (x *LeaseChange) String() string {
 func (*LeaseChange) ProtoMessage() {}
 
 func (x *LeaseChange) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[19]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1495,7 +1758,7 @@ func (x *LeaseChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaseChange.ProtoReflect.Descriptor instead.
 func (*LeaseChange) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{19}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LeaseChange) GetRobotId() string {
@@ -1533,7 +1796,7 @@ type WatchControlResponse struct {
 
 func (x *WatchControlResponse) Reset() {
 	*x = WatchControlResponse{}
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[20]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1545,7 +1808,7 @@ func (x *WatchControlResponse) String() string {
 func (*WatchControlResponse) ProtoMessage() {}
 
 func (x *WatchControlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[20]
+	mi := &file_orgcs_api_v1_control_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1558,7 +1821,7 @@ func (x *WatchControlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchControlResponse.ProtoReflect.Descriptor instead.
 func (*WatchControlResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{20}
+	return file_orgcs_api_v1_control_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *WatchControlResponse) GetEvent() isWatchControlResponse_Event {
@@ -1622,7 +1885,7 @@ var File_orgcs_api_v1_control_service_proto protoreflect.FileDescriptor
 
 const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"\n" +
-	"\"orgcs/api/v1/control_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1aorgcs/urp/v1/command.proto\x1a\x1borgcs/urp/v1/identity.proto\"\xa7\x02\n" +
+	"\"orgcs/api/v1/control_service.proto\x12\forgcs.api.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1aorgcs/urp/v1/command.proto\x1a\x1borgcs/urp/v1/identity.proto\x1a\x16orgcs/urp/v1/nav.proto\"\xa7\x02\n" +
 	"\x05Lease\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x19\n" +
 	"\brobot_id\x18\x02 \x01(\tR\arobotId\x12\x1f\n" +
@@ -1669,7 +1932,21 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"\x12RevokeLeaseRequest\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x15\n" +
-	"\x13RevokeLeaseResponse\",\n" +
+	"\x13RevokeLeaseResponse\"h\n" +
+	"\x14TransferLeaseRequest\x12\x19\n" +
+	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x1d\n" +
+	"\n" +
+	"to_subject\x18\x02 \x01(\tR\ttoSubject\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"B\n" +
+	"\x15TransferLeaseResponse\x12)\n" +
+	"\x05lease\x18\x01 \x01(\v2\x13.orgcs.api.v1.LeaseR\x05lease\"9\n" +
+	"\x1cListEligibleOperatorsRequest\x12\x19\n" +
+	"\brobot_id\x18\x01 \x01(\tR\arobotId\"O\n" +
+	"\x10EligibleOperator\x12\x18\n" +
+	"\asubject\x18\x01 \x01(\tR\asubject\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"]\n" +
+	"\x1dListEligibleOperatorsResponse\x12<\n" +
+	"\toperators\x18\x01 \x03(\v2\x1e.orgcs.api.v1.EligibleOperatorR\toperators\",\n" +
 	"\x0fGetLeaseRequest\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\"=\n" +
 	"\x10GetLeaseResponse\x12)\n" +
@@ -1683,8 +1960,7 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x04R\bsequence\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\xcc\n" +
-	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x87\v\n" +
 	"\x13IssueCommandRequest\x12\x19\n" +
 	"\brobot_id\x18\x01 \x01(\tR\arobotId\x12\x19\n" +
 	"\blease_id\x18\x02 \x01(\tR\aleaseId\x12#\n" +
@@ -1710,7 +1986,8 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"\rset_parameter\x18! \x01(\v2!.orgcs.urp.v1.SetParameterCommandH\x00R\fsetParameter\x12Z\n" +
 	"\x13compass_calibration\x18\" \x01(\v2'.orgcs.urp.v1.CompassCalibrationCommandH\x00R\x12compassCalibration\x12X\n" +
 	"\x13set_frame_alignment\x18# \x01(\v2&.orgcs.urp.v1.SetFrameAlignmentCommandH\x00R\x11setFrameAlignment\x12L\n" +
-	"\x0freset_local_map\x18$ \x01(\v2\".orgcs.urp.v1.ResetLocalMapCommandH\x00R\rresetLocalMapB\t\n" +
+	"\x0freset_local_map\x18$ \x01(\v2\".orgcs.urp.v1.ResetLocalMapCommandH\x00R\rresetLocalMap\x129\n" +
+	"\bnav_task\x18% \x01(\v2\x1c.orgcs.urp.v1.NavTaskCommandH\x00R\anavTaskB\t\n" +
 	"\acommand\"M\n" +
 	"\x14IssueCommandResponse\x125\n" +
 	"\acommand\x18\x01 \x01(\v2\x1b.orgcs.api.v1.CommandRecordR\acommand\"F\n" +
@@ -1738,14 +2015,16 @@ const file_orgcs_api_v1_control_service_proto_rawDesc = "" +
 	"\x16COMMAND_STATUS_APPLIED\x10\x04\x12\x1b\n" +
 	"\x17COMMAND_STATUS_REJECTED\x10\x05\x12\x19\n" +
 	"\x15COMMAND_STATUS_FAILED\x10\x06\x12\x1a\n" +
-	"\x16COMMAND_STATUS_EXPIRED\x10\a2\x8c\x06\n" +
+	"\x16COMMAND_STATUS_EXPIRED\x10\a2\xd8\a\n" +
 	"\x0eControlService\x12U\n" +
 	"\fAcquireLease\x12!.orgcs.api.v1.AcquireLeaseRequest\x1a\".orgcs.api.v1.AcquireLeaseResponse\x12O\n" +
 	"\n" +
 	"RenewLease\x12\x1f.orgcs.api.v1.RenewLeaseRequest\x1a .orgcs.api.v1.RenewLeaseResponse\x12U\n" +
 	"\fReleaseLease\x12!.orgcs.api.v1.ReleaseLeaseRequest\x1a\".orgcs.api.v1.ReleaseLeaseResponse\x12R\n" +
 	"\vRevokeLease\x12 .orgcs.api.v1.RevokeLeaseRequest\x1a!.orgcs.api.v1.RevokeLeaseResponse\x12I\n" +
-	"\bGetLease\x12\x1d.orgcs.api.v1.GetLeaseRequest\x1a\x1e.orgcs.api.v1.GetLeaseResponse\x12U\n" +
+	"\bGetLease\x12\x1d.orgcs.api.v1.GetLeaseRequest\x1a\x1e.orgcs.api.v1.GetLeaseResponse\x12X\n" +
+	"\rTransferLease\x12\".orgcs.api.v1.TransferLeaseRequest\x1a#.orgcs.api.v1.TransferLeaseResponse\x12p\n" +
+	"\x15ListEligibleOperators\x12*.orgcs.api.v1.ListEligibleOperatorsRequest\x1a+.orgcs.api.v1.ListEligibleOperatorsResponse\x12U\n" +
 	"\fSendSetpoint\x12!.orgcs.api.v1.SendSetpointRequest\x1a\".orgcs.api.v1.SendSetpointResponse\x12U\n" +
 	"\fIssueCommand\x12!.orgcs.api.v1.IssueCommandRequest\x1a\".orgcs.api.v1.IssueCommandResponse\x12U\n" +
 	"\fListCommands\x12!.orgcs.api.v1.ListCommandsRequest\x1a\".orgcs.api.v1.ListCommandsResponse\x12W\n" +
@@ -1765,113 +2044,126 @@ func file_orgcs_api_v1_control_service_proto_rawDescGZIP() []byte {
 }
 
 var file_orgcs_api_v1_control_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_orgcs_api_v1_control_service_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_orgcs_api_v1_control_service_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_orgcs_api_v1_control_service_proto_goTypes = []any{
-	(CommandStatus)(0),                   // 0: orgcs.api.v1.CommandStatus
-	(*Lease)(nil),                        // 1: orgcs.api.v1.Lease
-	(*CommandRecord)(nil),                // 2: orgcs.api.v1.CommandRecord
-	(*AcquireLeaseRequest)(nil),          // 3: orgcs.api.v1.AcquireLeaseRequest
-	(*AcquireLeaseResponse)(nil),         // 4: orgcs.api.v1.AcquireLeaseResponse
-	(*RenewLeaseRequest)(nil),            // 5: orgcs.api.v1.RenewLeaseRequest
-	(*RenewLeaseResponse)(nil),           // 6: orgcs.api.v1.RenewLeaseResponse
-	(*ReleaseLeaseRequest)(nil),          // 7: orgcs.api.v1.ReleaseLeaseRequest
-	(*ReleaseLeaseResponse)(nil),         // 8: orgcs.api.v1.ReleaseLeaseResponse
-	(*RevokeLeaseRequest)(nil),           // 9: orgcs.api.v1.RevokeLeaseRequest
-	(*RevokeLeaseResponse)(nil),          // 10: orgcs.api.v1.RevokeLeaseResponse
-	(*GetLeaseRequest)(nil),              // 11: orgcs.api.v1.GetLeaseRequest
-	(*GetLeaseResponse)(nil),             // 12: orgcs.api.v1.GetLeaseResponse
-	(*SendSetpointRequest)(nil),          // 13: orgcs.api.v1.SendSetpointRequest
-	(*SendSetpointResponse)(nil),         // 14: orgcs.api.v1.SendSetpointResponse
-	(*IssueCommandRequest)(nil),          // 15: orgcs.api.v1.IssueCommandRequest
-	(*IssueCommandResponse)(nil),         // 16: orgcs.api.v1.IssueCommandResponse
-	(*ListCommandsRequest)(nil),          // 17: orgcs.api.v1.ListCommandsRequest
-	(*ListCommandsResponse)(nil),         // 18: orgcs.api.v1.ListCommandsResponse
-	(*WatchControlRequest)(nil),          // 19: orgcs.api.v1.WatchControlRequest
-	(*LeaseChange)(nil),                  // 20: orgcs.api.v1.LeaseChange
-	(*WatchControlResponse)(nil),         // 21: orgcs.api.v1.WatchControlResponse
-	(*timestamppb.Timestamp)(nil),        // 22: google.protobuf.Timestamp
-	(v1.CommandKind)(0),                  // 23: orgcs.urp.v1.CommandKind
-	(v1.RejectReason)(0),                 // 24: orgcs.urp.v1.RejectReason
-	(*v1.VelocitySetpoint)(nil),          // 25: orgcs.urp.v1.VelocitySetpoint
-	(*v1.HoldCommand)(nil),               // 26: orgcs.urp.v1.HoldCommand
-	(*v1.StopMotionCommand)(nil),         // 27: orgcs.urp.v1.StopMotionCommand
-	(*v1.SetModeCommand)(nil),            // 28: orgcs.urp.v1.SetModeCommand
-	(*v1.ArmCommand)(nil),                // 29: orgcs.urp.v1.ArmCommand
-	(*v1.DisarmCommand)(nil),             // 30: orgcs.urp.v1.DisarmCommand
-	(*v1.MissionStartCommand)(nil),       // 31: orgcs.urp.v1.MissionStartCommand
-	(*v1.MissionPauseCommand)(nil),       // 32: orgcs.urp.v1.MissionPauseCommand
-	(*v1.MissionResumeCommand)(nil),      // 33: orgcs.urp.v1.MissionResumeCommand
-	(*v1.MissionAbortCommand)(nil),       // 34: orgcs.urp.v1.MissionAbortCommand
-	(*v1.ReturnHomeCommand)(nil),         // 35: orgcs.urp.v1.ReturnHomeCommand
-	(*v1.TakeoffCommand)(nil),            // 36: orgcs.urp.v1.TakeoffCommand
-	(*v1.LandCommand)(nil),               // 37: orgcs.urp.v1.LandCommand
-	(*v1.SetOperatingModeCommand)(nil),   // 38: orgcs.urp.v1.SetOperatingModeCommand
-	(*v1.SetParameterCommand)(nil),       // 39: orgcs.urp.v1.SetParameterCommand
-	(*v1.CompassCalibrationCommand)(nil), // 40: orgcs.urp.v1.CompassCalibrationCommand
-	(*v1.SetFrameAlignmentCommand)(nil),  // 41: orgcs.urp.v1.SetFrameAlignmentCommand
-	(*v1.ResetLocalMapCommand)(nil),      // 42: orgcs.urp.v1.ResetLocalMapCommand
-	(*v1.CommandAck)(nil),                // 43: orgcs.urp.v1.CommandAck
+	(CommandStatus)(0),                    // 0: orgcs.api.v1.CommandStatus
+	(*Lease)(nil),                         // 1: orgcs.api.v1.Lease
+	(*CommandRecord)(nil),                 // 2: orgcs.api.v1.CommandRecord
+	(*AcquireLeaseRequest)(nil),           // 3: orgcs.api.v1.AcquireLeaseRequest
+	(*AcquireLeaseResponse)(nil),          // 4: orgcs.api.v1.AcquireLeaseResponse
+	(*RenewLeaseRequest)(nil),             // 5: orgcs.api.v1.RenewLeaseRequest
+	(*RenewLeaseResponse)(nil),            // 6: orgcs.api.v1.RenewLeaseResponse
+	(*ReleaseLeaseRequest)(nil),           // 7: orgcs.api.v1.ReleaseLeaseRequest
+	(*ReleaseLeaseResponse)(nil),          // 8: orgcs.api.v1.ReleaseLeaseResponse
+	(*RevokeLeaseRequest)(nil),            // 9: orgcs.api.v1.RevokeLeaseRequest
+	(*RevokeLeaseResponse)(nil),           // 10: orgcs.api.v1.RevokeLeaseResponse
+	(*TransferLeaseRequest)(nil),          // 11: orgcs.api.v1.TransferLeaseRequest
+	(*TransferLeaseResponse)(nil),         // 12: orgcs.api.v1.TransferLeaseResponse
+	(*ListEligibleOperatorsRequest)(nil),  // 13: orgcs.api.v1.ListEligibleOperatorsRequest
+	(*EligibleOperator)(nil),              // 14: orgcs.api.v1.EligibleOperator
+	(*ListEligibleOperatorsResponse)(nil), // 15: orgcs.api.v1.ListEligibleOperatorsResponse
+	(*GetLeaseRequest)(nil),               // 16: orgcs.api.v1.GetLeaseRequest
+	(*GetLeaseResponse)(nil),              // 17: orgcs.api.v1.GetLeaseResponse
+	(*SendSetpointRequest)(nil),           // 18: orgcs.api.v1.SendSetpointRequest
+	(*SendSetpointResponse)(nil),          // 19: orgcs.api.v1.SendSetpointResponse
+	(*IssueCommandRequest)(nil),           // 20: orgcs.api.v1.IssueCommandRequest
+	(*IssueCommandResponse)(nil),          // 21: orgcs.api.v1.IssueCommandResponse
+	(*ListCommandsRequest)(nil),           // 22: orgcs.api.v1.ListCommandsRequest
+	(*ListCommandsResponse)(nil),          // 23: orgcs.api.v1.ListCommandsResponse
+	(*WatchControlRequest)(nil),           // 24: orgcs.api.v1.WatchControlRequest
+	(*LeaseChange)(nil),                   // 25: orgcs.api.v1.LeaseChange
+	(*WatchControlResponse)(nil),          // 26: orgcs.api.v1.WatchControlResponse
+	(*timestamppb.Timestamp)(nil),         // 27: google.protobuf.Timestamp
+	(v1.CommandKind)(0),                   // 28: orgcs.urp.v1.CommandKind
+	(v1.RejectReason)(0),                  // 29: orgcs.urp.v1.RejectReason
+	(*v1.VelocitySetpoint)(nil),           // 30: orgcs.urp.v1.VelocitySetpoint
+	(*v1.HoldCommand)(nil),                // 31: orgcs.urp.v1.HoldCommand
+	(*v1.StopMotionCommand)(nil),          // 32: orgcs.urp.v1.StopMotionCommand
+	(*v1.SetModeCommand)(nil),             // 33: orgcs.urp.v1.SetModeCommand
+	(*v1.ArmCommand)(nil),                 // 34: orgcs.urp.v1.ArmCommand
+	(*v1.DisarmCommand)(nil),              // 35: orgcs.urp.v1.DisarmCommand
+	(*v1.MissionStartCommand)(nil),        // 36: orgcs.urp.v1.MissionStartCommand
+	(*v1.MissionPauseCommand)(nil),        // 37: orgcs.urp.v1.MissionPauseCommand
+	(*v1.MissionResumeCommand)(nil),       // 38: orgcs.urp.v1.MissionResumeCommand
+	(*v1.MissionAbortCommand)(nil),        // 39: orgcs.urp.v1.MissionAbortCommand
+	(*v1.ReturnHomeCommand)(nil),          // 40: orgcs.urp.v1.ReturnHomeCommand
+	(*v1.TakeoffCommand)(nil),             // 41: orgcs.urp.v1.TakeoffCommand
+	(*v1.LandCommand)(nil),                // 42: orgcs.urp.v1.LandCommand
+	(*v1.SetOperatingModeCommand)(nil),    // 43: orgcs.urp.v1.SetOperatingModeCommand
+	(*v1.SetParameterCommand)(nil),        // 44: orgcs.urp.v1.SetParameterCommand
+	(*v1.CompassCalibrationCommand)(nil),  // 45: orgcs.urp.v1.CompassCalibrationCommand
+	(*v1.SetFrameAlignmentCommand)(nil),   // 46: orgcs.urp.v1.SetFrameAlignmentCommand
+	(*v1.ResetLocalMapCommand)(nil),       // 47: orgcs.urp.v1.ResetLocalMapCommand
+	(*v1.NavTaskCommand)(nil),             // 48: orgcs.urp.v1.NavTaskCommand
+	(*v1.CommandAck)(nil),                 // 49: orgcs.urp.v1.CommandAck
 }
 var file_orgcs_api_v1_control_service_proto_depIdxs = []int32{
-	22, // 0: orgcs.api.v1.Lease.acquired_at:type_name -> google.protobuf.Timestamp
-	22, // 1: orgcs.api.v1.Lease.expires_at:type_name -> google.protobuf.Timestamp
-	23, // 2: orgcs.api.v1.CommandRecord.kind:type_name -> orgcs.urp.v1.CommandKind
+	27, // 0: orgcs.api.v1.Lease.acquired_at:type_name -> google.protobuf.Timestamp
+	27, // 1: orgcs.api.v1.Lease.expires_at:type_name -> google.protobuf.Timestamp
+	28, // 2: orgcs.api.v1.CommandRecord.kind:type_name -> orgcs.urp.v1.CommandKind
 	0,  // 3: orgcs.api.v1.CommandRecord.status:type_name -> orgcs.api.v1.CommandStatus
-	24, // 4: orgcs.api.v1.CommandRecord.reject_reason:type_name -> orgcs.urp.v1.RejectReason
-	22, // 5: orgcs.api.v1.CommandRecord.issued_at:type_name -> google.protobuf.Timestamp
-	22, // 6: orgcs.api.v1.CommandRecord.expires_at:type_name -> google.protobuf.Timestamp
-	22, // 7: orgcs.api.v1.CommandRecord.completed_at:type_name -> google.protobuf.Timestamp
+	29, // 4: orgcs.api.v1.CommandRecord.reject_reason:type_name -> orgcs.urp.v1.RejectReason
+	27, // 5: orgcs.api.v1.CommandRecord.issued_at:type_name -> google.protobuf.Timestamp
+	27, // 6: orgcs.api.v1.CommandRecord.expires_at:type_name -> google.protobuf.Timestamp
+	27, // 7: orgcs.api.v1.CommandRecord.completed_at:type_name -> google.protobuf.Timestamp
 	1,  // 8: orgcs.api.v1.AcquireLeaseResponse.lease:type_name -> orgcs.api.v1.Lease
 	1,  // 9: orgcs.api.v1.RenewLeaseResponse.lease:type_name -> orgcs.api.v1.Lease
-	1,  // 10: orgcs.api.v1.GetLeaseResponse.lease:type_name -> orgcs.api.v1.Lease
-	25, // 11: orgcs.api.v1.SendSetpointRequest.setpoint:type_name -> orgcs.urp.v1.VelocitySetpoint
-	22, // 12: orgcs.api.v1.SendSetpointResponse.expires_at:type_name -> google.protobuf.Timestamp
-	26, // 13: orgcs.api.v1.IssueCommandRequest.hold:type_name -> orgcs.urp.v1.HoldCommand
-	27, // 14: orgcs.api.v1.IssueCommandRequest.stop_motion:type_name -> orgcs.urp.v1.StopMotionCommand
-	28, // 15: orgcs.api.v1.IssueCommandRequest.set_mode:type_name -> orgcs.urp.v1.SetModeCommand
-	29, // 16: orgcs.api.v1.IssueCommandRequest.arm:type_name -> orgcs.urp.v1.ArmCommand
-	30, // 17: orgcs.api.v1.IssueCommandRequest.disarm:type_name -> orgcs.urp.v1.DisarmCommand
-	31, // 18: orgcs.api.v1.IssueCommandRequest.mission_start:type_name -> orgcs.urp.v1.MissionStartCommand
-	32, // 19: orgcs.api.v1.IssueCommandRequest.mission_pause:type_name -> orgcs.urp.v1.MissionPauseCommand
-	33, // 20: orgcs.api.v1.IssueCommandRequest.mission_resume:type_name -> orgcs.urp.v1.MissionResumeCommand
-	34, // 21: orgcs.api.v1.IssueCommandRequest.mission_abort:type_name -> orgcs.urp.v1.MissionAbortCommand
-	35, // 22: orgcs.api.v1.IssueCommandRequest.return_home:type_name -> orgcs.urp.v1.ReturnHomeCommand
-	36, // 23: orgcs.api.v1.IssueCommandRequest.takeoff:type_name -> orgcs.urp.v1.TakeoffCommand
-	37, // 24: orgcs.api.v1.IssueCommandRequest.land:type_name -> orgcs.urp.v1.LandCommand
-	38, // 25: orgcs.api.v1.IssueCommandRequest.set_operating_mode:type_name -> orgcs.urp.v1.SetOperatingModeCommand
-	39, // 26: orgcs.api.v1.IssueCommandRequest.set_parameter:type_name -> orgcs.urp.v1.SetParameterCommand
-	40, // 27: orgcs.api.v1.IssueCommandRequest.compass_calibration:type_name -> orgcs.urp.v1.CompassCalibrationCommand
-	41, // 28: orgcs.api.v1.IssueCommandRequest.set_frame_alignment:type_name -> orgcs.urp.v1.SetFrameAlignmentCommand
-	42, // 29: orgcs.api.v1.IssueCommandRequest.reset_local_map:type_name -> orgcs.urp.v1.ResetLocalMapCommand
-	2,  // 30: orgcs.api.v1.IssueCommandResponse.command:type_name -> orgcs.api.v1.CommandRecord
-	2,  // 31: orgcs.api.v1.ListCommandsResponse.commands:type_name -> orgcs.api.v1.CommandRecord
-	1,  // 32: orgcs.api.v1.LeaseChange.lease:type_name -> orgcs.api.v1.Lease
-	20, // 33: orgcs.api.v1.WatchControlResponse.lease:type_name -> orgcs.api.v1.LeaseChange
-	2,  // 34: orgcs.api.v1.WatchControlResponse.command:type_name -> orgcs.api.v1.CommandRecord
-	43, // 35: orgcs.api.v1.WatchControlResponse.setpoint_rejected:type_name -> orgcs.urp.v1.CommandAck
-	3,  // 36: orgcs.api.v1.ControlService.AcquireLease:input_type -> orgcs.api.v1.AcquireLeaseRequest
-	5,  // 37: orgcs.api.v1.ControlService.RenewLease:input_type -> orgcs.api.v1.RenewLeaseRequest
-	7,  // 38: orgcs.api.v1.ControlService.ReleaseLease:input_type -> orgcs.api.v1.ReleaseLeaseRequest
-	9,  // 39: orgcs.api.v1.ControlService.RevokeLease:input_type -> orgcs.api.v1.RevokeLeaseRequest
-	11, // 40: orgcs.api.v1.ControlService.GetLease:input_type -> orgcs.api.v1.GetLeaseRequest
-	13, // 41: orgcs.api.v1.ControlService.SendSetpoint:input_type -> orgcs.api.v1.SendSetpointRequest
-	15, // 42: orgcs.api.v1.ControlService.IssueCommand:input_type -> orgcs.api.v1.IssueCommandRequest
-	17, // 43: orgcs.api.v1.ControlService.ListCommands:input_type -> orgcs.api.v1.ListCommandsRequest
-	19, // 44: orgcs.api.v1.ControlService.WatchControl:input_type -> orgcs.api.v1.WatchControlRequest
-	4,  // 45: orgcs.api.v1.ControlService.AcquireLease:output_type -> orgcs.api.v1.AcquireLeaseResponse
-	6,  // 46: orgcs.api.v1.ControlService.RenewLease:output_type -> orgcs.api.v1.RenewLeaseResponse
-	8,  // 47: orgcs.api.v1.ControlService.ReleaseLease:output_type -> orgcs.api.v1.ReleaseLeaseResponse
-	10, // 48: orgcs.api.v1.ControlService.RevokeLease:output_type -> orgcs.api.v1.RevokeLeaseResponse
-	12, // 49: orgcs.api.v1.ControlService.GetLease:output_type -> orgcs.api.v1.GetLeaseResponse
-	14, // 50: orgcs.api.v1.ControlService.SendSetpoint:output_type -> orgcs.api.v1.SendSetpointResponse
-	16, // 51: orgcs.api.v1.ControlService.IssueCommand:output_type -> orgcs.api.v1.IssueCommandResponse
-	18, // 52: orgcs.api.v1.ControlService.ListCommands:output_type -> orgcs.api.v1.ListCommandsResponse
-	21, // 53: orgcs.api.v1.ControlService.WatchControl:output_type -> orgcs.api.v1.WatchControlResponse
-	45, // [45:54] is the sub-list for method output_type
-	36, // [36:45] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	1,  // 10: orgcs.api.v1.TransferLeaseResponse.lease:type_name -> orgcs.api.v1.Lease
+	14, // 11: orgcs.api.v1.ListEligibleOperatorsResponse.operators:type_name -> orgcs.api.v1.EligibleOperator
+	1,  // 12: orgcs.api.v1.GetLeaseResponse.lease:type_name -> orgcs.api.v1.Lease
+	30, // 13: orgcs.api.v1.SendSetpointRequest.setpoint:type_name -> orgcs.urp.v1.VelocitySetpoint
+	27, // 14: orgcs.api.v1.SendSetpointResponse.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 15: orgcs.api.v1.IssueCommandRequest.hold:type_name -> orgcs.urp.v1.HoldCommand
+	32, // 16: orgcs.api.v1.IssueCommandRequest.stop_motion:type_name -> orgcs.urp.v1.StopMotionCommand
+	33, // 17: orgcs.api.v1.IssueCommandRequest.set_mode:type_name -> orgcs.urp.v1.SetModeCommand
+	34, // 18: orgcs.api.v1.IssueCommandRequest.arm:type_name -> orgcs.urp.v1.ArmCommand
+	35, // 19: orgcs.api.v1.IssueCommandRequest.disarm:type_name -> orgcs.urp.v1.DisarmCommand
+	36, // 20: orgcs.api.v1.IssueCommandRequest.mission_start:type_name -> orgcs.urp.v1.MissionStartCommand
+	37, // 21: orgcs.api.v1.IssueCommandRequest.mission_pause:type_name -> orgcs.urp.v1.MissionPauseCommand
+	38, // 22: orgcs.api.v1.IssueCommandRequest.mission_resume:type_name -> orgcs.urp.v1.MissionResumeCommand
+	39, // 23: orgcs.api.v1.IssueCommandRequest.mission_abort:type_name -> orgcs.urp.v1.MissionAbortCommand
+	40, // 24: orgcs.api.v1.IssueCommandRequest.return_home:type_name -> orgcs.urp.v1.ReturnHomeCommand
+	41, // 25: orgcs.api.v1.IssueCommandRequest.takeoff:type_name -> orgcs.urp.v1.TakeoffCommand
+	42, // 26: orgcs.api.v1.IssueCommandRequest.land:type_name -> orgcs.urp.v1.LandCommand
+	43, // 27: orgcs.api.v1.IssueCommandRequest.set_operating_mode:type_name -> orgcs.urp.v1.SetOperatingModeCommand
+	44, // 28: orgcs.api.v1.IssueCommandRequest.set_parameter:type_name -> orgcs.urp.v1.SetParameterCommand
+	45, // 29: orgcs.api.v1.IssueCommandRequest.compass_calibration:type_name -> orgcs.urp.v1.CompassCalibrationCommand
+	46, // 30: orgcs.api.v1.IssueCommandRequest.set_frame_alignment:type_name -> orgcs.urp.v1.SetFrameAlignmentCommand
+	47, // 31: orgcs.api.v1.IssueCommandRequest.reset_local_map:type_name -> orgcs.urp.v1.ResetLocalMapCommand
+	48, // 32: orgcs.api.v1.IssueCommandRequest.nav_task:type_name -> orgcs.urp.v1.NavTaskCommand
+	2,  // 33: orgcs.api.v1.IssueCommandResponse.command:type_name -> orgcs.api.v1.CommandRecord
+	2,  // 34: orgcs.api.v1.ListCommandsResponse.commands:type_name -> orgcs.api.v1.CommandRecord
+	1,  // 35: orgcs.api.v1.LeaseChange.lease:type_name -> orgcs.api.v1.Lease
+	25, // 36: orgcs.api.v1.WatchControlResponse.lease:type_name -> orgcs.api.v1.LeaseChange
+	2,  // 37: orgcs.api.v1.WatchControlResponse.command:type_name -> orgcs.api.v1.CommandRecord
+	49, // 38: orgcs.api.v1.WatchControlResponse.setpoint_rejected:type_name -> orgcs.urp.v1.CommandAck
+	3,  // 39: orgcs.api.v1.ControlService.AcquireLease:input_type -> orgcs.api.v1.AcquireLeaseRequest
+	5,  // 40: orgcs.api.v1.ControlService.RenewLease:input_type -> orgcs.api.v1.RenewLeaseRequest
+	7,  // 41: orgcs.api.v1.ControlService.ReleaseLease:input_type -> orgcs.api.v1.ReleaseLeaseRequest
+	9,  // 42: orgcs.api.v1.ControlService.RevokeLease:input_type -> orgcs.api.v1.RevokeLeaseRequest
+	16, // 43: orgcs.api.v1.ControlService.GetLease:input_type -> orgcs.api.v1.GetLeaseRequest
+	11, // 44: orgcs.api.v1.ControlService.TransferLease:input_type -> orgcs.api.v1.TransferLeaseRequest
+	13, // 45: orgcs.api.v1.ControlService.ListEligibleOperators:input_type -> orgcs.api.v1.ListEligibleOperatorsRequest
+	18, // 46: orgcs.api.v1.ControlService.SendSetpoint:input_type -> orgcs.api.v1.SendSetpointRequest
+	20, // 47: orgcs.api.v1.ControlService.IssueCommand:input_type -> orgcs.api.v1.IssueCommandRequest
+	22, // 48: orgcs.api.v1.ControlService.ListCommands:input_type -> orgcs.api.v1.ListCommandsRequest
+	24, // 49: orgcs.api.v1.ControlService.WatchControl:input_type -> orgcs.api.v1.WatchControlRequest
+	4,  // 50: orgcs.api.v1.ControlService.AcquireLease:output_type -> orgcs.api.v1.AcquireLeaseResponse
+	6,  // 51: orgcs.api.v1.ControlService.RenewLease:output_type -> orgcs.api.v1.RenewLeaseResponse
+	8,  // 52: orgcs.api.v1.ControlService.ReleaseLease:output_type -> orgcs.api.v1.ReleaseLeaseResponse
+	10, // 53: orgcs.api.v1.ControlService.RevokeLease:output_type -> orgcs.api.v1.RevokeLeaseResponse
+	17, // 54: orgcs.api.v1.ControlService.GetLease:output_type -> orgcs.api.v1.GetLeaseResponse
+	12, // 55: orgcs.api.v1.ControlService.TransferLease:output_type -> orgcs.api.v1.TransferLeaseResponse
+	15, // 56: orgcs.api.v1.ControlService.ListEligibleOperators:output_type -> orgcs.api.v1.ListEligibleOperatorsResponse
+	19, // 57: orgcs.api.v1.ControlService.SendSetpoint:output_type -> orgcs.api.v1.SendSetpointResponse
+	21, // 58: orgcs.api.v1.ControlService.IssueCommand:output_type -> orgcs.api.v1.IssueCommandResponse
+	23, // 59: orgcs.api.v1.ControlService.ListCommands:output_type -> orgcs.api.v1.ListCommandsResponse
+	26, // 60: orgcs.api.v1.ControlService.WatchControl:output_type -> orgcs.api.v1.WatchControlResponse
+	50, // [50:61] is the sub-list for method output_type
+	39, // [39:50] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_api_v1_control_service_proto_init() }
@@ -1879,7 +2171,7 @@ func file_orgcs_api_v1_control_service_proto_init() {
 	if File_orgcs_api_v1_control_service_proto != nil {
 		return
 	}
-	file_orgcs_api_v1_control_service_proto_msgTypes[14].OneofWrappers = []any{
+	file_orgcs_api_v1_control_service_proto_msgTypes[19].OneofWrappers = []any{
 		(*IssueCommandRequest_Hold)(nil),
 		(*IssueCommandRequest_StopMotion)(nil),
 		(*IssueCommandRequest_SetMode)(nil),
@@ -1897,8 +2189,9 @@ func file_orgcs_api_v1_control_service_proto_init() {
 		(*IssueCommandRequest_CompassCalibration)(nil),
 		(*IssueCommandRequest_SetFrameAlignment)(nil),
 		(*IssueCommandRequest_ResetLocalMap)(nil),
+		(*IssueCommandRequest_NavTask)(nil),
 	}
-	file_orgcs_api_v1_control_service_proto_msgTypes[20].OneofWrappers = []any{
+	file_orgcs_api_v1_control_service_proto_msgTypes[25].OneofWrappers = []any{
 		(*WatchControlResponse_Lease)(nil),
 		(*WatchControlResponse_Command)(nil),
 		(*WatchControlResponse_SetpointRejected)(nil),
@@ -1909,7 +2202,7 @@ func file_orgcs_api_v1_control_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_api_v1_control_service_proto_rawDesc), len(file_orgcs_api_v1_control_service_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   21,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

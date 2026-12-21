@@ -190,9 +190,10 @@ type Adapter struct {
 	ident  *urpv1.RobotIdentity
 	caps   *urpv1.CapabilitySet
 
-	mu  sync.Mutex
-	now func() time.Time
-	v   vehicle
+	mu      sync.Mutex
+	now     func() time.Time
+	started time.Time
+	v       vehicle
 	// node is the open link (nil between reconnects); only mission.go
 	// writes through it, and only with ControlMission.
 	node *gomavlib.Node
@@ -211,6 +212,7 @@ type Adapter struct {
 	ev         evState
 	manual     manualAuthority
 	velocity   nominalVelocity
+	reverse    onboardReverse
 	holdLogged bool
 }
 
@@ -237,6 +239,7 @@ type vehicle struct {
 	gpsAt        time.Time
 	gpsCount     int
 	gpsGoodSince time.Time
+	gpsBadSince  time.Time
 
 	roll, pitch, yaw float64 // NED/FRD (rad)
 	p, q, r          float64 // FRD body rates (rad/s)
@@ -256,6 +259,9 @@ type vehicle struct {
 	// selected is the operating mode chosen on the web; MANUAL
 	// from the RC switches overrides it.
 	selected urpv1.OperatingMode
+	// selectSeq counts selections made through selectWebOperatingMode: a robot-side reverse restores
+	// the mode only when nobody else selected one meanwhile.
+	selectSeq uint64
 	// RC-manual takeover state (mission.go): last attempt, window after the
 	// selector was flipped to manual, and the previous selector reading.
 	lastTakeover  time.Time
@@ -283,6 +289,7 @@ func New(cfg Config) *Adapter {
 		inbox:    make(chan message.Message, 64),
 		logInbox: make(chan message.Message, 512),
 		now:      time.Now,
+		started:  time.Now(),
 		v:        vehicle{battPct: -1},
 		ident: &urpv1.RobotIdentity{
 			RobotId: cfg.RobotID, DisplayName: cfg.DisplayName, VehicleType: cfg.VehicleType,
@@ -609,8 +616,14 @@ func (a *Adapter) Handle(sysID, compID uint8, msg message.Message) {
 		if a.navEnabled() {
 			if !goodGPS(m) {
 				v.gpsGoodSince = time.Time{}
-			} else if v.gpsGoodSince.IsZero() || now.Sub(v.gpsAt) > 2*time.Second {
-				v.gpsGoodSince = now
+				if v.gpsBadSince.IsZero() {
+					v.gpsBadSince = now
+				}
+			} else {
+				if v.gpsGoodSince.IsZero() || now.Sub(v.gpsAt) > 2*time.Second {
+					v.gpsGoodSince = now
+				}
+				v.gpsBadSince = time.Time{}
 			}
 		}
 		v.fixType, v.sats, v.gpsAt = m.FixType, m.SatellitesVisible, now
@@ -694,6 +707,7 @@ func (a *Adapter) onHeartbeat(hb *common.MessageHeartbeat, now time.Time) {
 			a.resetNavigation()
 		}
 		v.params.attempts = 0 // (re)connected: read the tuning parameters again
+		v.params.failsafe = nil
 		if !first {
 			a.emit(urpv1.Severity_SEVERITY_INFO, "autopilot.link_restored", "autopilot heartbeat restored", nil)
 		}
@@ -914,7 +928,7 @@ func (a *Adapter) Health() *urpv1.HealthReport {
 		statuses = append(statuses, a.navigationHealth())
 	}
 	return &urpv1.HealthReport{
-		Link:     &urpv1.LinkMetrics{LinkType: "mavlink"},
+		Link:     &urpv1.LinkMetrics{LinkType: "mavlink", LostLink: &urpv1.LostLinkInfo{Px4Params: a.failsafeParams()}},
 		Adapters: statuses,
 		Sensors:  []*urpv1.SensorHealth{gps, heartbeat, battery},
 	}

@@ -45,6 +45,9 @@ const (
 	TeamServiceTranscribeProcedure = "/orgcs.api.v1.TeamService/Transcribe"
 	// TeamServicePostEventProcedure is the fully-qualified name of the TeamService's PostEvent RPC.
 	TeamServicePostEventProcedure = "/orgcs.api.v1.TeamService/PostEvent"
+	// TeamServiceRecordApprovalProcedure is the fully-qualified name of the TeamService's
+	// RecordApproval RPC.
+	TeamServiceRecordApprovalProcedure = "/orgcs.api.v1.TeamService/RecordApproval"
 	// TeamServiceGetCatalogProcedure is the fully-qualified name of the TeamService's GetCatalog RPC.
 	TeamServiceGetCatalogProcedure = "/orgcs.api.v1.TeamService/GetCatalog"
 )
@@ -59,6 +62,9 @@ type TeamServiceClient interface {
 	// Speech to text only: the transcript is shown to the user, never acted on directly.
 	Transcribe(context.Context, *connect.Request[v1.TranscribeRequest]) (*connect.Response[v1.TranscribeResponse], error)
 	PostEvent(context.Context, *connect.Request[v1.PostEventRequest]) (*connect.Response[v1.PostEventResponse], error)
+	// Audit only: records that the caller approved a proposed plan (audit action
+	// team.plan.approve). It does not start anything and does not touch the coordinator.
+	RecordApproval(context.Context, *connect.Request[v1.RecordApprovalRequest]) (*connect.Response[v1.RecordApprovalResponse], error)
 	// Every tool and skill the coordinator has, for the explanation view.
 	GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error)
 }
@@ -98,6 +104,12 @@ func NewTeamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(teamServiceMethods.ByName("PostEvent")),
 			connect.WithClientOptions(opts...),
 		),
+		recordApproval: connect.NewClient[v1.RecordApprovalRequest, v1.RecordApprovalResponse](
+			httpClient,
+			baseURL+TeamServiceRecordApprovalProcedure,
+			connect.WithSchema(teamServiceMethods.ByName("RecordApproval")),
+			connect.WithClientOptions(opts...),
+		),
 		getCatalog: connect.NewClient[v1.GetCatalogRequest, v1.GetCatalogResponse](
 			httpClient,
 			baseURL+TeamServiceGetCatalogProcedure,
@@ -109,11 +121,12 @@ func NewTeamServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // teamServiceClient implements TeamServiceClient.
 type teamServiceClient struct {
-	interpret    *connect.Client[v1.InterpretRequest, v1.InterpretResponse]
-	startSession *connect.Client[v1.StartSessionRequest, v1.StartSessionResponse]
-	transcribe   *connect.Client[v1.TranscribeRequest, v1.TranscribeResponse]
-	postEvent    *connect.Client[v1.PostEventRequest, v1.PostEventResponse]
-	getCatalog   *connect.Client[v1.GetCatalogRequest, v1.GetCatalogResponse]
+	interpret      *connect.Client[v1.InterpretRequest, v1.InterpretResponse]
+	startSession   *connect.Client[v1.StartSessionRequest, v1.StartSessionResponse]
+	transcribe     *connect.Client[v1.TranscribeRequest, v1.TranscribeResponse]
+	postEvent      *connect.Client[v1.PostEventRequest, v1.PostEventResponse]
+	recordApproval *connect.Client[v1.RecordApprovalRequest, v1.RecordApprovalResponse]
+	getCatalog     *connect.Client[v1.GetCatalogRequest, v1.GetCatalogResponse]
 }
 
 // Interpret calls orgcs.api.v1.TeamService.Interpret.
@@ -136,6 +149,11 @@ func (c *teamServiceClient) PostEvent(ctx context.Context, req *connect.Request[
 	return c.postEvent.CallUnary(ctx, req)
 }
 
+// RecordApproval calls orgcs.api.v1.TeamService.RecordApproval.
+func (c *teamServiceClient) RecordApproval(ctx context.Context, req *connect.Request[v1.RecordApprovalRequest]) (*connect.Response[v1.RecordApprovalResponse], error) {
+	return c.recordApproval.CallUnary(ctx, req)
+}
+
 // GetCatalog calls orgcs.api.v1.TeamService.GetCatalog.
 func (c *teamServiceClient) GetCatalog(ctx context.Context, req *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error) {
 	return c.getCatalog.CallUnary(ctx, req)
@@ -151,6 +169,9 @@ type TeamServiceHandler interface {
 	// Speech to text only: the transcript is shown to the user, never acted on directly.
 	Transcribe(context.Context, *connect.Request[v1.TranscribeRequest]) (*connect.Response[v1.TranscribeResponse], error)
 	PostEvent(context.Context, *connect.Request[v1.PostEventRequest]) (*connect.Response[v1.PostEventResponse], error)
+	// Audit only: records that the caller approved a proposed plan (audit action
+	// team.plan.approve). It does not start anything and does not touch the coordinator.
+	RecordApproval(context.Context, *connect.Request[v1.RecordApprovalRequest]) (*connect.Response[v1.RecordApprovalResponse], error)
 	// Every tool and skill the coordinator has, for the explanation view.
 	GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error)
 }
@@ -186,6 +207,12 @@ func NewTeamServiceHandler(svc TeamServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(teamServiceMethods.ByName("PostEvent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	teamServiceRecordApprovalHandler := connect.NewUnaryHandler(
+		TeamServiceRecordApprovalProcedure,
+		svc.RecordApproval,
+		connect.WithSchema(teamServiceMethods.ByName("RecordApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
 	teamServiceGetCatalogHandler := connect.NewUnaryHandler(
 		TeamServiceGetCatalogProcedure,
 		svc.GetCatalog,
@@ -202,6 +229,8 @@ func NewTeamServiceHandler(svc TeamServiceHandler, opts ...connect.HandlerOption
 			teamServiceTranscribeHandler.ServeHTTP(w, r)
 		case TeamServicePostEventProcedure:
 			teamServicePostEventHandler.ServeHTTP(w, r)
+		case TeamServiceRecordApprovalProcedure:
+			teamServiceRecordApprovalHandler.ServeHTTP(w, r)
 		case TeamServiceGetCatalogProcedure:
 			teamServiceGetCatalogHandler.ServeHTTP(w, r)
 		default:
@@ -227,6 +256,10 @@ func (UnimplementedTeamServiceHandler) Transcribe(context.Context, *connect.Requ
 
 func (UnimplementedTeamServiceHandler) PostEvent(context.Context, *connect.Request[v1.PostEventRequest]) (*connect.Response[v1.PostEventResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TeamService.PostEvent is not implemented"))
+}
+
+func (UnimplementedTeamServiceHandler) RecordApproval(context.Context, *connect.Request[v1.RecordApprovalRequest]) (*connect.Response[v1.RecordApprovalResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orgcs.api.v1.TeamService.RecordApproval is not implemented"))
 }
 
 func (UnimplementedTeamServiceHandler) GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error) {

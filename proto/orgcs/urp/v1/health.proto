@@ -13,6 +13,30 @@ message LinkMetrics {
   optional double rssi_dbm = 4;
   optional double tx_bytes_per_s = 5;
   optional double rx_bytes_per_s = 6;
+  // Network interface carrying the route to the server (e.g. "wlan0"), and for
+  // wifi the SSID. Empty = unknown. A phone hotspot joined over wifi is "wifi".
+  string interface_name = 7;
+  string network_name = 8;
+  // What the vehicle does when the GCS link is lost. Unset when not reported.
+  LostLinkInfo lost_link = 9;
+}
+
+// One PX4 failsafe parameter: raw value plus a human label decoded from the
+// PX4 1.14 parameter reference.
+message FailsafeParam {
+  string name = 1;
+  double value = 2;
+  string label = 3;
+}
+
+message LostLinkInfo {
+  // The edge agent's own reaction to losing its server (NATS) connection.
+  string edge_action = 1; // "hold"
+  // Delay before the edge acts; 0 = immediately on disconnect.
+  uint32 edge_timeout_ms = 2;
+  string edge_description = 3;
+  // Autopilot data-link / RC-loss failsafe parameters, only those PX4 answered.
+  repeated FailsafeParam px4_params = 4;
 }
 
 message AdapterStatus {

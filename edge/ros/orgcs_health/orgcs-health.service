@@ -1,0 +1,13 @@
+[Unit]
+Description=ORGCS NUC self-checks for the edge health report
+After=network.target
+
+[Service]
+User=ansl
+EnvironmentFile=-/etc/orgcs/health.env
+ExecStart=/usr/bin/python3 /opt/orgcs/health/orgcs_health.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

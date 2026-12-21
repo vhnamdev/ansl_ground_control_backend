@@ -560,3 +560,17 @@ func TestCompassCalibration(t *testing.T) {
 		t.Fatalf("start while armed: %+v", res)
 	}
 }
+
+func TestCancelledRollingUploadPreservesStoredMission(t *testing.T) {
+	a := New(Config{Control: ControlMission})
+	stored := &missionState{m: &urpv1.Mission{MissionId: "old"}, sum: "old-checksum"}
+	a.mis = stored
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := a.StoreOnboardMission(ctx, &urpv1.Mission{}, "new"); err == nil {
+		t.Fatal("cancelled upload accepted")
+	}
+	if a.mis != stored {
+		t.Fatal("cancelled upload discarded the stored mission")
+	}
+}

@@ -238,6 +238,9 @@ services:
     environment:
       <<: *service-env
       ORGCS_COORDINATOR_URL: ${ORGCS_COORDINATOR_URL:-http://host.docker.internal:8095}
+      # TransferLease / ListEligibleOperators check the target operator's role (fails closed without these).
+      ORGCS_KEYCLOAK_ADMIN_URL: http://keycloak:8080
+      ORGCS_KEYCLOAK_ADMIN_CLIENT_SECRET: ${ORGCS_KEYCLOAK_ADMIN_CLIENT_SECRET}
       OTEL_SERVICE_NAME: orgcs-control
       ORGCS_NATS_USER: svc-control
       ORGCS_NATS_PASSWORD: ${ORGCS_NATS_CONTROL_PASSWORD}

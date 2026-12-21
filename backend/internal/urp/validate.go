@@ -103,6 +103,11 @@ func ValidateState(s *urpv1.RobotState, subjectRobotID string) error {
 	if err := CheckFinite(s); err != nil {
 		return err
 	}
+	if p := s.GetNavProgress(); p != nil {
+		if err := ValidateNavProgress(p); err != nil {
+			return err
+		}
+	}
 	if s.GetPositionValid() {
 		if s.GetPosition() == nil {
 			return invalid("position_valid without position")
@@ -206,6 +211,9 @@ func ValidateEvent(e *urpv1.RobotEvent, subjectRobotID string) error {
 	}
 	if e.GetEventId() == "" || e.GetCode() == "" {
 		return invalid("event_id and code are required")
+	}
+	if r := e.GetNavRequest(); r != nil {
+		return ValidateNavRequest(r)
 	}
 	return nil
 }

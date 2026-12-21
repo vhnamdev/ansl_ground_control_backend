@@ -13,15 +13,15 @@ from tests.v2_rig import AREA, DET, TEAM, harness, robots
 
 class Registry(unittest.TestCase):
     def test_tools_declared(self):
-        self.assertEqual(set(REGISTRY), {'get_team', 'get_robot', 'list_detections', 'get_area', 'estimate_eta', 'nearest',
-                                         'scout_area', 'survey_area', 'go_to', 'hold', 'return_home', 'stop'})
+        self.assertEqual(set(REGISTRY), {'check_gap', 'get_team', 'get_robot', 'list_detections', 'get_area', 'estimate_eta', 'nearest',
+                                         'scout_area', 'survey_area', 'go_to', 'hold', 'return_home', 'stop', 'explore', 'takeoff', 'land', 'pause_mission', 'resume_mission', 'orbit', 'spiral_search', 'patrol', 'deliver'})
         for t in REGISTRY.values():
             self.assertIn(t.permission, (READ, PROPOSE, STOP))
             self.assertTrue(t.description and t.params['type'] == 'object')
             self.assertEqual(set(t.phrases), {'vi', 'en', 'ko'}, t.name)
             self.assertTrue(all(t.phrases[k] for k in ('vi', 'en', 'ko')))
         self.assertEqual({n for n, t in REGISTRY.items() if t.permission == PROPOSE},
-                         {'scout_area', 'survey_area', 'go_to', 'hold', 'return_home'})
+                         {'scout_area', 'survey_area', 'go_to', 'hold', 'return_home', 'explore', 'check_gap', 'takeoff', 'land', 'pause_mission', 'resume_mission', 'orbit', 'spiral_search', 'patrol', 'deliver'})
 
     def test_generate_pulls_phrases(self):
         spec = importlib.util.spec_from_file_location('gen', Path(__file__).resolve().parents[1] / 'training/team/generate.py')

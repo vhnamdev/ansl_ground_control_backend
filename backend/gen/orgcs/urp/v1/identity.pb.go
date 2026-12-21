@@ -52,6 +52,7 @@ const (
 	// Align the robot's SLAM frame to a shared team frame (SetFrameAlignmentCommand). Disarmed only.
 	CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT CommandKind = 17
 	CommandKind_COMMAND_KIND_RESET_LOCAL_MAP     CommandKind = 18
+	CommandKind_COMMAND_KIND_NAV_TASK            CommandKind = 19
 )
 
 // Enum value maps for CommandKind.
@@ -76,6 +77,7 @@ var (
 		16: "COMMAND_KIND_COMPASS_CALIBRATION",
 		17: "COMMAND_KIND_SET_FRAME_ALIGNMENT",
 		18: "COMMAND_KIND_RESET_LOCAL_MAP",
+		19: "COMMAND_KIND_NAV_TASK",
 	}
 	CommandKind_value = map[string]int32{
 		"COMMAND_KIND_UNSPECIFIED":         0,
@@ -97,6 +99,7 @@ var (
 		"COMMAND_KIND_COMPASS_CALIBRATION": 16,
 		"COMMAND_KIND_SET_FRAME_ALIGNMENT": 17,
 		"COMMAND_KIND_RESET_LOCAL_MAP":     18,
+		"COMMAND_KIND_NAV_TASK":            19,
 	}
 )
 
@@ -1161,7 +1164,7 @@ const file_orgcs_urp_v1_identity_proto_rawDesc = "" +
 	"\bidentity\x18\x02 \x01(\v2\x1b.orgcs.urp.v1.RobotIdentityR\bidentity\x12?\n" +
 	"\fcapabilities\x18\x03 \x01(\v2\x1b.orgcs.urp.v1.CapabilitySetR\fcapabilities\x124\n" +
 	"\x17agent_boot_time_unix_ns\x18\x04 \x01(\x03R\x13agentBootTimeUnixNs\x126\n" +
-	"\x17applied_config_revision\x18\x05 \x01(\x04R\x15appliedConfigRevision*\xd1\x04\n" +
+	"\x17applied_config_revision\x18\x05 \x01(\x04R\x15appliedConfigRevision*\xec\x04\n" +
 	"\vCommandKind\x12\x1c\n" +
 	"\x18COMMAND_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCOMMAND_KIND_VELOCITY_SETPOINT\x10\x01\x12\x15\n" +
@@ -1182,7 +1185,8 @@ const file_orgcs_urp_v1_identity_proto_rawDesc = "" +
 	"\x1aCOMMAND_KIND_SET_PARAMETER\x10\x0f\x12$\n" +
 	" COMMAND_KIND_COMPASS_CALIBRATION\x10\x10\x12$\n" +
 	" COMMAND_KIND_SET_FRAME_ALIGNMENT\x10\x11\x12 \n" +
-	"\x1cCOMMAND_KIND_RESET_LOCAL_MAP\x10\x12*\xcf\x01\n" +
+	"\x1cCOMMAND_KIND_RESET_LOCAL_MAP\x10\x12\x12\x19\n" +
+	"\x15COMMAND_KIND_NAV_TASK\x10\x13*\xcf\x01\n" +
 	"\rTelemetryKind\x12\x1e\n" +
 	"\x1aTELEMETRY_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12TELEMETRY_KIND_GPS\x10\x01\x12\x16\n" +

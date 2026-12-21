@@ -100,6 +100,11 @@ func (p *Principal) Has(perm Permission) bool {
 	return false
 }
 
+// RoleHas reports whether a single role grants perm (for subjects other than the caller).
+func RoleHas(role string, perm Permission) bool {
+	return slices.Contains(rolePermissions[role], perm)
+}
+
 // Permissions returns the sorted, de-duplicated permission set.
 func (p *Principal) Permissions() []string {
 	set := map[string]struct{}{}

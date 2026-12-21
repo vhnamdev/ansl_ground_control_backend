@@ -57,7 +57,15 @@ ACT = {'scout_area': ('{r} scouts the area', '{r} quét khu vực', '{r} 구역 
        'hold': ('{r} holds position', '{r} giữ vị trí', '{r} 제자리 대기'),
        'return_home': ('{r} returns to launch', '{r} về điểm xuất phát', '{r} 출발점으로 복귀'),
        'status': ('{r} status', 'trạng thái {r}', '{r} 상태'),
-       'list_detections': ('list detections', 'liệt kê phát hiện', '탐지 목록')}
+       'list_detections': ('list detections', 'liệt kê phát hiện', '탐지 목록'),
+       'takeoff': ('{r} takes off', '{r} cất cánh', '{r} 이륙'),
+       'land': ('{r} lands', '{r} hạ cánh', '{r} 착륙'),
+       'pause_mission': ('{r} pauses its mission', '{r} tạm dừng nhiệm vụ', '{r} 임무 일시정지'),
+       'resume_mission': ('{r} resumes its mission', '{r} tiếp tục nhiệm vụ', '{r} 임무 재개'),
+       'orbit': ('{r} circles {t}', '{r} bay vòng quanh {t}', '{r} {t} 주위 선회'),
+       'spiral_search': ('{r} spiral-searches around {t}', '{r} tìm kiếm xoắn ốc quanh {t}', '{r} {t} 주변 나선형 수색'),
+       'patrol': ('{r} patrols the area boundary', '{r} tuần tra viền khu vực', '{r} 구역 경계 순찰'),
+       'deliver': ('{r} delivers supplies to {t}', '{r} mang đồ tiếp tế tới {t}', '{r} {t}에게 보급품 전달')}
 
 
 def describe(tasks, lang='en'):

@@ -156,8 +156,8 @@ class Modes(unittest.TestCase):
         for lang in ('vi', 'en', 'ko'):
             with urllib.request.urlopen(self.s.base + '/v2/catalog?lang=' + lang) as f:
                 c = json.load(f)
-            self.assertEqual({t['name'] for t in c['tools']}, {'get_area', 'get_robot', 'get_team', 'go_to', 'hold', 'estimate_eta',
-                             'survey_area', 'stop', 'list_detections', 'nearest', 'return_home', 'scout_area'})
+            self.assertEqual({t['name'] for t in c['tools']}, {'check_gap', 'get_area', 'get_robot', 'get_team', 'go_to', 'hold', 'estimate_eta',
+                             'survey_area', 'stop', 'list_detections', 'nearest', 'return_home', 'scout_area', 'explore', 'takeoff', 'land', 'pause_mission', 'resume_mission', 'orbit', 'spiral_search', 'patrol', 'deliver'})
             self.assertEqual({'name', 'description', 'permission', 'vehicle_types'}, set(c['tools'][0]))
             self.assertTrue(set('rescue search explore locate respond advance follow reroute regroup recall hold_all map answer'.split())
                             <= {s['name'] for s in c['skills']})

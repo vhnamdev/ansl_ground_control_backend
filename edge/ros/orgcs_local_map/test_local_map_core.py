@@ -53,9 +53,28 @@ class T(unittest.TestCase):
 
     def test_band_excludes_ground(self):
         g = Grid()
-        p = room(z=-1.0)
-        g.integrate(p, (0, 0, 0, 0))
+        g.integrate(room(z=-1.2), (0, 0, 0, 0))   # deeper than the ground band: ignored
         self.assertEqual(int((g.classify() > 0).sum()), 0)
+
+    def test_isolated_speck_reads_free(self):
+        g = Grid()
+        for _ in range(10):
+            g.integrate(room(), (0, 0, 0, 0))
+            g.integrate(np.array([[2.0, 2.0, 0.5]], np.float32), (0, 0, 0, 0))
+        self.assertEqual(self.cell(g, 2.0, 2.0), 1)   # lone speck
+        self.assertEqual(self.cell(g, 5.0, 0.0), 2)   # wall kept
+
+    def test_ground_clears_but_never_walls(self):
+        g = Grid()
+        for _ in range(10):
+            g.integrate(room(z=-0.5), (0, 0, 0, 0))   # open field: only ground returns
+        c = g.classify()
+        self.assertEqual(int((c == 2).sum()), 0)
+        self.assertEqual(self.cell(g, 2.0, 3.0), 1)
+        self.assertEqual(self.cell(g, 4.9, 0.0), 1)
+        for _ in range(10):
+            g.integrate(room(half=3.0), (0, 0, 0, 0))   # a real wall inside still wins
+        self.assertEqual(self.cell(g, 3.0, 0.0), 2)
 
     def test_roundtrip_and_pose_only(self):
         g = self.scanned()

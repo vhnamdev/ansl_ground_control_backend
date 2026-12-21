@@ -141,6 +141,129 @@ func (h *handler) ReleaseLease(ctx context.Context, req *connect.Request[apiv1.R
 	return connect.NewResponse(&apiv1.ReleaseLeaseResponse{}), nil
 }
 
+func (s *Service) transferer() leaseTransferer {
+	if s.xfer != nil {
+		return s.xfer
+	}
+	return s.store
+}
+
+// TransferLease hands the caller's live lease to another operator who may
+// drive the same robot. The lease id changes (see store.transfer): the edge
+// sees REVOKE(old) then GRANT(new), so it holds the vehicle and discards the
+// old operator's manual input; the new holder starts with a fresh lease,
+// sequence and expiry (the old holder's setpoints fail with LEASE_MISMATCH).
+func (h *handler) TransferLease(ctx context.Context, req *connect.Request[apiv1.TransferLeaseRequest]) (*connect.Response[apiv1.TransferLeaseResponse], error) {
+	p, err := auth.Require(ctx, auth.PermControlLease)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	if m.GetToSubject() == "" || len(m.GetReason()) > 500 {
+		return nil, apierr.InvalidArgument("to_subject is required and reason must be <= 500 chars")
+	}
+	x := h.svc.transferer()
+	held, err := x.liveByID(ctx, m.GetLeaseId())
+	if err != nil {
+		return nil, apierr.Internal(ctx, h.svc.log, "transfer lease", err)
+	}
+	robotID := ""
+	if held != nil {
+		robotID = held.RobotID
+	}
+	deny := func(reason string) error {
+		h.svc.audit.Record(ctx, auditlog.Entry{Principal: p, Action: "control.lease.transfer", RobotID: robotID, Resource: "lease/" + m.GetLeaseId(),
+			Outcome: apiv1.AuditOutcome_AUDIT_OUTCOME_DENIED, Reason: reason, Details: map[string]any{"from": p.Subject, "to": m.GetToSubject()}})
+		return apierr.FailedPrecondition("%s", reason)
+	}
+	if held == nil || held.OperatorID != p.Subject {
+		return nil, deny("only the current lease holder can transfer it")
+	}
+	if m.GetToSubject() == p.Subject {
+		return nil, deny("lease is already yours")
+	}
+	r, ok := h.svc.fleet.Get(robotID)
+	if !ok || !fleetview.SubjectMayDrive(r, m.GetToSubject()) {
+		return nil, deny("target operator may not drive this robot")
+	}
+	if may, err := h.mayLease(ctx, m.GetToSubject()); err != nil {
+		return nil, deny("cannot verify target operator's role")
+	} else if !may {
+		return nil, deny("target operator's role may not take a lease")
+	}
+	toName := operatorName(r, m.GetToSubject())
+	old, next, err := x.transfer(ctx, held.LeaseID, p.Subject, m.GetToSubject(), toName, h.svc.cfg.DefaultLeaseTTL)
+	if errors.Is(err, errLeaseInvalid) {
+		return nil, deny("lease is no longer valid")
+	}
+	if err != nil {
+		return nil, apierr.Internal(ctx, h.svc.log, "transfer lease", err)
+	}
+	h.svc.publishLease(old, urpv1.LeaseAction_LEASE_ACTION_REVOKE)
+	h.svc.publishLease(next, urpv1.LeaseAction_LEASE_ACTION_GRANT)
+	h.svc.emitLease(robotID, next, "transferred")
+	h.svc.audit.Record(ctx, auditlog.Entry{Principal: p, Action: "control.lease.transfer", RobotID: robotID, Resource: "lease/" + next.LeaseID,
+		Reason: m.GetReason(), Details: map[string]any{"from": p.Subject, "to": m.GetToSubject(), "old_lease": old.LeaseID, "new_lease": next.LeaseID}})
+	return connect.NewResponse(&apiv1.TransferLeaseResponse{Lease: next.toAPI(h.svc.renewEvery())}), nil
+}
+
+// mayLease is the control.lease check AcquireLease applies to its caller,
+// applied to another subject through its role. Fails closed on lookup errors.
+func (h *handler) mayLease(ctx context.Context, subject string) (bool, error) {
+	role, err := h.svc.roles.RoleOf(ctx, subject)
+	if err != nil {
+		return false, err
+	}
+	return auth.RoleHas(role, auth.PermControlLease), nil
+}
+
+// operatorName is the display name the fleet registry holds for a subject.
+func operatorName(r *apiv1.Robot, subject string) string {
+	if r.GetOwnerSubject() == subject {
+		return r.GetOwnerUsername()
+	}
+	for _, g := range r.GetGrants() {
+		if g.GetSubject() == subject {
+			return g.GetUsername()
+		}
+	}
+	return subject
+}
+
+// ListEligibleOperators lists who else could take this robot's lease: the
+// owner and DRIVE grantees (the same rule as AcquireLease and the lease
+// sweep, fleetview.SubjectMayDrive), minus the caller.
+func (h *handler) ListEligibleOperators(ctx context.Context, req *connect.Request[apiv1.ListEligibleOperatorsRequest]) (*connect.Response[apiv1.ListEligibleOperatorsResponse], error) {
+	p, err := auth.Require(ctx, auth.PermControlLease)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.robotFor(p, req.Msg.GetRobotId(), fleetview.LevelDrive)
+	if err != nil {
+		return nil, err
+	}
+	out := &apiv1.ListEligibleOperatorsResponse{}
+	var lookupErr error
+	add := func(sub string) {
+		if sub == "" || sub == p.Subject || !fleetview.SubjectMayDrive(r, sub) {
+			return
+		}
+		if may, err := h.mayLease(ctx, sub); err != nil {
+			lookupErr = err
+		} else if may {
+			out.Operators = append(out.Operators, &apiv1.EligibleOperator{Subject: sub, DisplayName: operatorName(r, sub)})
+		}
+	}
+	add(r.GetOwnerSubject())
+	for _, g := range r.GetGrants() {
+		add(g.GetSubject())
+	}
+	if lookupErr != nil {
+		return nil, apierr.Unavailable("account directory unavailable")
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *handler) RevokeLease(ctx context.Context, req *connect.Request[apiv1.RevokeLeaseRequest]) (*connect.Response[apiv1.RevokeLeaseResponse], error) {
 	p, err := auth.Require(ctx, auth.PermControlRevoke)
 	if err != nil {

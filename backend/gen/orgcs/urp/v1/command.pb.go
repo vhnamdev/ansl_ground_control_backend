@@ -1207,6 +1207,7 @@ type CommandEnvelope struct {
 	//	*CommandEnvelope_CompassCalibration
 	//	*CommandEnvelope_SetFrameAlignment
 	//	*CommandEnvelope_ResetLocalMap
+	//	*CommandEnvelope_NavTask
 	Command       isCommandEnvelope_Command `protobuf_oneof:"command"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1474,6 +1475,15 @@ func (x *CommandEnvelope) GetResetLocalMap() *ResetLocalMapCommand {
 	return nil
 }
 
+func (x *CommandEnvelope) GetNavTask() *NavTaskCommand {
+	if x != nil {
+		if x, ok := x.Command.(*CommandEnvelope_NavTask); ok {
+			return x.NavTask
+		}
+	}
+	return nil
+}
+
 type isCommandEnvelope_Command interface {
 	isCommandEnvelope_Command()
 }
@@ -1550,6 +1560,10 @@ type CommandEnvelope_ResetLocalMap struct {
 	ResetLocalMap *ResetLocalMapCommand `protobuf:"bytes,37,opt,name=reset_local_map,json=resetLocalMap,proto3,oneof"`
 }
 
+type CommandEnvelope_NavTask struct {
+	NavTask *NavTaskCommand `protobuf:"bytes,38,opt,name=nav_task,json=navTask,proto3,oneof"`
+}
+
 func (*CommandEnvelope_Velocity) isCommandEnvelope_Command() {}
 
 func (*CommandEnvelope_Hold) isCommandEnvelope_Command() {}
@@ -1585,6 +1599,8 @@ func (*CommandEnvelope_CompassCalibration) isCommandEnvelope_Command() {}
 func (*CommandEnvelope_SetFrameAlignment) isCommandEnvelope_Command() {}
 
 func (*CommandEnvelope_ResetLocalMap) isCommandEnvelope_Command() {}
+
+func (*CommandEnvelope_NavTask) isCommandEnvelope_Command() {}
 
 // Reply to a command request; also published on robot.<id>.control.ack for
 // setpoint rejections so the UI can surface them.
@@ -1676,7 +1692,7 @@ var File_orgcs_urp_v1_command_proto protoreflect.FileDescriptor
 
 const file_orgcs_urp_v1_command_proto_rawDesc = "" +
 	"\n" +
-	"\x1aorgcs/urp/v1/command.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\x1a\x18orgcs/urp/v1/state.proto\"\x87\x02\n" +
+	"\x1aorgcs/urp/v1/command.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\x1a\x16orgcs/urp/v1/nav.proto\x1a\x18orgcs/urp/v1/state.proto\"\x87\x02\n" +
 	"\fControlLease\x12\x19\n" +
 	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x19\n" +
 	"\brobot_id\x18\x02 \x01(\tR\arobotId\x12\x1f\n" +
@@ -1731,7 +1747,7 @@ const file_orgcs_urp_v1_command_proto_rawDesc = "" +
 	"\x12reference_robot_id\x18\x04 \x01(\tR\x10referenceRobotId\x12!\n" +
 	"\fslam_session\x18\x05 \x01(\rR\vslamSession\x12\x14\n" +
 	"\x05clear\x18\x06 \x01(\bR\x05clear\"\x16\n" +
-	"\x14ResetLocalMapCommand\"\x94\f\n" +
+	"\x14ResetLocalMapCommand\"\xcf\f\n" +
 	"\x0fCommandEnvelope\x12\x1d\n" +
 	"\n" +
 	"command_id\x18\x01 \x01(\tR\tcommandId\x12\x19\n" +
@@ -1763,7 +1779,8 @@ const file_orgcs_urp_v1_command_proto_rawDesc = "" +
 	"\rset_parameter\x18\" \x01(\v2!.orgcs.urp.v1.SetParameterCommandH\x00R\fsetParameter\x12Z\n" +
 	"\x13compass_calibration\x18# \x01(\v2'.orgcs.urp.v1.CompassCalibrationCommandH\x00R\x12compassCalibration\x12X\n" +
 	"\x13set_frame_alignment\x18$ \x01(\v2&.orgcs.urp.v1.SetFrameAlignmentCommandH\x00R\x11setFrameAlignment\x12L\n" +
-	"\x0freset_local_map\x18% \x01(\v2\".orgcs.urp.v1.ResetLocalMapCommandH\x00R\rresetLocalMapB\t\n" +
+	"\x0freset_local_map\x18% \x01(\v2\".orgcs.urp.v1.ResetLocalMapCommandH\x00R\rresetLocalMap\x129\n" +
+	"\bnav_task\x18& \x01(\v2\x1c.orgcs.urp.v1.NavTaskCommandH\x00R\anavTaskB\t\n" +
 	"\acommand\"\xf3\x01\n" +
 	"\n" +
 	"CommandAck\x12,\n" +
@@ -1844,7 +1861,8 @@ var file_orgcs_urp_v1_command_proto_goTypes = []any{
 	(Frame)(0),                        // 24: orgcs.urp.v1.Frame
 	(*Vector3)(nil),                   // 25: orgcs.urp.v1.Vector3
 	(OperatingMode)(0),                // 26: orgcs.urp.v1.OperatingMode
-	(*Header)(nil),                    // 27: orgcs.urp.v1.Header
+	(*NavTaskCommand)(nil),            // 27: orgcs.urp.v1.NavTaskCommand
+	(*Header)(nil),                    // 28: orgcs.urp.v1.Header
 }
 var file_orgcs_urp_v1_command_proto_depIdxs = []int32{
 	0,  // 0: orgcs.urp.v1.ControlLease.action:type_name -> orgcs.urp.v1.LeaseAction
@@ -1870,14 +1888,15 @@ var file_orgcs_urp_v1_command_proto_depIdxs = []int32{
 	19, // 20: orgcs.urp.v1.CommandEnvelope.compass_calibration:type_name -> orgcs.urp.v1.CompassCalibrationCommand
 	20, // 21: orgcs.urp.v1.CommandEnvelope.set_frame_alignment:type_name -> orgcs.urp.v1.SetFrameAlignmentCommand
 	21, // 22: orgcs.urp.v1.CommandEnvelope.reset_local_map:type_name -> orgcs.urp.v1.ResetLocalMapCommand
-	27, // 23: orgcs.urp.v1.CommandAck.header:type_name -> orgcs.urp.v1.Header
-	1,  // 24: orgcs.urp.v1.CommandAck.status:type_name -> orgcs.urp.v1.AckStatus
-	2,  // 25: orgcs.urp.v1.CommandAck.reason:type_name -> orgcs.urp.v1.RejectReason
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	27, // 23: orgcs.urp.v1.CommandEnvelope.nav_task:type_name -> orgcs.urp.v1.NavTaskCommand
+	28, // 24: orgcs.urp.v1.CommandAck.header:type_name -> orgcs.urp.v1.Header
+	1,  // 25: orgcs.urp.v1.CommandAck.status:type_name -> orgcs.urp.v1.AckStatus
+	2,  // 26: orgcs.urp.v1.CommandAck.reason:type_name -> orgcs.urp.v1.RejectReason
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_urp_v1_command_proto_init() }
@@ -1886,6 +1905,7 @@ func file_orgcs_urp_v1_command_proto_init() {
 		return
 	}
 	file_orgcs_urp_v1_common_proto_init()
+	file_orgcs_urp_v1_nav_proto_init()
 	file_orgcs_urp_v1_state_proto_init()
 	file_orgcs_urp_v1_command_proto_msgTypes[19].OneofWrappers = []any{
 		(*CommandEnvelope_Velocity)(nil),
@@ -1906,6 +1926,7 @@ func file_orgcs_urp_v1_command_proto_init() {
 		(*CommandEnvelope_CompassCalibration)(nil),
 		(*CommandEnvelope_SetFrameAlignment)(nil),
 		(*CommandEnvelope_ResetLocalMap)(nil),
+		(*CommandEnvelope_NavTask)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

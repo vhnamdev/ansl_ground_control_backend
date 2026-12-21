@@ -5,6 +5,7 @@ package orgcs.urp.v1;
 
 import "orgcs/urp/v1/common.proto";
 import "orgcs/urp/v1/mission.proto";
+import "orgcs/urp/v1/nav.proto";
 
 message BatteryState {
   double percent = 1; // 0..100
@@ -149,6 +150,7 @@ message RobotState {
   // Autopilot tuning parameters the operator may change while disarmed,
   // with their current values (read back from the autopilot).
   repeated ParameterValue parameters = 17;
+  NavProgress nav_progress = 18;
 
   oneof vehicle {
     UgvState ugv = 20;

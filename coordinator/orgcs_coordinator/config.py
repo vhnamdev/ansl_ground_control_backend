@@ -25,10 +25,13 @@ class Config:
     stt: str = 'on'            # 'off' disables /v2/transcribe (503)
     stt_model: str = 'large-v3-turbo'
     map_sensor_m: float = 30.0                         # map agent: ground radius the scout UAV sees
+    nlu_first: bool = True     # a decisive team-NLU reading answers without the LLM
+    nlu_first_min: float = 0.99                        # decisive = kind, every act, every span at least this sure (eval 2026-12-14)
 
     @classmethod
     def from_env(cls, env=os.environ):
         g = lambda k, d='': env.get('ORGCS_COORD_' + k, d)   # noqa: E731
         return cls(g('ADDR', cls.addr), g('NLU_MODEL'), g('LLM_MODEL'), g('OLLAMA_URL', cls.ollama_url), g('LOG'),
                    g('TEAM_NLU_MODEL'), float(g('MIN_BATTERY', '30')), _speeds(g('SPEEDS')),
-                   g('STT', 'on'), g('STT_MODEL', 'large-v3-turbo'))
+                   g('STT', 'on'), g('STT_MODEL', 'large-v3-turbo'), cls.map_sensor_m,
+                   g('NLU_FIRST', '1').lower() not in ('0', 'off', 'false', 'no'), float(g('NLU_FIRST_MIN', '0.99')))

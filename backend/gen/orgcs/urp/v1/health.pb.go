@@ -32,8 +32,14 @@ type LinkMetrics struct {
 	RssiDbm           *float64               `protobuf:"fixed64,4,opt,name=rssi_dbm,json=rssiDbm,proto3,oneof" json:"rssi_dbm,omitempty"`
 	TxBytesPerS       *float64               `protobuf:"fixed64,5,opt,name=tx_bytes_per_s,json=txBytesPerS,proto3,oneof" json:"tx_bytes_per_s,omitempty"`
 	RxBytesPerS       *float64               `protobuf:"fixed64,6,opt,name=rx_bytes_per_s,json=rxBytesPerS,proto3,oneof" json:"rx_bytes_per_s,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Network interface carrying the route to the server (e.g. "wlan0"), and for
+	// wifi the SSID. Empty = unknown. A phone hotspot joined over wifi is "wifi".
+	InterfaceName string `protobuf:"bytes,7,opt,name=interface_name,json=interfaceName,proto3" json:"interface_name,omitempty"`
+	NetworkName   string `protobuf:"bytes,8,opt,name=network_name,json=networkName,proto3" json:"network_name,omitempty"`
+	// What the vehicle does when the GCS link is lost. Unset when not reported.
+	LostLink      *LostLinkInfo `protobuf:"bytes,9,opt,name=lost_link,json=lostLink,proto3" json:"lost_link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LinkMetrics) Reset() {
@@ -108,6 +114,160 @@ func (x *LinkMetrics) GetRxBytesPerS() float64 {
 	return 0
 }
 
+func (x *LinkMetrics) GetInterfaceName() string {
+	if x != nil {
+		return x.InterfaceName
+	}
+	return ""
+}
+
+func (x *LinkMetrics) GetNetworkName() string {
+	if x != nil {
+		return x.NetworkName
+	}
+	return ""
+}
+
+func (x *LinkMetrics) GetLostLink() *LostLinkInfo {
+	if x != nil {
+		return x.LostLink
+	}
+	return nil
+}
+
+// One PX4 failsafe parameter: raw value plus a human label decoded from the
+// PX4 1.14 parameter reference.
+type FailsafeParam struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         float64                `protobuf:"fixed64,2,opt,name=value,proto3" json:"value,omitempty"`
+	Label         string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FailsafeParam) Reset() {
+	*x = FailsafeParam{}
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FailsafeParam) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FailsafeParam) ProtoMessage() {}
+
+func (x *FailsafeParam) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FailsafeParam.ProtoReflect.Descriptor instead.
+func (*FailsafeParam) Descriptor() ([]byte, []int) {
+	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *FailsafeParam) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FailsafeParam) GetValue() float64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+func (x *FailsafeParam) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+type LostLinkInfo struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The edge agent's own reaction to losing its server (NATS) connection.
+	EdgeAction string `protobuf:"bytes,1,opt,name=edge_action,json=edgeAction,proto3" json:"edge_action,omitempty"` // "hold"
+	// Delay before the edge acts; 0 = immediately on disconnect.
+	EdgeTimeoutMs   uint32 `protobuf:"varint,2,opt,name=edge_timeout_ms,json=edgeTimeoutMs,proto3" json:"edge_timeout_ms,omitempty"`
+	EdgeDescription string `protobuf:"bytes,3,opt,name=edge_description,json=edgeDescription,proto3" json:"edge_description,omitempty"`
+	// Autopilot data-link / RC-loss failsafe parameters, only those PX4 answered.
+	Px4Params     []*FailsafeParam `protobuf:"bytes,4,rep,name=px4_params,json=px4Params,proto3" json:"px4_params,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LostLinkInfo) Reset() {
+	*x = LostLinkInfo{}
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LostLinkInfo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LostLinkInfo) ProtoMessage() {}
+
+func (x *LostLinkInfo) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LostLinkInfo.ProtoReflect.Descriptor instead.
+func (*LostLinkInfo) Descriptor() ([]byte, []int) {
+	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *LostLinkInfo) GetEdgeAction() string {
+	if x != nil {
+		return x.EdgeAction
+	}
+	return ""
+}
+
+func (x *LostLinkInfo) GetEdgeTimeoutMs() uint32 {
+	if x != nil {
+		return x.EdgeTimeoutMs
+	}
+	return 0
+}
+
+func (x *LostLinkInfo) GetEdgeDescription() string {
+	if x != nil {
+		return x.EdgeDescription
+	}
+	return ""
+}
+
+func (x *LostLinkInfo) GetPx4Params() []*FailsafeParam {
+	if x != nil {
+		return x.Px4Params
+	}
+	return nil
+}
+
 type AdapterStatus struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -119,7 +279,7 @@ type AdapterStatus struct {
 
 func (x *AdapterStatus) Reset() {
 	*x = AdapterStatus{}
-	mi := &file_orgcs_urp_v1_health_proto_msgTypes[1]
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -131,7 +291,7 @@ func (x *AdapterStatus) String() string {
 func (*AdapterStatus) ProtoMessage() {}
 
 func (x *AdapterStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_urp_v1_health_proto_msgTypes[1]
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -144,7 +304,7 @@ func (x *AdapterStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdapterStatus.ProtoReflect.Descriptor instead.
 func (*AdapterStatus) Descriptor() ([]byte, []int) {
-	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{1}
+	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AdapterStatus) GetName() string {
@@ -180,7 +340,7 @@ type SensorHealth struct {
 
 func (x *SensorHealth) Reset() {
 	*x = SensorHealth{}
-	mi := &file_orgcs_urp_v1_health_proto_msgTypes[2]
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -192,7 +352,7 @@ func (x *SensorHealth) String() string {
 func (*SensorHealth) ProtoMessage() {}
 
 func (x *SensorHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_urp_v1_health_proto_msgTypes[2]
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -205,7 +365,7 @@ func (x *SensorHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SensorHealth.ProtoReflect.Descriptor instead.
 func (*SensorHealth) Descriptor() ([]byte, []int) {
-	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{2}
+	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SensorHealth) GetSensorId() string {
@@ -253,7 +413,7 @@ type HealthReport struct {
 
 func (x *HealthReport) Reset() {
 	*x = HealthReport{}
-	mi := &file_orgcs_urp_v1_health_proto_msgTypes[3]
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -265,7 +425,7 @@ func (x *HealthReport) String() string {
 func (*HealthReport) ProtoMessage() {}
 
 func (x *HealthReport) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_urp_v1_health_proto_msgTypes[3]
+	mi := &file_orgcs_urp_v1_health_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -278,7 +438,7 @@ func (x *HealthReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HealthReport.ProtoReflect.Descriptor instead.
 func (*HealthReport) Descriptor() ([]byte, []int) {
-	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{3}
+	return file_orgcs_urp_v1_health_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *HealthReport) GetHeader() *Header {
@@ -341,19 +501,33 @@ var File_orgcs_urp_v1_health_proto protoreflect.FileDescriptor
 
 const file_orgcs_urp_v1_health_proto_rawDesc = "" +
 	"\n" +
-	"\x19orgcs/urp/v1/health.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\"\xc5\x02\n" +
+	"\x19orgcs/urp/v1/health.proto\x12\forgcs.urp.v1\x1a\x19orgcs/urp/v1/common.proto\"\xc8\x03\n" +
 	"\vLinkMetrics\x12\x1b\n" +
 	"\tlink_type\x18\x01 \x01(\tR\blinkType\x12\x1a\n" +
 	"\x06rtt_ms\x18\x02 \x01(\x01H\x00R\x05rttMs\x88\x01\x01\x123\n" +
 	"\x13packet_loss_percent\x18\x03 \x01(\x01H\x01R\x11packetLossPercent\x88\x01\x01\x12\x1e\n" +
 	"\brssi_dbm\x18\x04 \x01(\x01H\x02R\arssiDbm\x88\x01\x01\x12(\n" +
 	"\x0etx_bytes_per_s\x18\x05 \x01(\x01H\x03R\vtxBytesPerS\x88\x01\x01\x12(\n" +
-	"\x0erx_bytes_per_s\x18\x06 \x01(\x01H\x04R\vrxBytesPerS\x88\x01\x01B\t\n" +
+	"\x0erx_bytes_per_s\x18\x06 \x01(\x01H\x04R\vrxBytesPerS\x88\x01\x01\x12%\n" +
+	"\x0einterface_name\x18\a \x01(\tR\rinterfaceName\x12!\n" +
+	"\fnetwork_name\x18\b \x01(\tR\vnetworkName\x127\n" +
+	"\tlost_link\x18\t \x01(\v2\x1a.orgcs.urp.v1.LostLinkInfoR\blostLinkB\t\n" +
 	"\a_rtt_msB\x16\n" +
 	"\x14_packet_loss_percentB\v\n" +
 	"\t_rssi_dbmB\x11\n" +
 	"\x0f_tx_bytes_per_sB\x11\n" +
-	"\x0f_rx_bytes_per_s\"W\n" +
+	"\x0f_rx_bytes_per_s\"O\n" +
+	"\rFailsafeParam\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x01R\x05value\x12\x14\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\"\xbe\x01\n" +
+	"\fLostLinkInfo\x12\x1f\n" +
+	"\vedge_action\x18\x01 \x01(\tR\n" +
+	"edgeAction\x12&\n" +
+	"\x0fedge_timeout_ms\x18\x02 \x01(\rR\redgeTimeoutMs\x12)\n" +
+	"\x10edge_description\x18\x03 \x01(\tR\x0fedgeDescription\x12:\n" +
+	"\n" +
+	"px4_params\x18\x04 \x03(\v2\x1b.orgcs.urp.v1.FailsafeParamR\tpx4Params\"W\n" +
 	"\rAdapterStatus\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\ahealthy\x18\x02 \x01(\bR\ahealthy\x12\x18\n" +
@@ -390,26 +564,30 @@ func file_orgcs_urp_v1_health_proto_rawDescGZIP() []byte {
 	return file_orgcs_urp_v1_health_proto_rawDescData
 }
 
-var file_orgcs_urp_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_orgcs_urp_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_orgcs_urp_v1_health_proto_goTypes = []any{
 	(*LinkMetrics)(nil),   // 0: orgcs.urp.v1.LinkMetrics
-	(*AdapterStatus)(nil), // 1: orgcs.urp.v1.AdapterStatus
-	(*SensorHealth)(nil),  // 2: orgcs.urp.v1.SensorHealth
-	(*HealthReport)(nil),  // 3: orgcs.urp.v1.HealthReport
-	(Availability)(0),     // 4: orgcs.urp.v1.Availability
-	(*Header)(nil),        // 5: orgcs.urp.v1.Header
+	(*FailsafeParam)(nil), // 1: orgcs.urp.v1.FailsafeParam
+	(*LostLinkInfo)(nil),  // 2: orgcs.urp.v1.LostLinkInfo
+	(*AdapterStatus)(nil), // 3: orgcs.urp.v1.AdapterStatus
+	(*SensorHealth)(nil),  // 4: orgcs.urp.v1.SensorHealth
+	(*HealthReport)(nil),  // 5: orgcs.urp.v1.HealthReport
+	(Availability)(0),     // 6: orgcs.urp.v1.Availability
+	(*Header)(nil),        // 7: orgcs.urp.v1.Header
 }
 var file_orgcs_urp_v1_health_proto_depIdxs = []int32{
-	4, // 0: orgcs.urp.v1.SensorHealth.availability:type_name -> orgcs.urp.v1.Availability
-	5, // 1: orgcs.urp.v1.HealthReport.header:type_name -> orgcs.urp.v1.Header
-	0, // 2: orgcs.urp.v1.HealthReport.link:type_name -> orgcs.urp.v1.LinkMetrics
-	1, // 3: orgcs.urp.v1.HealthReport.adapters:type_name -> orgcs.urp.v1.AdapterStatus
-	2, // 4: orgcs.urp.v1.HealthReport.sensors:type_name -> orgcs.urp.v1.SensorHealth
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	2, // 0: orgcs.urp.v1.LinkMetrics.lost_link:type_name -> orgcs.urp.v1.LostLinkInfo
+	1, // 1: orgcs.urp.v1.LostLinkInfo.px4_params:type_name -> orgcs.urp.v1.FailsafeParam
+	6, // 2: orgcs.urp.v1.SensorHealth.availability:type_name -> orgcs.urp.v1.Availability
+	7, // 3: orgcs.urp.v1.HealthReport.header:type_name -> orgcs.urp.v1.Header
+	0, // 4: orgcs.urp.v1.HealthReport.link:type_name -> orgcs.urp.v1.LinkMetrics
+	3, // 5: orgcs.urp.v1.HealthReport.adapters:type_name -> orgcs.urp.v1.AdapterStatus
+	4, // 6: orgcs.urp.v1.HealthReport.sensors:type_name -> orgcs.urp.v1.SensorHealth
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_urp_v1_health_proto_init() }
@@ -419,14 +597,14 @@ func file_orgcs_urp_v1_health_proto_init() {
 	}
 	file_orgcs_urp_v1_common_proto_init()
 	file_orgcs_urp_v1_health_proto_msgTypes[0].OneofWrappers = []any{}
-	file_orgcs_urp_v1_health_proto_msgTypes[3].OneofWrappers = []any{}
+	file_orgcs_urp_v1_health_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_urp_v1_health_proto_rawDesc), len(file_orgcs_urp_v1_health_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

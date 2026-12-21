@@ -117,4 +117,25 @@ def _build(intent, ctx):
         if len(ids) != 1:
             raise Invalid('clarify', 'ambiguous_robot', options=ids)
         return _finish([_t(0, n, ids[0], {'target': _target(intent, ctx, 'need_target')})], ctx)
+    if n in ('takeoff', 'land', 'pause_mission', 'resume_mission'):
+        uav = n in ('takeoff', 'land')
+        ids = _one_robot(intent, ctx, allow_all=True,
+                         default=(lambda: [r.robot_id for r in ctx.team if r.vehicle_type == 'uav']) if uav else None)
+        if uav:
+            ids = [r for r in ids if ctx.robot(r) and ctx.robot(r).vehicle_type == 'uav']
+            if not ids:
+                raise Invalid('refuse', 'not_allowed', tool=n, robot=intent.robot_text.strip()[:40] or '-', vtype='-')
+        return _finish([_t(i, n, r) for i, r in enumerate(ids)], ctx)
+    if n in ('orbit', 'spiral_search', 'deliver'):
+        role = {'deliver': 'supply', 'spiral_search': 'scout', 'orbit': 'scout'}[n]
+        pick = {'deliver': ('ugv', 'quadruped'), 'spiral_search': ('uav',), 'orbit': ('uav',)}[n]
+        ids = _one_robot(intent, ctx, verb_role=role,
+                         default=lambda: [r.robot_id for r in ctx.team if r.role == role] or
+                                         [r.robot_id for r in ctx.team if r.vehicle_type in pick][:1])
+        if len(ids) != 1:
+            raise Invalid('clarify', 'ambiguous_robot' if ids else 'need_robot', options=ids)
+        return _finish([_t(0, n, ids[0], {'target': _target(intent, ctx, 'need_target')})], ctx)
+    if n == 'patrol':
+        ids = _one_robot(intent, ctx, allow_all=True)
+        return _finish([_t(i, n, r, {'area': ctx.area}) for i, r in enumerate(ids)], ctx)
     raise Invalid('refuse', 'unknown_tool', tool=n)

@@ -1,0 +1,100 @@
+// Onboard navigation in the robot's own SLAM frame: metres, yaw CCW radians.
+syntax = "proto3";
+
+package orgcs.urp.v1;
+
+message NavPoint {
+  double x = 1;
+  double y = 2;
+}
+
+message NavPose {
+  double x = 1;
+  double y = 2;
+  double yaw = 3;
+}
+
+message NavGoal {
+  double x = 1;
+  double y = 2;
+  double tol_m = 3;
+}
+
+enum NavTaskKind {
+  NAV_TASK_KIND_UNSPECIFIED = 0;
+  NAV_TASK_KIND_EXPLORE = 1;
+  NAV_TASK_KIND_GOTO = 2;
+  NAV_TASK_KIND_RETURN_HOME = 3;
+  NAV_TASK_KIND_HOLD = 4;
+}
+
+message NavTaskCommand {
+  string task_id = 1;
+  NavTaskKind kind = 2;
+  NavGoal goal = 3;
+  // Explore half-plane; absent means use the session's recorded start pose.
+  NavPose sector = 4;
+  double speed_mps = 5;
+  optional uint32 max_time_s = 6;
+  // Task lifetime, independent of the short command delivery deadline.
+  int64 expires_unix_ms = 7;
+}
+
+// Latest-value telemetry, carried by RobotState (never queued offline).
+message NavProgress {
+  string task_id = 1;
+  // idle/planning/driving/recovering/waiting/returning/holding/junction.
+  string state = 2;
+  NavPose pose = 3;
+  NavPoint goal = 4;
+  // At most 50 points in the robot's own SLAM frame.
+  repeated NavPoint path = 5;
+  double dist_left_m = 6;
+  uint32 recoveries = 7;
+  NavPose home = 8;
+  optional uint32 slam_session = 9;
+  string version = 10;
+  int64 unix_ms = 11;
+  // Explore junction dwell status or the latest branch decision (<=512 bytes).
+  optional string junction_decision = 12;
+}
+
+message NavOption {
+  string id = 1;
+  string label = 2;
+  double cost = 3;
+}
+
+// Discrete coordinator decision, persisted in RobotEvent. request_id remains
+// stable across UDP retries; the event identity deduplicates those retries.
+message NavRequest {
+  string request_id = 1;
+  string task_id = 2;
+  // done/stuck/decide/battery/link_lost_returning/error.
+  string kind = 3;
+  string reason = 4;
+  NavPose pose = 5;
+  repeated NavOption options = 6;
+  // Explore openings the robot found, at most 8, in its own SLAM frame.
+  repeated NavGap gaps = 7;
+  optional NavMapSummary map = 8;
+}
+
+message NavGap {
+  // g1..g8, unique within a request.
+  string id = 1;
+  double x = 2;
+  double y = 3;
+  double width_m = 4;
+  double dist_m = 5;
+  string reason = 6;
+}
+
+message NavMapSummary {
+  double free_m2 = 1;
+  double frontier_m = 2;
+  double min_x = 3;
+  double min_y = 4;
+  double max_x = 5;
+  double max_y = 6;
+}

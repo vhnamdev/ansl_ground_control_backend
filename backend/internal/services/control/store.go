@@ -127,6 +127,55 @@ func (s *store) end(ctx context.Context, where string, arg1, arg2 any, reason, b
 	return l, err
 }
 
+// transfer atomically moves the live lease uuid(leaseID) held by fromOp to
+// toOp under a NEW lease_id with a fresh expiry; the old lease goes to history
+// as 'transferred'. A new id (rather than rewriting the holder) makes the edge
+// treat it as a different lease: it holds the vehicle and drops the old
+// operator's manual input, exactly as release+acquire would.
+func (s *store) transfer(ctx context.Context, leaseID, fromOp, toOp, toName string, ttl time.Duration) (old, next *leaseRow, err error) {
+	uid, perr := uuid.Parse(leaseID)
+	if perr != nil {
+		return nil, nil, errLeaseInvalid
+	}
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	old, err = scanLease(tx.QueryRow(ctx, `SELECT `+leaseCols+` FROM control.active_leases
+		WHERE lease_id=$1 AND operator_id=$2 AND expires_at > now() FOR UPDATE`, uid, fromOp))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, errLeaseInvalid
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO control.lease_history (lease_id, robot_id, operator_id, operator_name, acquired_at, end_reason, ended_by)
+		VALUES ($1,$2,$3,$4,$5,'transferred',$6) ON CONFLICT DO NOTHING`, uid, old.RobotID, old.OperatorID, old.OperatorName, old.AcquiredAt, fromOp); err != nil {
+		return nil, nil, err
+	}
+	next, err = scanLease(tx.QueryRow(ctx, `UPDATE control.active_leases
+		SET lease_id=$2, operator_id=$3, operator_name=$4, acquired_at=now(), expires_at=now() + make_interval(secs => $5)
+		WHERE lease_id=$1 RETURNING `+leaseCols, uid, uuid.New(), toOp, toName, ttl.Seconds()))
+	if err != nil {
+		return nil, nil, err
+	}
+	return old, next, tx.Commit(ctx)
+}
+
+// liveByID returns the live lease with this id, or nil.
+func (s *store) liveByID(ctx context.Context, leaseID string) (*leaseRow, error) {
+	uid, err := uuid.Parse(leaseID)
+	if err != nil {
+		return nil, nil
+	}
+	l, err := scanLease(s.db.QueryRow(ctx, `SELECT `+leaseCols+` FROM control.active_leases WHERE lease_id=$1 AND expires_at > now()`, uid))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return l, err
+}
+
 func (s *store) release(ctx context.Context, leaseID, operatorID string) (*leaseRow, error) {
 	uid, err := uuid.Parse(leaseID)
 	if err != nil {

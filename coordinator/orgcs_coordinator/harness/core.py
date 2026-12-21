@@ -20,7 +20,12 @@ def log_jsonl(path, obj):
 
 # Backend capability vocabulary (lowercase URP command kinds + 'mission_items') each PROPOSE tool needs.
 NEEDS = {'scout_area': {'mission_items', 'mission_start'}, 'survey_area': {'mission_items', 'mission_start'},
-         'go_to': {'mission_items', 'mission_start'}, 'hold': {'hold'}, 'return_home': {'return_home'}}
+         'go_to': {'mission_items', 'mission_start'}, 'hold': {'hold'}, 'return_home': {'return_home'}, 'check_gap': {'nav_task'},
+         'takeoff': {'takeoff'}, 'land': {'land'}, 'pause_mission': {'mission_pause'}, 'resume_mission': {'mission_resume'},
+         'orbit': {'mission_items', 'mission_start'}, 'spiral_search': {'mission_items', 'mission_start'},
+         'patrol': {'mission_items', 'mission_start'}, 'deliver': {'mission_items', 'mission_start'}}
+# Either set suffices: onboard-navigation UGVs go home with a nav task (the web sends it), not RETURN_HOME.
+ALT_NEEDS = {'return_home': {'nav_task'}, 'check_gap': {'nav_task'}}
 
 
 def why_not(st, tool, rid):
@@ -33,7 +38,8 @@ def why_not(st, tool, rid):
         return 'not_allowed'
     caps = set(r['capabilities'])
     need = NEEDS.get(tool.name)
-    if caps and need and not need <= caps:           # empty list = robot did not report capabilities: not ours to judge
+    alt = ALT_NEEDS.get(tool.name)
+    if caps and need and not need <= caps and not (alt and alt <= caps):           # empty list = robot did not report capabilities: not ours to judge
         return 'no_capability'
     if not r['online']:
         return 'offline'

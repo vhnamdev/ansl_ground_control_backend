@@ -43,7 +43,7 @@ func navigationProfile(profile string) ([]profileParam, error) {
 	case "slam":
 		return []profileParam{
 			{"EKF2_GPS_CTRL", 0, i}, {"EKF2_MAG_TYPE", 5, i}, {"EKF2_HGT_REF", 3, i}, {"EKF2_EV_CTRL", 11, i},
-			{"EKF2_EV_DELAY", 80, f}, {"NAV_ACC_RAD", 0.4, f}, {"EKF2_NOAID_TOUT", 1000000, i}, {"SYS_HAS_GPS", 0, i},
+			{"EKF2_EV_DELAY", 80, f}, {"NAV_ACC_RAD", 0.4, f}, {"EKF2_NOAID_TOUT", 3000000, i}, {"SYS_HAS_GPS", 0, i},
 		}, nil
 	}
 	return nil, fmt.Errorf("unknown navigation profile %q", profile)
@@ -66,7 +66,7 @@ func (a *Adapter) resetNavigation() {
 	if applying {
 		a.nav.failure = "connection changed during profile application"
 	}
-	a.v.gpsGoodSince = time.Time{}
+	a.v.gpsGoodSince, a.v.gpsBadSince = time.Time{}, time.Time{}
 	a.ev.originAt, a.ev.sentAt = time.Time{}, time.Time{}
 }
 
@@ -116,7 +116,7 @@ func (a *Adapter) NavigationState() adapter.NavigationState {
 	if now.Sub(a.v.gpsAt) > 2*time.Second {
 		since = time.Time{}
 	}
-	return adapter.NavigationState{Profile: profile, GPSGoodSince: since, Epoch: a.nav.epoch, Armed: a.v.armed,
+	return adapter.NavigationState{Profile: profile, GPSGoodSince: since, GPSBadSince: a.v.gpsBadSince, GPSAt: a.v.gpsAt, GPSSeen: a.v.gpsCount > 0, StartedAt: a.started, Epoch: a.nav.epoch, Armed: a.v.armed,
 		Ready: a.navEnabled() && a.v.linkUp && !a.v.lastHB.IsZero() && now.Sub(a.v.lastHB) <= linkTimeout && !a.nav.switching}
 }
 

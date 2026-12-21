@@ -227,6 +227,8 @@ func KindOf(env *urpv1.CommandEnvelope) urpv1.CommandKind {
 		return urpv1.CommandKind_COMMAND_KIND_COMPASS_CALIBRATION
 	case *urpv1.CommandEnvelope_ResetLocalMap:
 		return urpv1.CommandKind_COMMAND_KIND_RESET_LOCAL_MAP
+	case *urpv1.CommandEnvelope_NavTask:
+		return urpv1.CommandKind_COMMAND_KIND_NAV_TASK
 	case *urpv1.CommandEnvelope_SetFrameAlignment:
 		return urpv1.CommandKind_COMMAND_KIND_SET_FRAME_ALIGNMENT
 	}
@@ -340,6 +342,11 @@ func (g *Guard) Check(env *urpv1.CommandEnvelope, now time.Time, caps *urpv1.Cap
 	if env.GetExpectedMode() != "" && env.GetExpectedMode() != v.Mode {
 		return reject(kind, urpv1.RejectReason_REJECT_REASON_MODE_MISMATCH, "vehicle in %s, command expects %s", v.Mode, env.GetExpectedMode())
 	}
+	if kind == urpv1.CommandKind_COMMAND_KIND_NAV_TASK {
+		if err := urp.ValidateNavTask(env.GetNavTask(), now); err != nil {
+			return reject(kind, urpv1.RejectReason_REJECT_REASON_INVALID, "%s", err)
+		}
+	}
 	if am := capability.GetAllowedModes(); len(am) > 0 && !slices.Contains(am, v.Mode) {
 		if urp.WebSelectedModes(caps) {
 			g.invalidateManualInput()
@@ -416,6 +423,8 @@ func takesOver(env *urpv1.CommandEnvelope) bool {
 		return true
 	case *urpv1.CommandEnvelope_MissionStart, *urpv1.CommandEnvelope_MissionResume:
 		return true
+	case *urpv1.CommandEnvelope_NavTask:
+		return c.NavTask.GetKind() != urpv1.NavTaskKind_NAV_TASK_KIND_HOLD
 	case *urpv1.CommandEnvelope_SetOperatingMode:
 		m := c.SetOperatingMode.GetMode()
 		return m == urpv1.OperatingMode_OPERATING_MODE_MISSION || m == urpv1.OperatingMode_OPERATING_MODE_AI

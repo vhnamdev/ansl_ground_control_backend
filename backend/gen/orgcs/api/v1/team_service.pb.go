@@ -25,6 +25,112 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RecordApprovalRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	SessionId   string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	ProposalIds []string               `protobuf:"bytes,2,rep,name=proposal_ids,json=proposalIds,proto3" json:"proposal_ids,omitempty"`
+	// Must all be robots of the session.
+	RobotIds []string `protobuf:"bytes,3,rep,name=robot_ids,json=robotIds,proto3" json:"robot_ids,omitempty"`
+	// The plan option the operator picked, if the plan had options.
+	PlanOptionId  string `protobuf:"bytes,4,opt,name=plan_option_id,json=planOptionId,proto3" json:"plan_option_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordApprovalRequest) Reset() {
+	*x = RecordApprovalRequest{}
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordApprovalRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordApprovalRequest) ProtoMessage() {}
+
+func (x *RecordApprovalRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordApprovalRequest.ProtoReflect.Descriptor instead.
+func (*RecordApprovalRequest) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *RecordApprovalRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *RecordApprovalRequest) GetProposalIds() []string {
+	if x != nil {
+		return x.ProposalIds
+	}
+	return nil
+}
+
+func (x *RecordApprovalRequest) GetRobotIds() []string {
+	if x != nil {
+		return x.RobotIds
+	}
+	return nil
+}
+
+func (x *RecordApprovalRequest) GetPlanOptionId() string {
+	if x != nil {
+		return x.PlanOptionId
+	}
+	return ""
+}
+
+type RecordApprovalResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordApprovalResponse) Reset() {
+	*x = RecordApprovalResponse{}
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordApprovalResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordApprovalResponse) ProtoMessage() {}
+
+func (x *RecordApprovalResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordApprovalResponse.ProtoReflect.Descriptor instead.
+func (*RecordApprovalResponse) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{1}
+}
+
 type GetCatalogRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "vi", "en" or "ko" for the descriptions; empty = "en".
@@ -35,7 +141,7 @@ type GetCatalogRequest struct {
 
 func (x *GetCatalogRequest) Reset() {
 	*x = GetCatalogRequest{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[0]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +153,7 @@ func (x *GetCatalogRequest) String() string {
 func (*GetCatalogRequest) ProtoMessage() {}
 
 func (x *GetCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[0]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +166,7 @@ func (x *GetCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogRequest.ProtoReflect.Descriptor instead.
 func (*GetCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{0}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *GetCatalogRequest) GetLang() string {
@@ -80,7 +186,7 @@ type GetCatalogResponse struct {
 
 func (x *GetCatalogResponse) Reset() {
 	*x = GetCatalogResponse{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[1]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -92,7 +198,7 @@ func (x *GetCatalogResponse) String() string {
 func (*GetCatalogResponse) ProtoMessage() {}
 
 func (x *GetCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[1]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -105,7 +211,7 @@ func (x *GetCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogResponse.ProtoReflect.Descriptor instead.
 func (*GetCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{1}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetCatalogResponse) GetTools() []*CatalogTool {
@@ -135,7 +241,7 @@ type CatalogTool struct {
 
 func (x *CatalogTool) Reset() {
 	*x = CatalogTool{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[2]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -147,7 +253,7 @@ func (x *CatalogTool) String() string {
 func (*CatalogTool) ProtoMessage() {}
 
 func (x *CatalogTool) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[2]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -160,7 +266,7 @@ func (x *CatalogTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogTool.ProtoReflect.Descriptor instead.
 func (*CatalogTool) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{2}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CatalogTool) GetName() string {
@@ -203,7 +309,7 @@ type CatalogSkill struct {
 
 func (x *CatalogSkill) Reset() {
 	*x = CatalogSkill{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[3]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -215,7 +321,7 @@ func (x *CatalogSkill) String() string {
 func (*CatalogSkill) ProtoMessage() {}
 
 func (x *CatalogSkill) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[3]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -228,7 +334,7 @@ func (x *CatalogSkill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogSkill.ProtoReflect.Descriptor instead.
 func (*CatalogSkill) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{3}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CatalogSkill) GetName() string {
@@ -267,7 +373,7 @@ type StartSessionRequest struct {
 
 func (x *StartSessionRequest) Reset() {
 	*x = StartSessionRequest{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[4]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -279,7 +385,7 @@ func (x *StartSessionRequest) String() string {
 func (*StartSessionRequest) ProtoMessage() {}
 
 func (x *StartSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[4]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -292,7 +398,7 @@ func (x *StartSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSessionRequest.ProtoReflect.Descriptor instead.
 func (*StartSessionRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{4}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StartSessionRequest) GetTeam() []*TeamMember {
@@ -332,7 +438,7 @@ type StartSessionResponse struct {
 
 func (x *StartSessionResponse) Reset() {
 	*x = StartSessionResponse{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[5]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -344,7 +450,7 @@ func (x *StartSessionResponse) String() string {
 func (*StartSessionResponse) ProtoMessage() {}
 
 func (x *StartSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[5]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -357,7 +463,7 @@ func (x *StartSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSessionResponse.ProtoReflect.Descriptor instead.
 func (*StartSessionResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{5}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *StartSessionResponse) GetSessionId() string {
@@ -376,7 +482,7 @@ type PostEventResponse struct {
 
 func (x *PostEventResponse) Reset() {
 	*x = PostEventResponse{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[6]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -388,7 +494,7 @@ func (x *PostEventResponse) String() string {
 func (*PostEventResponse) ProtoMessage() {}
 
 func (x *PostEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[6]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -401,7 +507,7 @@ func (x *PostEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostEventResponse.ProtoReflect.Descriptor instead.
 func (*PostEventResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{6}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PostEventResponse) GetResult() *InterpretResponse {
@@ -426,7 +532,7 @@ type PostEventRequest struct {
 
 func (x *PostEventRequest) Reset() {
 	*x = PostEventRequest{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[7]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -438,7 +544,7 @@ func (x *PostEventRequest) String() string {
 func (*PostEventRequest) ProtoMessage() {}
 
 func (x *PostEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[7]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -451,7 +557,7 @@ func (x *PostEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostEventRequest.ProtoReflect.Descriptor instead.
 func (*PostEventRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{7}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PostEventRequest) GetSessionId() string {
@@ -508,7 +614,7 @@ type TeamMember struct {
 
 func (x *TeamMember) Reset() {
 	*x = TeamMember{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[8]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +626,7 @@ func (x *TeamMember) String() string {
 func (*TeamMember) ProtoMessage() {}
 
 func (x *TeamMember) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[8]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,7 +639,7 @@ func (x *TeamMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamMember.ProtoReflect.Descriptor instead.
 func (*TeamMember) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{8}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TeamMember) GetRobotId() string {
@@ -570,7 +676,7 @@ type TeamDetection struct {
 
 func (x *TeamDetection) Reset() {
 	*x = TeamDetection{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[9]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +688,7 @@ func (x *TeamDetection) String() string {
 func (*TeamDetection) ProtoMessage() {}
 
 func (x *TeamDetection) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[9]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +701,7 @@ func (x *TeamDetection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamDetection.ProtoReflect.Descriptor instead.
 func (*TeamDetection) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{9}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TeamDetection) GetId() string {
@@ -643,7 +749,7 @@ type LatLon struct {
 
 func (x *LatLon) Reset() {
 	*x = LatLon{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[10]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +761,7 @@ func (x *LatLon) String() string {
 func (*LatLon) ProtoMessage() {}
 
 func (x *LatLon) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[10]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +774,7 @@ func (x *LatLon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LatLon.ProtoReflect.Descriptor instead.
 func (*LatLon) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{10}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LatLon) GetLat() float64 {
@@ -695,14 +801,17 @@ type InterpretRequest struct {
 	Area       []*LatLon        `protobuf:"bytes,5,rep,name=area,proto3" json:"area,omitempty"`
 	Pending    bool             `protobuf:"varint,6,opt,name=pending,proto3" json:"pending,omitempty"`
 	// v2: the server builds the robot state itself; only detections and area come from here.
-	SessionId     string `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	SessionId string `protobuf:"bytes,7,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Choose one of the PlanOption ids from the last response (text may then be empty). "A" is a no-op.
+	// The chosen plan's proposals replace the default plan's pending ones (listed in `superseded`).
+	SelectOption  string `protobuf:"bytes,8,opt,name=select_option,json=selectOption,proto3" json:"select_option,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InterpretRequest) Reset() {
 	*x = InterpretRequest{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -714,7 +823,7 @@ func (x *InterpretRequest) String() string {
 func (*InterpretRequest) ProtoMessage() {}
 
 func (x *InterpretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[11]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -727,7 +836,7 @@ func (x *InterpretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterpretRequest.ProtoReflect.Descriptor instead.
 func (*InterpretRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{11}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *InterpretRequest) GetText() string {
@@ -779,6 +888,13 @@ func (x *InterpretRequest) GetSessionId() string {
 	return ""
 }
 
+func (x *InterpretRequest) GetSelectOption() string {
+	if x != nil {
+		return x.SelectOption
+	}
+	return ""
+}
+
 type TeamTask struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -794,7 +910,7 @@ type TeamTask struct {
 
 func (x *TeamTask) Reset() {
 	*x = TeamTask{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +922,7 @@ func (x *TeamTask) String() string {
 func (*TeamTask) ProtoMessage() {}
 
 func (x *TeamTask) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[12]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +935,7 @@ func (x *TeamTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamTask.ProtoReflect.Descriptor instead.
 func (*TeamTask) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{12}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TeamTask) GetId() string {
@@ -878,14 +994,17 @@ type InterpretResponse struct {
 	// Skills and tools in the order they ran, for the explanation view.
 	Steps []*Step `protobuf:"bytes,14,rep,name=steps,proto3" json:"steps,omitempty"`
 	// The map agent's grid (UAV-observed ground and obstacles); empty until a search area is set.
-	TeamMap       *TeamMap `protobuf:"bytes,12,opt,name=team_map,json=teamMap,proto3" json:"team_map,omitempty"`
+	TeamMap *TeamMap `protobuf:"bytes,12,opt,name=team_map,json=teamMap,proto3" json:"team_map,omitempty"`
+	// Up to three alternative plans for one goal command; options[0] ("A") equals `proposals`. Empty when
+	// the command is unclear or no real alternative exists.
+	Options       []*PlanOption `protobuf:"bytes,15,rep,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InterpretResponse) Reset() {
 	*x = InterpretResponse{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +1016,7 @@ func (x *InterpretResponse) String() string {
 func (*InterpretResponse) ProtoMessage() {}
 
 func (x *InterpretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[13]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +1029,7 @@ func (x *InterpretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InterpretResponse.ProtoReflect.Descriptor instead.
 func (*InterpretResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{13}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *InterpretResponse) GetOutcome() string {
@@ -1011,6 +1130,135 @@ func (x *InterpretResponse) GetTeamMap() *TeamMap {
 	return nil
 }
 
+func (x *InterpretResponse) GetOptions() []*PlanOption {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+type PlanOption struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "A", "B", "C". Send it back in InterpretRequest.select_option.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// "Plan A".
+	Label string `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	// One line: why this plan.
+	Summary  string   `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	RobotIds []string `protobuf:"bytes,4,rep,name=robot_ids,json=robotIds,proto3" json:"robot_ids,omitempty"`
+	// Longest robot travel time to its target, seconds; 0 = unknown.
+	EstTimeS float64 `protobuf:"fixed64,5,opt,name=est_time_s,json=estTimeS,proto3" json:"est_time_s,omitempty"`
+	// low, medium, high.
+	Risk    string `protobuf:"bytes,6,opt,name=risk,proto3" json:"risk,omitempty"`
+	RiskWhy string `protobuf:"bytes,7,opt,name=risk_why,json=riskWhy,proto3" json:"risk_why,omitempty"`
+	// 0..1 understanding confidence, -1 = unknown.
+	Confidence      float64         `protobuf:"fixed64,8,opt,name=confidence,proto3" json:"confidence,omitempty"`
+	ConfidenceBasis string          `protobuf:"bytes,9,opt,name=confidence_basis,json=confidenceBasis,proto3" json:"confidence_basis,omitempty"`
+	Proposals       []*TeamProposal `protobuf:"bytes,10,rep,name=proposals,proto3" json:"proposals,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PlanOption) Reset() {
+	*x = PlanOption{}
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanOption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanOption) ProtoMessage() {}
+
+func (x *PlanOption) ProtoReflect() protoreflect.Message {
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanOption.ProtoReflect.Descriptor instead.
+func (*PlanOption) Descriptor() ([]byte, []int) {
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PlanOption) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PlanOption) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PlanOption) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *PlanOption) GetRobotIds() []string {
+	if x != nil {
+		return x.RobotIds
+	}
+	return nil
+}
+
+func (x *PlanOption) GetEstTimeS() float64 {
+	if x != nil {
+		return x.EstTimeS
+	}
+	return 0
+}
+
+func (x *PlanOption) GetRisk() string {
+	if x != nil {
+		return x.Risk
+	}
+	return ""
+}
+
+func (x *PlanOption) GetRiskWhy() string {
+	if x != nil {
+		return x.RiskWhy
+	}
+	return ""
+}
+
+func (x *PlanOption) GetConfidence() float64 {
+	if x != nil {
+		return x.Confidence
+	}
+	return 0
+}
+
+func (x *PlanOption) GetConfidenceBasis() string {
+	if x != nil {
+		return x.ConfidenceBasis
+	}
+	return ""
+}
+
+func (x *PlanOption) GetProposals() []*TeamProposal {
+	if x != nil {
+		return x.Proposals
+	}
+	return nil
+}
+
 type TeamMap struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	South float64                `protobuf:"fixed64,1,opt,name=south,proto3" json:"south,omitempty"`
@@ -1031,7 +1279,7 @@ type TeamMap struct {
 
 func (x *TeamMap) Reset() {
 	*x = TeamMap{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1291,7 @@ func (x *TeamMap) String() string {
 func (*TeamMap) ProtoMessage() {}
 
 func (x *TeamMap) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[14]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1304,7 @@ func (x *TeamMap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamMap.ProtoReflect.Descriptor instead.
 func (*TeamMap) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{14}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *TeamMap) GetSouth() float64 {
@@ -1139,7 +1387,7 @@ type TeamObstacle struct {
 
 func (x *TeamObstacle) Reset() {
 	*x = TeamObstacle{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +1399,7 @@ func (x *TeamObstacle) String() string {
 func (*TeamObstacle) ProtoMessage() {}
 
 func (x *TeamObstacle) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[15]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,7 +1412,7 @@ func (x *TeamObstacle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamObstacle.ProtoReflect.Descriptor instead.
 func (*TeamObstacle) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{15}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *TeamObstacle) GetId() string {
@@ -1192,7 +1440,7 @@ type Goal struct {
 
 func (x *Goal) Reset() {
 	*x = Goal{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[16]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1204,7 +1452,7 @@ func (x *Goal) String() string {
 func (*Goal) ProtoMessage() {}
 
 func (x *Goal) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[16]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1217,7 +1465,7 @@ func (x *Goal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Goal.ProtoReflect.Descriptor instead.
 func (*Goal) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{16}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Goal) GetName() string {
@@ -1254,7 +1502,7 @@ type PlanNode struct {
 
 func (x *PlanNode) Reset() {
 	*x = PlanNode{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[17]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1266,7 +1514,7 @@ func (x *PlanNode) String() string {
 func (*PlanNode) ProtoMessage() {}
 
 func (x *PlanNode) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[17]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1279,7 +1527,7 @@ func (x *PlanNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanNode.ProtoReflect.Descriptor instead.
 func (*PlanNode) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{17}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PlanNode) GetId() string {
@@ -1319,7 +1567,7 @@ type Plan struct {
 
 func (x *Plan) Reset() {
 	*x = Plan{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[18]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1331,7 +1579,7 @@ func (x *Plan) String() string {
 func (*Plan) ProtoMessage() {}
 
 func (x *Plan) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[18]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1344,7 +1592,7 @@ func (x *Plan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Plan.ProtoReflect.Descriptor instead.
 func (*Plan) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{18}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Plan) GetTree() []*PlanNode {
@@ -1369,7 +1617,7 @@ type TeamProposal struct {
 
 func (x *TeamProposal) Reset() {
 	*x = TeamProposal{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[19]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1381,7 +1629,7 @@ func (x *TeamProposal) String() string {
 func (*TeamProposal) ProtoMessage() {}
 
 func (x *TeamProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[19]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1394,7 +1642,7 @@ func (x *TeamProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamProposal.ProtoReflect.Descriptor instead.
 func (*TeamProposal) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{19}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TeamProposal) GetId() string {
@@ -1452,7 +1700,7 @@ type TraceEntry struct {
 
 func (x *TraceEntry) Reset() {
 	*x = TraceEntry{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[20]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +1712,7 @@ func (x *TraceEntry) String() string {
 func (*TraceEntry) ProtoMessage() {}
 
 func (x *TraceEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[20]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +1725,7 @@ func (x *TraceEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TraceEntry.ProtoReflect.Descriptor instead.
 func (*TraceEntry) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{20}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *TraceEntry) GetTool() string {
@@ -1521,7 +1769,7 @@ type TranscribeRequest struct {
 
 func (x *TranscribeRequest) Reset() {
 	*x = TranscribeRequest{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[21]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1533,7 +1781,7 @@ func (x *TranscribeRequest) String() string {
 func (*TranscribeRequest) ProtoMessage() {}
 
 func (x *TranscribeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[21]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1546,7 +1794,7 @@ func (x *TranscribeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeRequest.ProtoReflect.Descriptor instead.
 func (*TranscribeRequest) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{21}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *TranscribeRequest) GetAudio() []byte {
@@ -1580,7 +1828,7 @@ type TranscribeResponse struct {
 
 func (x *TranscribeResponse) Reset() {
 	*x = TranscribeResponse{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[22]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1592,7 +1840,7 @@ func (x *TranscribeResponse) String() string {
 func (*TranscribeResponse) ProtoMessage() {}
 
 func (x *TranscribeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[22]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1605,7 +1853,7 @@ func (x *TranscribeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TranscribeResponse.ProtoReflect.Descriptor instead.
 func (*TranscribeResponse) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{22}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TranscribeResponse) GetText() string {
@@ -1638,7 +1886,7 @@ type NluInfo struct {
 
 func (x *NluInfo) Reset() {
 	*x = NluInfo{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[23]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1650,7 +1898,7 @@ func (x *NluInfo) String() string {
 func (*NluInfo) ProtoMessage() {}
 
 func (x *NluInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[23]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1663,7 +1911,7 @@ func (x *NluInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NluInfo.ProtoReflect.Descriptor instead.
 func (*NluInfo) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{23}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *NluInfo) GetSource() string {
@@ -1718,7 +1966,7 @@ type ScoredLabel struct {
 
 func (x *ScoredLabel) Reset() {
 	*x = ScoredLabel{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[24]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1978,7 @@ func (x *ScoredLabel) String() string {
 func (*ScoredLabel) ProtoMessage() {}
 
 func (x *ScoredLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[24]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1991,7 @@ func (x *ScoredLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScoredLabel.ProtoReflect.Descriptor instead.
 func (*ScoredLabel) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{24}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ScoredLabel) GetName() string {
@@ -1771,7 +2019,7 @@ type SlotSpan struct {
 
 func (x *SlotSpan) Reset() {
 	*x = SlotSpan{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[25]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1783,7 +2031,7 @@ func (x *SlotSpan) String() string {
 func (*SlotSpan) ProtoMessage() {}
 
 func (x *SlotSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[25]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1796,7 +2044,7 @@ func (x *SlotSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlotSpan.ProtoReflect.Descriptor instead.
 func (*SlotSpan) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{25}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SlotSpan) GetText() string {
@@ -1829,7 +2077,7 @@ type Step struct {
 
 func (x *Step) Reset() {
 	*x = Step{}
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[26]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1841,7 +2089,7 @@ func (x *Step) String() string {
 func (*Step) ProtoMessage() {}
 
 func (x *Step) ProtoReflect() protoreflect.Message {
-	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[26]
+	mi := &file_orgcs_api_v1_team_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1854,7 +2102,7 @@ func (x *Step) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Step.ProtoReflect.Descriptor instead.
 func (*Step) Descriptor() ([]byte, []int) {
-	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{26}
+	return file_orgcs_api_v1_team_service_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Step) GetKind() string {
@@ -1896,7 +2144,14 @@ var File_orgcs_api_v1_team_service_proto protoreflect.FileDescriptor
 
 const file_orgcs_api_v1_team_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1forgcs/api/v1/team_service.proto\x12\forgcs.api.v1\x1a\x1cgoogle/protobuf/struct.proto\"'\n" +
+	"\x1forgcs/api/v1/team_service.proto\x12\forgcs.api.v1\x1a\x1cgoogle/protobuf/struct.proto\"\x9c\x01\n" +
+	"\x15RecordApprovalRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
+	"\fproposal_ids\x18\x02 \x03(\tR\vproposalIds\x12\x1b\n" +
+	"\trobot_ids\x18\x03 \x03(\tR\brobotIds\x12$\n" +
+	"\x0eplan_option_id\x18\x04 \x01(\tR\fplanOptionId\"\x18\n" +
+	"\x16RecordApprovalResponse\"'\n" +
 	"\x11GetCatalogRequest\x12\x12\n" +
 	"\x04lang\x18\x01 \x01(\tR\x04lang\"y\n" +
 	"\x12GetCatalogResponse\x12/\n" +
@@ -1953,7 +2208,7 @@ const file_orgcs_api_v1_team_service_proto_rawDesc = "" +
 	"confidence\",\n" +
 	"\x06LatLon\x12\x10\n" +
 	"\x03lat\x18\x01 \x01(\x01R\x03lat\x12\x10\n" +
-	"\x03lon\x18\x02 \x01(\x01R\x03lon\"\x88\x02\n" +
+	"\x03lon\x18\x02 \x01(\x01R\x03lon\"\xad\x02\n" +
 	"\x10InterpretRequest\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
 	"\x04lang\x18\x02 \x01(\tR\x04lang\x12,\n" +
@@ -1964,13 +2219,14 @@ const file_orgcs_api_v1_team_service_proto_rawDesc = "" +
 	"\x04area\x18\x05 \x03(\v2\x14.orgcs.api.v1.LatLonR\x04area\x12\x18\n" +
 	"\apending\x18\x06 \x01(\bR\apending\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\a \x01(\tR\tsessionId\"\x8c\x01\n" +
+	"session_id\x18\a \x01(\tR\tsessionId\x12#\n" +
+	"\rselect_option\x18\b \x01(\tR\fselectOption\"\x8c\x01\n" +
 	"\bTeamTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04tool\x18\x02 \x01(\tR\x04tool\x12\x19\n" +
 	"\brobot_id\x18\x03 \x01(\tR\arobotId\x12+\n" +
 	"\x04args\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x04args\x12\x14\n" +
-	"\x05after\x18\x05 \x03(\tR\x05after\"\x92\x04\n" +
+	"\x05after\x18\x05 \x03(\tR\x05after\"\xc6\x04\n" +
 	"\x11InterpretResponse\x12\x18\n" +
 	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x12\x14\n" +
 	"\x05reply\x18\x02 \x01(\tR\x05reply\x12\x12\n" +
@@ -1988,7 +2244,24 @@ const file_orgcs_api_v1_team_service_proto_rawDesc = "" +
 	"superseded\x12'\n" +
 	"\x03nlu\x18\r \x01(\v2\x15.orgcs.api.v1.NluInfoR\x03nlu\x12(\n" +
 	"\x05steps\x18\x0e \x03(\v2\x12.orgcs.api.v1.StepR\x05steps\x120\n" +
-	"\bteam_map\x18\f \x01(\v2\x15.orgcs.api.v1.TeamMapR\ateamMap\"\x86\x02\n" +
+	"\bteam_map\x18\f \x01(\v2\x15.orgcs.api.v1.TeamMapR\ateamMap\x122\n" +
+	"\aoptions\x18\x0f \x03(\v2\x18.orgcs.api.v1.PlanOptionR\aoptions\"\xbb\x02\n" +
+	"\n" +
+	"PlanOption\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1b\n" +
+	"\trobot_ids\x18\x04 \x03(\tR\brobotIds\x12\x1c\n" +
+	"\n" +
+	"est_time_s\x18\x05 \x01(\x01R\bestTimeS\x12\x12\n" +
+	"\x04risk\x18\x06 \x01(\tR\x04risk\x12\x19\n" +
+	"\brisk_why\x18\a \x01(\tR\ariskWhy\x12\x1e\n" +
+	"\n" +
+	"confidence\x18\b \x01(\x01R\n" +
+	"confidence\x12)\n" +
+	"\x10confidence_basis\x18\t \x01(\tR\x0fconfidenceBasis\x128\n" +
+	"\tproposals\x18\n" +
+	" \x03(\v2\x1a.orgcs.api.v1.TeamProposalR\tproposals\"\x86\x02\n" +
 	"\aTeamMap\x12\x14\n" +
 	"\x05south\x18\x01 \x01(\x01R\x05south\x12\x12\n" +
 	"\x04west\x18\x02 \x01(\x01R\x04west\x12\x14\n" +
@@ -2059,13 +2332,14 @@ const file_orgcs_api_v1_team_service_proto_rawDesc = "" +
 	"permission\x18\x03 \x01(\tR\n" +
 	"permission\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x0e\n" +
-	"\x02ok\x18\x05 \x01(\bR\x02ok2\xa2\x03\n" +
+	"\x02ok\x18\x05 \x01(\bR\x02ok2\xff\x03\n" +
 	"\vTeamService\x12L\n" +
 	"\tInterpret\x12\x1e.orgcs.api.v1.InterpretRequest\x1a\x1f.orgcs.api.v1.InterpretResponse\x12U\n" +
 	"\fStartSession\x12!.orgcs.api.v1.StartSessionRequest\x1a\".orgcs.api.v1.StartSessionResponse\x12O\n" +
 	"\n" +
 	"Transcribe\x12\x1f.orgcs.api.v1.TranscribeRequest\x1a .orgcs.api.v1.TranscribeResponse\x12L\n" +
-	"\tPostEvent\x12\x1e.orgcs.api.v1.PostEventRequest\x1a\x1f.orgcs.api.v1.PostEventResponse\x12O\n" +
+	"\tPostEvent\x12\x1e.orgcs.api.v1.PostEventRequest\x1a\x1f.orgcs.api.v1.PostEventResponse\x12[\n" +
+	"\x0eRecordApproval\x12#.orgcs.api.v1.RecordApprovalRequest\x1a$.orgcs.api.v1.RecordApprovalResponse\x12O\n" +
 	"\n" +
 	"GetCatalog\x12\x1f.orgcs.api.v1.GetCatalogRequest\x1a .orgcs.api.v1.GetCatalogResponseB\xb5\x01\n" +
 	"\x10com.orgcs.api.v1B\x10TeamServiceProtoP\x01Z=github.com/ansl/ground-control/backend/gen/orgcs/api/v1;apiv1\xa2\x02\x03OAX\xaa\x02\fOrgcs.Api.V1\xca\x02\fOrgcs\\Api\\V1\xe2\x02\x18Orgcs\\Api\\V1\\GPBMetadata\xea\x02\x0eOrgcs::Api::V1b\x06proto3"
@@ -2082,86 +2356,93 @@ func file_orgcs_api_v1_team_service_proto_rawDescGZIP() []byte {
 	return file_orgcs_api_v1_team_service_proto_rawDescData
 }
 
-var file_orgcs_api_v1_team_service_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_orgcs_api_v1_team_service_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_orgcs_api_v1_team_service_proto_goTypes = []any{
-	(*GetCatalogRequest)(nil),    // 0: orgcs.api.v1.GetCatalogRequest
-	(*GetCatalogResponse)(nil),   // 1: orgcs.api.v1.GetCatalogResponse
-	(*CatalogTool)(nil),          // 2: orgcs.api.v1.CatalogTool
-	(*CatalogSkill)(nil),         // 3: orgcs.api.v1.CatalogSkill
-	(*StartSessionRequest)(nil),  // 4: orgcs.api.v1.StartSessionRequest
-	(*StartSessionResponse)(nil), // 5: orgcs.api.v1.StartSessionResponse
-	(*PostEventResponse)(nil),    // 6: orgcs.api.v1.PostEventResponse
-	(*PostEventRequest)(nil),     // 7: orgcs.api.v1.PostEventRequest
-	(*TeamMember)(nil),           // 8: orgcs.api.v1.TeamMember
-	(*TeamDetection)(nil),        // 9: orgcs.api.v1.TeamDetection
-	(*LatLon)(nil),               // 10: orgcs.api.v1.LatLon
-	(*InterpretRequest)(nil),     // 11: orgcs.api.v1.InterpretRequest
-	(*TeamTask)(nil),             // 12: orgcs.api.v1.TeamTask
-	(*InterpretResponse)(nil),    // 13: orgcs.api.v1.InterpretResponse
-	(*TeamMap)(nil),              // 14: orgcs.api.v1.TeamMap
-	(*TeamObstacle)(nil),         // 15: orgcs.api.v1.TeamObstacle
-	(*Goal)(nil),                 // 16: orgcs.api.v1.Goal
-	(*PlanNode)(nil),             // 17: orgcs.api.v1.PlanNode
-	(*Plan)(nil),                 // 18: orgcs.api.v1.Plan
-	(*TeamProposal)(nil),         // 19: orgcs.api.v1.TeamProposal
-	(*TraceEntry)(nil),           // 20: orgcs.api.v1.TraceEntry
-	(*TranscribeRequest)(nil),    // 21: orgcs.api.v1.TranscribeRequest
-	(*TranscribeResponse)(nil),   // 22: orgcs.api.v1.TranscribeResponse
-	(*NluInfo)(nil),              // 23: orgcs.api.v1.NluInfo
-	(*ScoredLabel)(nil),          // 24: orgcs.api.v1.ScoredLabel
-	(*SlotSpan)(nil),             // 25: orgcs.api.v1.SlotSpan
-	(*Step)(nil),                 // 26: orgcs.api.v1.Step
-	nil,                          // 27: orgcs.api.v1.PostEventRequest.AttributesEntry
-	(*structpb.Struct)(nil),      // 28: google.protobuf.Struct
-	(*structpb.Value)(nil),       // 29: google.protobuf.Value
+	(*RecordApprovalRequest)(nil),  // 0: orgcs.api.v1.RecordApprovalRequest
+	(*RecordApprovalResponse)(nil), // 1: orgcs.api.v1.RecordApprovalResponse
+	(*GetCatalogRequest)(nil),      // 2: orgcs.api.v1.GetCatalogRequest
+	(*GetCatalogResponse)(nil),     // 3: orgcs.api.v1.GetCatalogResponse
+	(*CatalogTool)(nil),            // 4: orgcs.api.v1.CatalogTool
+	(*CatalogSkill)(nil),           // 5: orgcs.api.v1.CatalogSkill
+	(*StartSessionRequest)(nil),    // 6: orgcs.api.v1.StartSessionRequest
+	(*StartSessionResponse)(nil),   // 7: orgcs.api.v1.StartSessionResponse
+	(*PostEventResponse)(nil),      // 8: orgcs.api.v1.PostEventResponse
+	(*PostEventRequest)(nil),       // 9: orgcs.api.v1.PostEventRequest
+	(*TeamMember)(nil),             // 10: orgcs.api.v1.TeamMember
+	(*TeamDetection)(nil),          // 11: orgcs.api.v1.TeamDetection
+	(*LatLon)(nil),                 // 12: orgcs.api.v1.LatLon
+	(*InterpretRequest)(nil),       // 13: orgcs.api.v1.InterpretRequest
+	(*TeamTask)(nil),               // 14: orgcs.api.v1.TeamTask
+	(*InterpretResponse)(nil),      // 15: orgcs.api.v1.InterpretResponse
+	(*PlanOption)(nil),             // 16: orgcs.api.v1.PlanOption
+	(*TeamMap)(nil),                // 17: orgcs.api.v1.TeamMap
+	(*TeamObstacle)(nil),           // 18: orgcs.api.v1.TeamObstacle
+	(*Goal)(nil),                   // 19: orgcs.api.v1.Goal
+	(*PlanNode)(nil),               // 20: orgcs.api.v1.PlanNode
+	(*Plan)(nil),                   // 21: orgcs.api.v1.Plan
+	(*TeamProposal)(nil),           // 22: orgcs.api.v1.TeamProposal
+	(*TraceEntry)(nil),             // 23: orgcs.api.v1.TraceEntry
+	(*TranscribeRequest)(nil),      // 24: orgcs.api.v1.TranscribeRequest
+	(*TranscribeResponse)(nil),     // 25: orgcs.api.v1.TranscribeResponse
+	(*NluInfo)(nil),                // 26: orgcs.api.v1.NluInfo
+	(*ScoredLabel)(nil),            // 27: orgcs.api.v1.ScoredLabel
+	(*SlotSpan)(nil),               // 28: orgcs.api.v1.SlotSpan
+	(*Step)(nil),                   // 29: orgcs.api.v1.Step
+	nil,                            // 30: orgcs.api.v1.PostEventRequest.AttributesEntry
+	(*structpb.Struct)(nil),        // 31: google.protobuf.Struct
+	(*structpb.Value)(nil),         // 32: google.protobuf.Value
 }
 var file_orgcs_api_v1_team_service_proto_depIdxs = []int32{
-	2,  // 0: orgcs.api.v1.GetCatalogResponse.tools:type_name -> orgcs.api.v1.CatalogTool
-	3,  // 1: orgcs.api.v1.GetCatalogResponse.skills:type_name -> orgcs.api.v1.CatalogSkill
-	8,  // 2: orgcs.api.v1.StartSessionRequest.team:type_name -> orgcs.api.v1.TeamMember
-	10, // 3: orgcs.api.v1.StartSessionRequest.area:type_name -> orgcs.api.v1.LatLon
-	13, // 4: orgcs.api.v1.PostEventResponse.result:type_name -> orgcs.api.v1.InterpretResponse
-	27, // 5: orgcs.api.v1.PostEventRequest.attributes:type_name -> orgcs.api.v1.PostEventRequest.AttributesEntry
-	9,  // 6: orgcs.api.v1.PostEventRequest.detections:type_name -> orgcs.api.v1.TeamDetection
-	10, // 7: orgcs.api.v1.PostEventRequest.area:type_name -> orgcs.api.v1.LatLon
-	8,  // 8: orgcs.api.v1.InterpretRequest.team:type_name -> orgcs.api.v1.TeamMember
-	9,  // 9: orgcs.api.v1.InterpretRequest.detections:type_name -> orgcs.api.v1.TeamDetection
-	10, // 10: orgcs.api.v1.InterpretRequest.area:type_name -> orgcs.api.v1.LatLon
-	28, // 11: orgcs.api.v1.TeamTask.args:type_name -> google.protobuf.Struct
-	12, // 12: orgcs.api.v1.InterpretResponse.tasks:type_name -> orgcs.api.v1.TeamTask
-	16, // 13: orgcs.api.v1.InterpretResponse.goal:type_name -> orgcs.api.v1.Goal
-	18, // 14: orgcs.api.v1.InterpretResponse.plan:type_name -> orgcs.api.v1.Plan
-	19, // 15: orgcs.api.v1.InterpretResponse.proposals:type_name -> orgcs.api.v1.TeamProposal
-	20, // 16: orgcs.api.v1.InterpretResponse.trace:type_name -> orgcs.api.v1.TraceEntry
-	23, // 17: orgcs.api.v1.InterpretResponse.nlu:type_name -> orgcs.api.v1.NluInfo
-	26, // 18: orgcs.api.v1.InterpretResponse.steps:type_name -> orgcs.api.v1.Step
-	14, // 19: orgcs.api.v1.InterpretResponse.team_map:type_name -> orgcs.api.v1.TeamMap
-	15, // 20: orgcs.api.v1.TeamMap.obstacles:type_name -> orgcs.api.v1.TeamObstacle
-	10, // 21: orgcs.api.v1.TeamObstacle.points:type_name -> orgcs.api.v1.LatLon
-	28, // 22: orgcs.api.v1.Goal.args:type_name -> google.protobuf.Struct
-	28, // 23: orgcs.api.v1.Goal.constraints:type_name -> google.protobuf.Struct
-	17, // 24: orgcs.api.v1.PlanNode.children:type_name -> orgcs.api.v1.PlanNode
-	17, // 25: orgcs.api.v1.Plan.tree:type_name -> orgcs.api.v1.PlanNode
-	28, // 26: orgcs.api.v1.TeamProposal.args:type_name -> google.protobuf.Struct
-	28, // 27: orgcs.api.v1.TraceEntry.args:type_name -> google.protobuf.Struct
-	29, // 28: orgcs.api.v1.TraceEntry.result:type_name -> google.protobuf.Value
-	24, // 29: orgcs.api.v1.NluInfo.acts:type_name -> orgcs.api.v1.ScoredLabel
-	25, // 30: orgcs.api.v1.NluInfo.slots:type_name -> orgcs.api.v1.SlotSpan
-	11, // 31: orgcs.api.v1.TeamService.Interpret:input_type -> orgcs.api.v1.InterpretRequest
-	4,  // 32: orgcs.api.v1.TeamService.StartSession:input_type -> orgcs.api.v1.StartSessionRequest
-	21, // 33: orgcs.api.v1.TeamService.Transcribe:input_type -> orgcs.api.v1.TranscribeRequest
-	7,  // 34: orgcs.api.v1.TeamService.PostEvent:input_type -> orgcs.api.v1.PostEventRequest
-	0,  // 35: orgcs.api.v1.TeamService.GetCatalog:input_type -> orgcs.api.v1.GetCatalogRequest
-	13, // 36: orgcs.api.v1.TeamService.Interpret:output_type -> orgcs.api.v1.InterpretResponse
-	5,  // 37: orgcs.api.v1.TeamService.StartSession:output_type -> orgcs.api.v1.StartSessionResponse
-	22, // 38: orgcs.api.v1.TeamService.Transcribe:output_type -> orgcs.api.v1.TranscribeResponse
-	6,  // 39: orgcs.api.v1.TeamService.PostEvent:output_type -> orgcs.api.v1.PostEventResponse
-	1,  // 40: orgcs.api.v1.TeamService.GetCatalog:output_type -> orgcs.api.v1.GetCatalogResponse
-	36, // [36:41] is the sub-list for method output_type
-	31, // [31:36] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	4,  // 0: orgcs.api.v1.GetCatalogResponse.tools:type_name -> orgcs.api.v1.CatalogTool
+	5,  // 1: orgcs.api.v1.GetCatalogResponse.skills:type_name -> orgcs.api.v1.CatalogSkill
+	10, // 2: orgcs.api.v1.StartSessionRequest.team:type_name -> orgcs.api.v1.TeamMember
+	12, // 3: orgcs.api.v1.StartSessionRequest.area:type_name -> orgcs.api.v1.LatLon
+	15, // 4: orgcs.api.v1.PostEventResponse.result:type_name -> orgcs.api.v1.InterpretResponse
+	30, // 5: orgcs.api.v1.PostEventRequest.attributes:type_name -> orgcs.api.v1.PostEventRequest.AttributesEntry
+	11, // 6: orgcs.api.v1.PostEventRequest.detections:type_name -> orgcs.api.v1.TeamDetection
+	12, // 7: orgcs.api.v1.PostEventRequest.area:type_name -> orgcs.api.v1.LatLon
+	10, // 8: orgcs.api.v1.InterpretRequest.team:type_name -> orgcs.api.v1.TeamMember
+	11, // 9: orgcs.api.v1.InterpretRequest.detections:type_name -> orgcs.api.v1.TeamDetection
+	12, // 10: orgcs.api.v1.InterpretRequest.area:type_name -> orgcs.api.v1.LatLon
+	31, // 11: orgcs.api.v1.TeamTask.args:type_name -> google.protobuf.Struct
+	14, // 12: orgcs.api.v1.InterpretResponse.tasks:type_name -> orgcs.api.v1.TeamTask
+	19, // 13: orgcs.api.v1.InterpretResponse.goal:type_name -> orgcs.api.v1.Goal
+	21, // 14: orgcs.api.v1.InterpretResponse.plan:type_name -> orgcs.api.v1.Plan
+	22, // 15: orgcs.api.v1.InterpretResponse.proposals:type_name -> orgcs.api.v1.TeamProposal
+	23, // 16: orgcs.api.v1.InterpretResponse.trace:type_name -> orgcs.api.v1.TraceEntry
+	26, // 17: orgcs.api.v1.InterpretResponse.nlu:type_name -> orgcs.api.v1.NluInfo
+	29, // 18: orgcs.api.v1.InterpretResponse.steps:type_name -> orgcs.api.v1.Step
+	17, // 19: orgcs.api.v1.InterpretResponse.team_map:type_name -> orgcs.api.v1.TeamMap
+	16, // 20: orgcs.api.v1.InterpretResponse.options:type_name -> orgcs.api.v1.PlanOption
+	22, // 21: orgcs.api.v1.PlanOption.proposals:type_name -> orgcs.api.v1.TeamProposal
+	18, // 22: orgcs.api.v1.TeamMap.obstacles:type_name -> orgcs.api.v1.TeamObstacle
+	12, // 23: orgcs.api.v1.TeamObstacle.points:type_name -> orgcs.api.v1.LatLon
+	31, // 24: orgcs.api.v1.Goal.args:type_name -> google.protobuf.Struct
+	31, // 25: orgcs.api.v1.Goal.constraints:type_name -> google.protobuf.Struct
+	20, // 26: orgcs.api.v1.PlanNode.children:type_name -> orgcs.api.v1.PlanNode
+	20, // 27: orgcs.api.v1.Plan.tree:type_name -> orgcs.api.v1.PlanNode
+	31, // 28: orgcs.api.v1.TeamProposal.args:type_name -> google.protobuf.Struct
+	31, // 29: orgcs.api.v1.TraceEntry.args:type_name -> google.protobuf.Struct
+	32, // 30: orgcs.api.v1.TraceEntry.result:type_name -> google.protobuf.Value
+	27, // 31: orgcs.api.v1.NluInfo.acts:type_name -> orgcs.api.v1.ScoredLabel
+	28, // 32: orgcs.api.v1.NluInfo.slots:type_name -> orgcs.api.v1.SlotSpan
+	13, // 33: orgcs.api.v1.TeamService.Interpret:input_type -> orgcs.api.v1.InterpretRequest
+	6,  // 34: orgcs.api.v1.TeamService.StartSession:input_type -> orgcs.api.v1.StartSessionRequest
+	24, // 35: orgcs.api.v1.TeamService.Transcribe:input_type -> orgcs.api.v1.TranscribeRequest
+	9,  // 36: orgcs.api.v1.TeamService.PostEvent:input_type -> orgcs.api.v1.PostEventRequest
+	0,  // 37: orgcs.api.v1.TeamService.RecordApproval:input_type -> orgcs.api.v1.RecordApprovalRequest
+	2,  // 38: orgcs.api.v1.TeamService.GetCatalog:input_type -> orgcs.api.v1.GetCatalogRequest
+	15, // 39: orgcs.api.v1.TeamService.Interpret:output_type -> orgcs.api.v1.InterpretResponse
+	7,  // 40: orgcs.api.v1.TeamService.StartSession:output_type -> orgcs.api.v1.StartSessionResponse
+	25, // 41: orgcs.api.v1.TeamService.Transcribe:output_type -> orgcs.api.v1.TranscribeResponse
+	8,  // 42: orgcs.api.v1.TeamService.PostEvent:output_type -> orgcs.api.v1.PostEventResponse
+	1,  // 43: orgcs.api.v1.TeamService.RecordApproval:output_type -> orgcs.api.v1.RecordApprovalResponse
+	3,  // 44: orgcs.api.v1.TeamService.GetCatalog:output_type -> orgcs.api.v1.GetCatalogResponse
+	39, // [39:45] is the sub-list for method output_type
+	33, // [33:39] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_orgcs_api_v1_team_service_proto_init() }
@@ -2175,7 +2456,7 @@ func file_orgcs_api_v1_team_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orgcs_api_v1_team_service_proto_rawDesc), len(file_orgcs_api_v1_team_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

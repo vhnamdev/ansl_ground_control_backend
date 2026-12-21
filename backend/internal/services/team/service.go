@@ -113,8 +113,9 @@ func (s *Service) Interpret(ctx context.Context, req *connect.Request[apiv1.Inte
 	}
 	m := req.Msg
 	text := strings.TrimSpace(m.GetText())
-	if text == "" || len(text) > maxText {
-		return nil, apierr.InvalidArgument("text must be 1-%d bytes", maxText)
+	pick := strings.TrimSpace(m.GetSelectOption())
+	if (text == "" && (pick == "" || m.GetSessionId() == "")) || len(text) > maxText || len(pick) > 8 {
+		return nil, apierr.InvalidArgument("text must be 1-%d bytes (or select_option with a session)", maxText)
 	}
 	var resp *apiv1.InterpretResponse
 	if m.GetSessionId() != "" {
@@ -323,6 +324,37 @@ func (s *Service) PostEvent(ctx context.Context, req *connect.Request[apiv1.Post
 	return connect.NewResponse(&apiv1.PostEventResponse{Result: resp}), nil
 }
 
+// RecordApproval implements TeamService: audit-only record that the caller approved a plan.
+func (s *Service) RecordApproval(ctx context.Context, req *connect.Request[apiv1.RecordApprovalRequest]) (*connect.Response[apiv1.RecordApprovalResponse], error) {
+	p, err := auth.Require(ctx, auth.PermControlCommand)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	sess, err := s.session(p, m.GetSessionId())
+	if err != nil {
+		return nil, err
+	}
+	if len(m.GetProposalIds()) == 0 || len(m.GetProposalIds()) > 100 || len(m.GetRobotIds()) > maxTeam || len(m.GetPlanOptionId()) > 100 {
+		return nil, apierr.InvalidArgument("bad approval")
+	}
+	for _, id := range m.GetProposalIds() {
+		if id == "" || len(id) > 100 {
+			return nil, apierr.InvalidArgument("bad proposal id")
+		}
+	}
+	for _, id := range m.GetRobotIds() {
+		if !inTeam(sess, id) {
+			return nil, apierr.InvalidArgument("robot %q is not in the session", id)
+		}
+	}
+	s.audit.Record(ctx, auditlog.Entry{Principal: p, Action: "team.plan.approve", Resource: "coordinator",
+		Outcome: apiv1.AuditOutcome_AUDIT_OUTCOME_SUCCESS,
+		Details: map[string]any{"session_id": m.GetSessionId(), "proposal_ids": m.GetProposalIds(),
+			"robot_ids": m.GetRobotIds(), "plan_option_id": m.GetPlanOptionId()}})
+	return connect.NewResponse(&apiv1.RecordApprovalResponse{}), nil
+}
+
 func (s *Service) v2Interpret(ctx context.Context, p *auth.Principal, m *apiv1.InterpretRequest, text string) (*apiv1.InterpretResponse, error) {
 	sess, err := s.session(p, m.GetSessionId())
 	if err != nil {
@@ -333,7 +365,7 @@ func (s *Service) v2Interpret(ctx context.Context, p *auth.Principal, m *apiv1.I
 		lang = "auto"
 	}
 	return s.v2Call(ctx, "/v2/interpret", map[string]any{
-		"session_id": m.GetSessionId(), "text": text, "lang": lang, "pending": m.GetPending(),
+		"session_id": m.GetSessionId(), "text": text, "lang": lang, "pending": m.GetPending(), "select_option": strings.TrimSpace(m.GetSelectOption()),
 		"state": s.buildState(p, sess, m.GetDetections(), m.GetArea()),
 	})
 }

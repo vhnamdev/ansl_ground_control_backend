@@ -58,13 +58,19 @@ type Config struct {
 	LocalMapUDPAddr string
 	// LocalMapResetUDPAddr is the grid-only reset destination; empty disables it.
 	LocalMapResetUDPAddr string
+	// NavUDPAddr enables onboard nav; NavListenUDPAddr receives its reports.
+	NavUDPAddr       string
+	NavListenUDPAddr string
 
 	// CAUDPAddr makes collision avoidance required: status datagrams are read
 	// from this loopback address and MISSION_START is refused unless CA is ready.
 	CAUDPAddr string
+	// ChecksUDPAddr receives NUC self-check datagrams (orgcs-health); empty disables them.
+	ChecksUDPAddr string
 
 	// EVMode off (zero) | observe | send; EVUDPAddr is the loopback OOD1 source (see ev.go).
 	// send needs an adapter implementing adapter.ExternalVision that was itself enabled to send.
+	EVOrigin  *adapter.ExternalVisionOrigin
 	EVMode    EVMode
 	EVUDPAddr string
 	NavAuto   bool // automatic GPS/SLAM profiles; meaningful only with EVModeSend
@@ -94,6 +100,7 @@ func (c *Config) defaults() {
 type Agent struct {
 	ev      evTracker
 	frame   frameState
+	link    linkInfo
 	probes  probeWindow // only touched by publishHealth's goroutine
 	cfg     Config
 	log     *slog.Logger
@@ -127,6 +134,8 @@ type Agent struct {
 	outbox      *outbox
 	hostCPU     cpuTimes
 	ca          caState
+	checks      checksState
+	nav         onboardNav
 }
 
 // New creates an agent for an adapter.
@@ -162,12 +171,32 @@ func (a *Agent) Run(ctx context.Context) error {
 	if mapConn != nil {
 		defer mapConn.Close()
 	}
+	var navConn *net.UDPConn
+	if a.cfg.NavUDPAddr != "" {
+		if _, err := navDestination(a.cfg.NavUDPAddr); err != nil {
+			return err
+		}
+		if navConn, err = openLidarUDP(a.cfg.NavListenUDPAddr); err != nil {
+			return err
+		}
+		if navConn == nil {
+			return errors.New("onboard navigation enabled without a listen address")
+		}
+		defer navConn.Close()
+	}
 	caConn, err := openLidarUDP(a.cfg.CAUDPAddr)
 	if err != nil {
 		return err
 	}
 	if caConn != nil {
 		defer caConn.Close()
+	}
+	checksConn, err := openLidarUDP(a.cfg.ChecksUDPAddr)
+	if err != nil {
+		return err
+	}
+	if checksConn != nil {
+		defer checksConn.Close()
 	}
 	if a.navAuto() {
 		if _, ok := a.adapter.(adapter.NavigationSource); !ok {
@@ -268,8 +297,15 @@ func (a *Agent) Run(ctx context.Context) error {
 	if mapConn != nil {
 		go a.runLocalMap(ctx, mapConn)
 	}
+	if navConn != nil {
+		go a.runOnboardNav(ctx, navConn)
+	}
 	if caConn != nil {
 		go a.readCA(ctx, caConn)
+	}
+	if checksConn != nil {
+		go a.readChecks(ctx, checksConn)
+		go a.watchMotion(ctx)
 	}
 	if evConn != nil {
 		go a.runEV(ctx, evConn, evFwd)
@@ -384,6 +420,7 @@ func (a *Agent) publishState() {
 	}
 	now := time.Now()
 	st.Header = a.header("state")
+	st.NavProgress = a.navProgress()
 	adapterCtl := st.GetControl()
 	st.Control = a.controlStatus(now)
 	if adapterCtl != nil {
@@ -407,6 +444,7 @@ func (a *Agent) publishHealth() {
 	if h.Link == nil {
 		h.Link = &urpv1.LinkMetrics{LinkType: "unknown"}
 	}
+	a.fillLink(h, time.Now())
 	rtt, err := a.nc.RTT()
 	if err == nil {
 		h.Link.RttMs = proto.Float64(float64(rtt.Microseconds()) / 1000)
@@ -417,8 +455,12 @@ func (a *Agent) publishHealth() {
 		h.Link.PacketLossPercent = proto.Float64(loss)
 	}
 	h.Adapters = append(h.Adapters, &urpv1.AdapterStatus{Name: "agent", Healthy: true, Message: "goroutines=" + itoa(runtime.NumGoroutine())})
+	h.Adapters = append(h.Adapters, a.nav.status(time.Now()))
 	if a.cfg.CAUDPAddr != "" {
 		h.Adapters = append(h.Adapters, a.caAdapterStatus())
+	}
+	if a.cfg.ChecksUDPAddr != "" {
+		h.Adapters = append(h.Adapters, a.checks.status(time.Now()))
 	}
 	if a.cfg.EVMode != EVModeOff {
 		h.Adapters = append(h.Adapters, a.ev.status(time.Now()))
@@ -449,6 +491,10 @@ func (a *Agent) emit(sev urpv1.Severity, cat urpv1.EventCategory, code, msg stri
 		EventId: uuid.NewString(), Header: a.header("event"), Severity: sev, Category: cat,
 		Code: code, Message: msg, Attributes: attrs,
 	}
+	a.emitEvent(ev)
+}
+
+func (a *Agent) emitEvent(ev *urpv1.RobotEvent) {
 	data, err := proto.Marshal(ev)
 	if err != nil {
 		return
@@ -502,6 +548,9 @@ func (a *Agent) onLease(msg *nats.Msg) {
 		was = a.failSafeLocked("control lease lost (" + l.GetAction().String() + ")")
 	}
 	a.ctlMu.Unlock()
+	if lost || l.GetAction() == urpv1.LeaseAction_LEASE_ACTION_REVOKE {
+		a.cancelReverse("control lease lost")
+	}
 	if was {
 		a.emit(urpv1.Severity_SEVERITY_WARNING, urpv1.EventCategory_EVENT_CATEGORY_SAFETY, "lease.lost", "control lease lost; vehicle commanded to hold", nil)
 	}
@@ -527,6 +576,7 @@ func (a *Agent) ack(env *urpv1.CommandEnvelope, status urpv1.AckStatus, reason u
 
 func (a *Agent) onSetpoint(msg *nats.Msg) {
 	var env urpv1.CommandEnvelope
+	a.cancelReverse("operator setpoint")
 	if err := proto.Unmarshal(msg.Data, &env); err != nil {
 		return
 	}
@@ -576,11 +626,12 @@ func (a *Agent) onSetpoint(msg *nats.Msg) {
 
 func (a *Agent) onCommand(msg *nats.Msg) {
 	var env urpv1.CommandEnvelope
+	a.cancelReverse("operator command")
 	if err := proto.Unmarshal(msg.Data, &env); err != nil {
 		return
 	}
 	reply := func(ack *urpv1.CommandAck) { b, _ := proto.Marshal(ack); _ = msg.Respond(b) }
-	motion := env.GetMissionStart() != nil || env.GetMissionResume() != nil || env.GetArm() != nil
+	motion := env.GetMissionStart() != nil || env.GetMissionResume() != nil || env.GetArm() != nil || env.GetNavTask() != nil
 	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, env.GetExpiresAtUnixNs()))
 	var id uint64
 	var commandID uint64
@@ -687,10 +738,16 @@ func (a *Agent) onCommand(msg *nats.Msg) {
 		}
 		defer done()
 		var res adapter.Result
+		if env.GetStopMotion() != nil {
+			// An error forwarding STOP must not prevent the adapter's STOP/disarm.
+			a.stopNav(bounded)
+		}
 		if fa := env.GetSetFrameAlignment(); fa != nil {
 			res = a.applyFrameAlignment(fa)
 		} else if env.GetResetLocalMap() != nil {
 			res = a.resetLocalMap(bounded)
+		} else if env.GetNavTask() != nil {
+			res = a.forwardNavTask(bounded, env.GetNavTask())
 		} else {
 			res = a.adapter.Execute(bounded, &env)
 		}
@@ -850,6 +907,10 @@ func newOutbox(max int) *outbox { return &outbox{max: max, items: map[string][]b
 func (o *outbox) add(id string, data []byte) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	if _, exists := o.items[id]; exists {
+		o.items[id] = data
+		return
+	}
 	if len(o.order) >= o.max {
 		delete(o.items, o.order[0])
 		o.order = o.order[1:]

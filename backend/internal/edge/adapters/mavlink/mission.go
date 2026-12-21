@@ -234,14 +234,27 @@ func (a *Adapter) target() uint8 {
 // it back and returns the URP checksum, only if PX4 holds exactly what was
 // sent. Any failure leaves no stored checksum (a later start is refused).
 func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error) {
+	return a.storeMission(context.Background(), m, uploadID, false)
+}
+
+// StoreOnboardMission replaces the rolling task mission without clearing PX4's active list.
+// Only the local nav bridge uses this; operator uploads retain the armed-AUTO guard.
+func (a *Adapter) StoreOnboardMission(ctx context.Context, m *urpv1.Mission, uploadID string) (string, error) {
+	return a.storeMission(ctx, m, uploadID, true)
+}
+
+func (a *Adapter) storeMission(ctx context.Context, m *urpv1.Mission, uploadID string, rolling bool) (string, error) {
 	if !a.missionEnabled() {
 		return "", ErrReadOnly
 	}
 	a.txMu.Lock()
 	defer a.txMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	a.mu.Lock()
 	// Only AUTO (mission) runs the stored mission; HOLD/LOITER does not.
-	if a.v.armed && a.v.mode == "AUTO" {
+	if !rolling && a.v.armed && a.v.mode == "AUTO" {
 		mode := a.v.mode
 		a.mu.Unlock()
 		// PX4 would run (or switch to) the new mission at once.
@@ -249,6 +262,12 @@ func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error
 	}
 	a.mis = nil // whatever happens next, the old mission is no longer known to be on PX4
 	a.mu.Unlock()
+	send := func(msg message.Message) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return a.send(msg)
+	}
 	sys := a.target()
 	if sys == 0 {
 		return "", errors.New("autopilot not connected")
@@ -271,22 +290,24 @@ func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error
 	}
 	a.drain()
 
-	// 1. clear
-	if err := a.send(&common.MessageMissionClearAll{TargetSystem: sys, TargetComponent: componentAutopilot, MissionType: common.MAV_MISSION_TYPE_MISSION}); err != nil {
-		return "", err
-	}
-	if msg, err := a.await(wait(), "MISSION_CLEAR_ALL", func(x message.Message) bool { _, ok := x.(*common.MessageMissionAck); return ok }); err != nil {
-		return "", err
-	} else if _, err := ackOK(msg); err != nil {
-		return "", err
+	if !rolling {
+		// 1. clear
+		if err := send(&common.MessageMissionClearAll{TargetSystem: sys, TargetComponent: componentAutopilot, MissionType: common.MAV_MISSION_TYPE_MISSION}); err != nil {
+			return "", err
+		}
+		if msg, err := a.awaitContext(ctx, wait(), "MISSION_CLEAR_ALL", func(x message.Message) bool { _, ok := x.(*common.MessageMissionAck); return ok }); err != nil {
+			return "", err
+		} else if _, err := ackOK(msg); err != nil {
+			return "", err
+		}
 	}
 	// 2. upload
-	if err := a.send(&common.MessageMissionCount{TargetSystem: sys, TargetComponent: componentAutopilot, Count: uint16(len(items)),
+	if err := send(&common.MessageMissionCount{TargetSystem: sys, TargetComponent: componentAutopilot, Count: uint16(len(items)),
 		MissionType: common.MAV_MISSION_TYPE_MISSION}); err != nil {
 		return "", err
 	}
 	for {
-		msg, err := a.await(wait(), "MISSION_REQUEST_INT", func(x message.Message) bool {
+		msg, err := a.awaitContext(ctx, wait(), "MISSION_REQUEST_INT", func(x message.Message) bool {
 			switch x.(type) {
 			case *common.MessageMissionRequestInt, *common.MessageMissionRequest, *common.MessageMissionAck:
 				return true
@@ -313,15 +334,15 @@ func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error
 			return "", fmt.Errorf("autopilot requested item %d of %d", seq, len(items))
 		}
 		it := items[seq]
-		if err := a.send(&it); err != nil {
+		if err := send(&it); err != nil {
 			return "", err
 		}
 	}
 	// 3. read back and compare
-	if err := a.send(&common.MessageMissionRequestList{TargetSystem: sys, TargetComponent: componentAutopilot, MissionType: common.MAV_MISSION_TYPE_MISSION}); err != nil {
+	if err := send(&common.MessageMissionRequestList{TargetSystem: sys, TargetComponent: componentAutopilot, MissionType: common.MAV_MISSION_TYPE_MISSION}); err != nil {
 		return "", err
 	}
-	msg, err := a.await(wait(), "MISSION_COUNT", func(x message.Message) bool { _, ok := x.(*common.MessageMissionCount); return ok })
+	msg, err := a.awaitContext(ctx, wait(), "MISSION_COUNT", func(x message.Message) bool { _, ok := x.(*common.MessageMissionCount); return ok })
 	if err != nil {
 		return "", err
 	}
@@ -329,11 +350,11 @@ func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error
 		return "", fmt.Errorf("read-back: autopilot holds %d items, sent %d", n, len(items))
 	}
 	for i := range items {
-		if err := a.send(&common.MessageMissionRequestInt{TargetSystem: sys, TargetComponent: componentAutopilot, Seq: uint16(i),
+		if err := send(&common.MessageMissionRequestInt{TargetSystem: sys, TargetComponent: componentAutopilot, Seq: uint16(i),
 			MissionType: common.MAV_MISSION_TYPE_MISSION}); err != nil {
 			return "", err
 		}
-		msg, err := a.await(wait(), "read-back item", func(x message.Message) bool {
+		msg, err := a.awaitContext(ctx, wait(), "read-back item", func(x message.Message) bool {
 			it, ok := x.(*common.MessageMissionItemInt)
 			return ok && int(it.Seq) == i
 		})
@@ -344,9 +365,12 @@ func (a *Adapter) StoreMission(m *urpv1.Mission, uploadID string) (string, error
 			return "", fmt.Errorf("read-back: item %d differs from what was sent", i)
 		}
 	}
-	_ = a.send(&common.MessageMissionAck{TargetSystem: sys, TargetComponent: componentAutopilot, Type: common.MAV_MISSION_ACCEPTED,
+	_ = send(&common.MessageMissionAck{TargetSystem: sys, TargetComponent: componentAutopilot, Type: common.MAV_MISSION_ACCEPTED,
 		MissionType: common.MAV_MISSION_TYPE_MISSION})
 
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	// PX4 holds exactly the representation of m: its checksum is m's.
 	sum := urp.MissionChecksum(m)
 	lastNav := 0
